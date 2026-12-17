@@ -1,0 +1,205 @@
+import { configured, auth, r, get, set, onValue, onAuthStateChanged, signInAnonymously } from './fb.js';
+import { difficulty, list, ranking, formatNumber, localQuestion, langName, ui } from './logic.js';
+import { h, mount, toast, notConfigured, podium, scoreboard } from './ui.js';
+
+const app = document.getElementById('app');
+let uid = null;
+let game = null;
+let code = null;
+let unsub = null;
+let estimateDraft = '';
+let lastSig = '';
+const browserLang = (navigator.language || 'nl').slice(0, 2).toLowerCase();
+let lang = localStorage.getItem('lang') || (browserLang === 'nl' ? 'nl' : browserLang);
+const T = () => ui(lang);
+
+function setLang(l) {
+  lang = l;
+  localStorage.setItem('lang', l);
+  document.documentElement.lang = l;
+  document.documentElement.dir = l === 'ar' ? 'rtl' : 'ltr';
+  lastSig = '';
+  if (game) render();
+}
+
+if (!configured) mount(app, notConfigured());
+else {
+  onAuthStateChanged(auth, u => {
+    if (!u) { signInAnonymously(auth).catch(e => mount(app, h('div', { class: 'card warn' }, 'Kan niet verbinden / Cannot connect: ' + e.message))); return; }
+    uid = u.uid;
+    const saved = JSON.parse(localStorage.getItem('player_' + uid) || 'null');
+    const urlCode = new URLSearchParams(location.search).get('code');
+    if (saved && (!urlCode || urlCode.toUpperCase() === saved.code)) join(saved.code, saved.name, true);
+    else showJoin(urlCode || '');
+  });
+}
+
+function showJoin(prefill, name = '') {
+  if (unsub) { unsub(); unsub = null; }
+  game = null;
+  const t = T();
+  const codeIn = h('input', { class: 'code-input', maxlength: 4, value: prefill.toUpperCase(), placeholder: 'CODE', autocapitalize: 'characters' });
+  const nameIn = h('input', { maxlength: 24, value: name, placeholder: t.namePh });
+  const go = () => {
+    const c = codeIn.value.trim().toUpperCase();
+    const n = nameIn.value.trim();
+    if (c.length !== 4) return toast(t.fillCode, 'err');
+    if (!n) return toast(t.fillName, 'err');
+    join(c, n, false);
+  };
+  mount(app, h('header', { class: 'top' }, h('h1', {}, '🍻 Pubquiz'),
+    h('div', { class: 'top-actions' }, h('select', { class: 'lang-select', onchange: e => { setLang(e.target.value); showJoin(codeIn.value, nameIn.value); } },
+      ['nl', 'en'].map(l => h('option', { value: l, selected: (lang === 'nl' ? 'nl' : 'en') === l ? 'selected' : null }, l === 'nl' ? '🇳🇱 Nederlands' : '🌍 English'))))),
+    h('form', { class: 'card center', onsubmit: e => { e.preventDefault(); go(); } },
+      h('h2', {}, t.join),
+      h('label', {}, t.code), codeIn,
+      h('label', {}, t.name), nameIn,
+      h('button', { class: 'big', type: 'submit' }, t.go)));
+}
+
+async function join(c, name, rejoin) {
+  const hostSnap = await get(r(`games/${c}/host`));
+  if (!hostSnap.exists()) {
+    localStorage.removeItem('player_' + uid);
+    if (rejoin) return showJoin(new URLSearchParams(location.search).get('code') || '');
+    return toast(T().badCode, 'err');
+  }
+  try {
+    await set(r(`games/${c}/players/${uid}`), { name });
+  } catch (e) { return toast(e.message, 'err'); }
+  code = c;
+  localStorage.setItem('player_' + uid, JSON.stringify({ code: c, name }));
+  if (unsub) unsub();
+  lastSig = '';
+  let first = true;
+  unsub = onValue(r(`games/${c}`), snap => {
+    game = snap.val();
+    if (!game) { localStorage.removeItem('player_' + uid); showJoin(''); toast(T().closed); return; }
+    if (first) {
+      first = false;
+      const langs = ['nl', ...list(game.languages)];
+      if (!langs.includes(lang)) setLang(langs.includes(browserLang) ? browserLang : (lang === 'en' ? 'en' : 'nl'));
+    }
+    // Only redraw when something this player sees changed (keeps the keyboard open while others answer).
+    const st = game.state || {};
+    const sig = JSON.stringify([lang, game.title, st, game.current, game.reveal, game.scores, game.final,
+      st.phase === 'lobby' ? game.players : game.players?.[uid], game.answers?.[st.key]?.[uid]]);
+    if (sig === lastSig) return;
+    lastSig = sig;
+    render();
+  });
+}
+
+function leave() {
+  localStorage.removeItem('player_' + uid);
+  showJoin('', game?.players?.[uid]?.name || '');
+}
+
+const me = () => game.players?.[uid]?.name || '';
+const roundTitle = i => { const s = (game.structure || [])[i] || {}; return (s.tr && s.tr[lang]) || s.title || ''; };
+
+function myScoreBox() {
+  const t = T();
+  if (!game.scores) return null;
+  const label = scoresLabel();
+  if (game.settings.scoreWho === 'all') return h('div', {}, h('h3', {}, label), scoreboard(ranking(game.scores, game.players), uid, t));
+  const mine = game.scores[uid] ?? 0;
+  return h('div', { class: 'my-score' }, h('div', { class: 'muted' }, label), h('div', { class: 'big-answer' }, `${mine} ${t.points}`));
+}
+
+function scoresLabel() {
+  if (lang === 'nl') return game.scoresLabel || 'Stand';
+  return T().standings;
+}
+
+function answerText(q, v) {
+  const t = T();
+  if (v === undefined || v === null) return t.noAnswer;
+  if (q.type === 'mc') return list(q.options)[v] ?? '?';
+  if (q.type === 'tf') return (v ? t.true : t.false).slice(2);
+  return formatNumber(v) + (q.unit ? ' ' + q.unit : '');
+}
+
+async function sendAnswer(value) {
+  try {
+    await set(r(`games/${code}/answers/${game.state.key}/${uid}`), value);
+  } catch (e) { toast(T().sendFail, 'err'); }
+}
+
+function langSelect() {
+  const langs = ['nl', ...list(game.languages)];
+  if (langs.length < 2) return null;
+  return h('select', { class: 'lang-select', onchange: e => setLang(e.target.value) },
+    langs.map(l => h('option', { value: l, selected: l === lang ? 'selected' : null }, langName(l))));
+}
+
+function render() {
+  const t = T();
+  const st = game.state;
+  const s = game.structure || [];
+  const head = h('header', { class: 'top' }, h('h1', {}, '🍻 ', game.title),
+    h('div', { class: 'top-actions' }, langSelect(), h('span', { class: 'chip' }, me()), h('button', { class: 'ghost small', onclick: leave }, t.leave)));
+  let body;
+  if (st.phase === 'lobby') {
+    body = h('div', { class: 'card center' },
+      h('h2', {}, `${t.hi} ${me()}! 👋`),
+      h('p', {}, t.waitStart),
+      h('div', { class: 'chips' }, Object.values(game.players || {}).map(p => h('span', { class: 'chip' }, p.name))));
+  } else if ((st.phase === 'question' || st.phase === 'reveal') && game.current) {
+    const q = localQuestion(game.current, lang);
+    const mine = game.answers?.[st.key]?.[uid];
+    const has = mine !== undefined && mine !== null;
+    const locked = st.phase === 'reveal';
+    let answerUi;
+    if (q.type === 'mc') {
+      answerUi = h('div', { class: 'answers' }, list(q.options).map((o, i) =>
+        h('button', { class: `ans ans-${i}` + (mine === i ? ' picked' : ''), disabled: locked ? true : null, onclick: () => sendAnswer(i) },
+          h('span', { class: 'letter' }, 'ABCDEF'[i]), o)));
+    } else if (q.type === 'tf') {
+      answerUi = h('div', { class: 'answers two' },
+        h('button', { class: 'ans ans-2' + (mine === true ? ' picked' : ''), disabled: locked ? true : null, onclick: () => sendAnswer(true) }, t.true),
+        h('button', { class: 'ans ans-0' + (mine === false ? ' picked' : ''), disabled: locked ? true : null, onclick: () => sendAnswer(false) }, t.false));
+    } else {
+      const inp = h('input', { type: 'number', inputmode: 'decimal', step: 'any', value: has ? mine : estimateDraft, disabled: locked ? true : null,
+        placeholder: q.unit ? `${t.estimateIn} ${q.unit}` : t.estimatePh, oninput: e => { estimateDraft = e.target.value; } });
+      answerUi = h('form', { class: 'estimate', onsubmit: e => {
+        e.preventDefault();
+        const v = Number(String(inp.value).replace(',', '.'));
+        if (!Number.isFinite(v) || inp.value === '') return toast(t.fillNumber, 'err');
+        sendAnswer(v);
+      } }, inp, locked ? null : h('button', { type: 'submit' }, has ? t.change : t.send));
+    }
+    let revealBox = null;
+    if (locked && game.reveal) {
+      const pts = game.reveal.pts;
+      const rt = (game.reveal.tr && game.reveal.tr[lang]) || game.reveal;
+      revealBox = h('div', { class: 'reveal' },
+        pts ? h('div', { class: 'verdict ' + (pts[uid] ? 'good' : 'bad') }, pts[uid] ? `${t.good} +${pts[uid]}` : t.bad) : null,
+        h('div', { class: 'muted' }, t.correct),
+        h('div', { class: 'big-answer' }, rt.answerText),
+        h('div', { class: 'muted' }, `${t.yousaid}: ${answerText(q, mine)}`),
+        rt.explanation ? h('p', { class: 'explanation' }, '💡 ', rt.explanation) : null,
+        myScoreBox());
+    }
+    const d = difficulty(q.difficulty);
+    body = h('div', { class: 'card' },
+      h('div', { class: 'row between' },
+        h('span', { class: 'muted' }, `${t.round} ${st.r + 1}: ${roundTitle(st.r)} · ${st.q + 1}/${s[st.r]?.count}`),
+        h('span', {}, h('span', { class: `badge diff-${d.key}` }, t.diff[d.key]), ` ${q.points} ${t.pts}`)),
+      h('h2', { class: 'qtext' }, q.text),
+      answerUi,
+      !locked ? h('p', { class: 'muted center' }, has ? t.received : t.choose) : null,
+      revealBox);
+  } else if (st.phase === 'roundEnd') {
+    body = h('div', { class: 'card center' },
+      h('h2', {}, `${t.roundEnd} ${st.r + 1}`),
+      game.settings.scoreWhen === 'end' ? h('p', {}, t.secret) : myScoreBox(),
+      h('p', { class: 'muted' }, t.waitNext));
+  } else if (st.phase === 'final') {
+    body = h('div', { class: 'card center' }, h('h2', {}, t.final), podium(list(game.final), uid, t));
+  } else {
+    body = h('div', { class: 'card center' }, h('p', {}, t.waiting));
+  }
+  if (st.phase !== 'question') estimateDraft = '';
+  mount(app, head, body);
+}

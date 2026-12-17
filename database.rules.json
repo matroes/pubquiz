@@ -1,0 +1,30 @@
+{
+  "rules": {
+    "hosts": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid && auth.provider !== 'anonymous'",
+        ".write": "auth != null && auth.uid === $uid && auth.provider !== 'anonymous'"
+      }
+    },
+    "games": {
+      "$code": {
+        ".read": "auth != null",
+        ".write": "auth != null && auth.provider !== 'anonymous' && ((!data.exists() && newData.child('host').val() === auth.uid) || data.child('host').val() === auth.uid)",
+        "players": {
+          "$pid": {
+            ".write": "auth != null && auth.uid === $pid && data.parent().parent().child('host').exists()",
+            ".validate": "newData.hasChildren(['name']) && newData.child('name').isString() && newData.child('name').val().length > 0 && newData.child('name').val().length <= 24"
+          }
+        },
+        "answers": {
+          "$key": {
+            "$pid": {
+              ".write": "auth != null && auth.uid === $pid && data.parent().parent().parent().child('players/' + $pid).exists() && data.parent().parent().parent().child('state/phase').val() === 'question' && data.parent().parent().parent().child('state/key').val() === $key",
+              ".validate": "newData.isNumber() || newData.isBoolean()"
+            }
+          }
+        }
+      }
+    }
+  }
+}

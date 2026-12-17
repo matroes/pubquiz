@@ -1,0 +1,382 @@
+// Pure quiz logic: no Firebase, no DOM. Shared by the quizmaster and player pages.
+
+export const DIFFICULTIES = [
+  { key: 'makkelijk', label: 'Makkelijk', points: 1 },
+  { key: 'gemiddeld', label: 'Gemiddeld', points: 2 },
+  { key: 'moeilijk', label: 'Moeilijk', points: 3 },
+  { key: 'niemand', label: 'Niemand weet dit', points: 4 },
+];
+
+export const TYPES = [
+  { key: 'mc', label: 'Meerkeuze' },
+  { key: 'tf', label: 'Waar / niet waar' },
+  { key: 'estimate', label: 'Schatvraag (dichtstbij wint)' },
+];
+
+export const SCORE_WHEN = [
+  { key: 'question', label: 'Na elke vraag' },
+  { key: 'round', label: 'Na elke ronde' },
+  { key: 'end', label: 'Alleen aan het einde' },
+];
+
+export const SCORE_WHO = [
+  { key: 'own', label: 'Iedereen ziet alleen zijn eigen score' },
+  { key: 'all', label: 'Iedereen ziet de hele stand' },
+];
+
+export function difficulty(key) {
+  return DIFFICULTIES.find(d => d.key === key) || DIFFICULTIES[1];
+}
+
+export function newQuestion(type = 'mc', diff = 'gemiddeld') {
+  const q = { type, text: '', difficulty: diff, points: difficulty(diff).points, explanation: '' };
+  if (type === 'mc') { q.options = ['', '', '', '']; q.answer = 0; }
+  if (type === 'tf') { q.answer = true; }
+  if (type === 'estimate') { q.answer = 0; q.unit = ''; }
+  return q;
+}
+
+export function changeType(q, type) {
+  const n = newQuestion(type, q.difficulty);
+  n.text = q.text; n.points = q.points; n.explanation = q.explanation;
+  if (type === 'mc' && Array.isArray(q.options)) n.options = q.options;
+  return n;
+}
+
+// Firebase turns arrays into objects in some cases; always read lists through this.
+export function list(x) {
+  if (!x) return [];
+  if (Array.isArray(x)) return x.filter(v => v !== undefined && v !== null);
+  return Object.keys(x).sort((a, b) => Number(a) - Number(b)).map(k => x[k]);
+}
+
+export function cleanQuiz(quiz) {
+  const rounds = list(quiz.rounds).map(r => ({
+    title: r.title || '',
+    tr: r.tr || {},
+    questions: list(r.questions).map(q => ({ ...q, tr: q.tr || {}, options: q.type === 'mc' ? list(q.options) : undefined })),
+  }));
+  rounds.forEach(r => r.questions.forEach(q => { if (q.options === undefined) delete q.options; }));
+  return { title: quiz.title || 'Naamloze quiz', languages: list(quiz.languages), rounds };
+}
+
+export function validateQuiz(quiz) {
+  const problems = [];
+  const rounds = list(quiz.rounds);
+  if (!rounds.some(r => list(r.questions).length)) problems.push('De quiz heeft nog geen vragen.');
+  rounds.forEach((r, ri) => list(r.questions).forEach((q, qi) => {
+    const where = `Ronde ${ri + 1}, vraag ${qi + 1}`;
+    if (!String(q.text || '').trim()) problems.push(`${where}: de vraag is leeg.`);
+    if (q.type === 'mc') {
+      const opts = list(q.options);
+      if (opts.filter(o => String(o).trim()).length < 2) problems.push(`${where}: vul minstens 2 antwoordopties in.`);
+      if (!String(opts[q.answer] ?? '').trim()) problems.push(`${where}: het goede antwoord is leeg.`);
+    }
+    if (q.type === 'estimate' && !Number.isFinite(Number(q.answer))) problems.push(`${where}: vul een getal in als antwoord.`);
+  }));
+  return problems;
+}
+
+// What players may see before the reveal (no answer!).
+export function publicQuestion(q) {
+  const p = { type: q.type, text: q.text, difficulty: q.difficulty, points: Number(q.points) || 1 };
+  if (q.type === 'mc') p.options = list(q.options).map(String);
+  if (q.type === 'estimate') p.unit = q.unit || '';
+  const tr = {};
+  Object.entries(validTr(q)).forEach(([lang, t]) => {
+    tr[lang] = { text: t.text || '' };
+    if (q.type === 'mc') tr[lang].options = list(t.options).map(String);
+    if (q.type === 'estimate') tr[lang].unit = t.unit || '';
+  });
+  if (Object.keys(tr).length) p.tr = tr;
+  return p;
+}
+
+export function answerLabel(q, value) {
+  if (value === undefined || value === null) return '(geen antwoord)';
+  if (q.type === 'mc') return list(q.options)[value] ?? '?';
+  if (q.type === 'tf') return value ? 'Waar' : 'Niet waar';
+  if (q.type === 'estimate') return formatNumber(value) + (q.unit ? ' ' + q.unit : '');
+  return String(value);
+}
+
+export function formatNumber(n) {
+  const x = Number(n);
+  return Number.isFinite(x) ? x.toLocaleString('nl-NL') : String(n);
+}
+
+export const answerKey = (r, q) => `${r}_${q}`;
+
+// Points per player for one question. answers = { uid: value }.
+export function questionPoints(q, answers) {
+  const pts = {};
+  if (!answers) return pts;
+  const points = Number(q.points) || 1;
+  const entries = Object.entries(answers);
+  if (q.type === 'estimate') {
+    const target = Number(q.answer);
+    let best = Infinity;
+    const diffs = entries.map(([u, v]) => [u, Math.abs(Number(v) - target)]).filter(([, d]) => Number.isFinite(d));
+    diffs.forEach(([, d]) => { if (d < best) best = d; });
+    diffs.forEach(([u, d]) => { if (d === best) pts[u] = points; });
+  } else {
+    entries.forEach(([u, v]) => { if (v === q.answer) pts[u] = points; });
+  }
+  return pts;
+}
+
+// Totals for all questions up to and including (lastR, lastQ).
+export function totals(quiz, allAnswers, lastR, lastQ, players = {}) {
+  const t = {};
+  Object.keys(players || {}).forEach(u => { t[u] = 0; });
+  list(quiz.rounds).forEach((round, r) => list(round.questions).forEach((q, qi) => {
+    if (r > lastR || (r === lastR && qi > lastQ)) return;
+    const pts = questionPoints(q, (allAnswers || {})[answerKey(r, qi)]);
+    Object.entries(pts).forEach(([u, p]) => { t[u] = (t[u] || 0) + p; });
+  }));
+  return t;
+}
+
+// [{uid, name, score, rank}] sorted; equal scores share a rank.
+export function ranking(scores, players) {
+  const rows = Object.entries(scores || {}).map(([uid, score]) => ({
+    uid, score, name: (players && players[uid] && players[uid].name) || 'Onbekend',
+  }));
+  rows.sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
+  rows.forEach((row, i) => { row.rank = i > 0 && rows[i - 1].score === row.score ? rows[i - 1].rank : i + 1; });
+  return rows;
+}
+
+// ---------- Import (questions written by Claude, or a backup) ----------
+
+const TYPE_ALIASES = {
+  mc: 'mc', meerkeuze: 'mc', multiplechoice: 'mc', 'multiple choice': 'mc',
+  tf: 'tf', 'waar-niet-waar': 'tf', 'waar/niet waar': 'tf', 'waar of niet waar': 'tf', waarnietwaar: 'tf', truefalse: 'tf',
+  estimate: 'estimate', schatting: 'estimate', schatvraag: 'estimate', getal: 'estimate',
+};
+const DIFF_ALIASES = {
+  makkelijk: 'makkelijk', gemakkelijk: 'makkelijk', easy: 'makkelijk',
+  gemiddeld: 'gemiddeld', normaal: 'gemiddeld', medium: 'gemiddeld',
+  moeilijk: 'moeilijk', hard: 'moeilijk',
+  niemand: 'niemand', 'niemand weet dit': 'niemand', 'niemand-weet-dit': 'niemand', onmogelijk: 'niemand',
+};
+
+function parseNumber(v) {
+  if (typeof v === 'number') return v;
+  const s = String(v).replace(/\s/g, '').replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.');
+  return Number(s.replace(/[^0-9.\-eE]/g, ''));
+}
+
+function importQuestion(raw, i) {
+  const where = `Vraag ${i + 1}`;
+  const typeKey = TYPE_ALIASES[String(raw.type || '').toLowerCase().trim()] ||
+    (Array.isArray(raw.opties || raw.options) ? 'mc' : null);
+  if (!typeKey) throw new Error(`${where}: onbekend type "${raw.type}".`);
+  const diff = DIFF_ALIASES[String(raw.moeilijkheid || raw.difficulty || 'gemiddeld').toLowerCase().trim()] || 'gemiddeld';
+  const q = newQuestion(typeKey, diff);
+  q.text = String(raw.vraag || raw.text || '').trim();
+  q.explanation = String(raw.uitleg || raw.explanation || '').trim();
+  if (raw.punten || raw.points) q.points = Number(raw.punten || raw.points) || q.points;
+  const ans = raw.antwoord ?? raw.answer;
+  if (typeKey === 'mc') {
+    q.options = (raw.opties || raw.options || []).map(o => String(o));
+    let idx = typeof ans === 'number' ? ans : q.options.findIndex(o => o.trim().toLowerCase() === String(ans).trim().toLowerCase());
+    if (idx < 0 || idx >= q.options.length) throw new Error(`${where}: het antwoord "${ans}" staat niet tussen de opties.`);
+    q.answer = idx;
+  } else if (typeKey === 'tf') {
+    if (typeof ans === 'boolean') q.answer = ans;
+    else {
+      const s = String(ans).toLowerCase().trim();
+      if (['waar', 'true', 'ja', 'juist'].includes(s)) q.answer = true;
+      else if (['niet waar', 'onwaar', 'false', 'nee', 'onjuist', 'niet-waar'].includes(s)) q.answer = false;
+      else throw new Error(`${where}: antwoord moet "waar" of "niet waar" zijn.`);
+    }
+  } else {
+    q.answer = parseNumber(ans);
+    if (!Number.isFinite(q.answer)) throw new Error(`${where}: het antwoord "${ans}" is geen getal.`);
+    q.unit = String(raw.eenheid || raw.unit || '');
+  }
+  if (!q.text) throw new Error(`${where}: de vraag is leeg.`);
+  return q;
+}
+
+// Returns { rounds: [...] } or { quiz } (for a full backup). Throws Error with a Dutch message.
+export function parseImport(text) {
+  let s = String(text || '').trim().replace(/^```(?:json)?/i, '').replace(/```$/, '').trim();
+  const start = s.search(/[[{]/);
+  if (start < 0) throw new Error('Ik vind geen JSON in de geplakte tekst.');
+  s = s.slice(start);
+  let data;
+  try { data = JSON.parse(s); } catch (e) { throw new Error('De tekst is geen geldige JSON. Plak het hele blok, van de eerste { tot de laatste }.'); }
+  if (data && data.format === 'quiz-backup' && data.quiz) return { quiz: cleanQuiz(data.quiz) };
+  let rawRounds;
+  if (Array.isArray(data)) rawRounds = data.every(x => x && (x.vragen || x.questions)) ? data : [{ ronde: '', vragen: data }];
+  else if (data.rondes || data.rounds) rawRounds = data.rondes || data.rounds;
+  else if (data.vragen || data.questions) rawRounds = [data];
+  else throw new Error('Ik herken het formaat niet. Verwacht: { "ronde": "...", "vragen": [ ... ] }');
+  const rounds = rawRounds.map(r => ({
+    title: String(r.ronde || r.titel || r.title || ''),
+    questions: (r.vragen || r.questions || []).map(importQuestion),
+  }));
+  return { rounds };
+}
+
+export function makePrompt({ topic, count, diff, types }) {
+  const diffText = diff === 'mix'
+    ? 'een mix van moeilijkheden (makkelijk, gemiddeld, moeilijk en een paar "niemand weet dit")'
+    : `moeilijkheid "${difficulty(diff).label.toLowerCase()}"`;
+  const typeText = {
+    mix: 'een mix van meerkeuze, waar-niet-waar en schatting',
+    meerkeuze: 'alleen meerkeuze', 'waar-niet-waar': 'alleen waar-niet-waar', schatting: 'alleen schatting',
+  }[types] || 'een mix van meerkeuze, waar-niet-waar en schatting';
+  return `Maak ${count} pubquizvragen in het Nederlands over het onderwerp: ${topic}.
+Gebruik ${diffText} en ${typeText}.
+Het moeten leuke, bijzondere of indrukwekkende feitjes zijn. Bij "niemand weet dit" mag bijna niemand het antwoord weten, maar moet het antwoord verbazen.
+Gebruik alleen feiten die kloppen. Twijfel je, laat de vraag dan weg.
+Geef bij elke vraag een korte uitleg ("wist je dat...") die na het antwoord wordt getoond.
+
+Antwoord ALLEEN met JSON in precies dit formaat, zonder tekst eromheen:
+{
+  "ronde": "naam van de ronde",
+  "vragen": [
+    {"type": "meerkeuze", "vraag": "...", "opties": ["A", "B", "C", "D"], "antwoord": "de juiste optie, letterlijk", "moeilijkheid": "makkelijk", "uitleg": "..."},
+    {"type": "waar-niet-waar", "vraag": "...", "antwoord": "waar", "moeilijkheid": "gemiddeld", "uitleg": "..."},
+    {"type": "schatting", "vraag": "...", "antwoord": 1234, "eenheid": "km", "moeilijkheid": "niemand weet dit", "uitleg": "..."}
+  ]
+}
+Moeilijkheid is een van: makkelijk, gemiddeld, moeilijk, niemand weet dit.`;
+}
+
+// ---------- Translations ----------
+
+export const LANGUAGES = [
+  { code: 'en', name: 'English' }, { code: 'de', name: 'Deutsch' }, { code: 'fr', name: 'Français' },
+  { code: 'es', name: 'Español' }, { code: 'it', name: 'Italiano' }, { code: 'pt', name: 'Português' },
+  { code: 'pl', name: 'Polski' }, { code: 'tr', name: 'Türkçe' }, { code: 'ar', name: 'العربية' },
+  { code: 'uk', name: 'Українська' }, { code: 'ro', name: 'Română' }, { code: 'fy', name: 'Frysk' },
+];
+export const langName = code => code === 'nl' ? 'Nederlands' : (LANGUAGES.find(l => l.code === code)?.name || code);
+
+// Only translations that still match the current Dutch text.
+export function validTr(q) {
+  const out = {};
+  Object.entries(q.tr || {}).forEach(([l, t]) => { if (t && t.text && t.src === sourceOf(q)) out[l] = t; });
+  return out;
+}
+
+// Text that a translation was made from; if the Dutch changed since, the translation is outdated.
+const sourceOf = q => JSON.stringify([q.text || '', q.type === 'mc' ? list(q.options) : [], q.explanation || '', q.unit || '']);
+
+export function translationStatus(quiz, lang) {
+  let done = 0, total = 0;
+  list(quiz.rounds).forEach(r => list(r.questions).forEach(q => {
+    total++;
+    if (q.tr && q.tr[lang] && q.tr[lang].src === sourceOf(q)) done++;
+  }));
+  return { done, total };
+}
+
+export function makeTranslatePrompt(quiz, langs) {
+  const items = {};
+  list(quiz.rounds).forEach((r, ri) => {
+    if (r.title && langs.some(l => !(r.tr && r.tr[l]) || r.tr[l].src !== r.title)) items[`r${ri}`] = { titel: r.title };
+    list(r.questions).forEach((q, qi) => {
+      if (!langs.some(l => !(q.tr && q.tr[l]) || q.tr[l].src !== sourceOf(q))) return;
+      const it = { vraag: q.text };
+      if (q.type === 'mc') it.opties = list(q.options);
+      if (q.explanation) it.uitleg = q.explanation;
+      if (q.unit) it.eenheid = q.unit;
+      items[`r${ri}q${qi}`] = it;
+    });
+  });
+  const count = Object.keys(items).length;
+  if (!count) return null;
+  const langList = langs.map(l => `"${l}" (${langName(l)})`).join(', ');
+  return `Vertaal de onderstaande pubquiz-teksten vanuit het Nederlands naar: ${langList}.
+Regels:
+- Vertaal natuurlijk en begrijpelijk, niet woord voor woord.
+- Houd bij "opties" precies hetzelfde aantal en dezelfde volgorde aan.
+- Verander geen getallen, jaartallen of namen.
+- Geef bij elk item alleen de velden terug die er in het Nederlands ook zijn (titel, vraag, opties, uitleg, eenheid).
+
+Antwoord ALLEEN met JSON in dit formaat, zonder tekst eromheen:
+{ "${langs[0]}": { "r0q0": { "vraag": "...", "opties": ["..."], "uitleg": "..." }, "r0": { "titel": "..." } }${langs.length > 1 ? `, "${langs[1]}": { ... }` : ''} }
+
+Teksten:
+${JSON.stringify(items, null, 1)}`;
+}
+
+// Applies pasted translations to the quiz (mutates). Returns number of items applied.
+export function applyTranslations(quiz, text) {
+  let s = String(text || '').trim().replace(/^```(?:json)?/i, '').replace(/```$/, '').trim();
+  const start = s.indexOf('{');
+  if (start < 0) throw new Error('Ik vind geen JSON in de geplakte tekst.');
+  let data;
+  try { data = JSON.parse(s.slice(start)); } catch { throw new Error('De tekst is geen geldige JSON. Plak het hele blok, van de eerste { tot de laatste }.'); }
+  let n = 0;
+  for (const [lang, items] of Object.entries(data)) {
+    if (!/^[a-z]{2,3}$/.test(lang) || typeof items !== 'object') continue;
+    for (const [id, t] of Object.entries(items || {})) {
+      const m = /^r(\d+)(?:q(\d+))?$/.exec(id);
+      if (!m || !t) continue;
+      const round = quiz.rounds[Number(m[1])];
+      if (!round) continue;
+      if (m[2] === undefined) {
+        round.tr = round.tr || {};
+        round.tr[lang] = { title: String(t.titel || t.title || ''), src: round.title };
+        n++; continue;
+      }
+      const q = round.questions[Number(m[2])];
+      if (!q) continue;
+      const tr = { text: String(t.vraag || t.text || ''), explanation: String(t.uitleg || ''), src: sourceOf(q) };
+      if (q.type === 'mc') {
+        const opts = (t.opties || t.options || []).map(String);
+        if (opts.length !== list(q.options).length) throw new Error(`${langName(lang)}, ronde ${Number(m[1]) + 1} vraag ${Number(m[2]) + 1}: aantal opties klopt niet.`);
+        tr.options = opts;
+      }
+      if (q.type === 'estimate') tr.unit = String(t.eenheid || t.unit || q.unit || '');
+      q.tr = q.tr || {};
+      q.tr[lang] = tr;
+      n++;
+    }
+    if (!quiz.languages.includes(lang)) quiz.languages.push(lang);
+  }
+  if (!n) throw new Error('Geen vertalingen gevonden in de geplakte tekst.');
+  return n;
+}
+
+// Localised view of a public question for a player.
+export function localQuestion(p, lang) {
+  const t = p && p.tr && p.tr[lang];
+  if (!t || !t.text) return p;
+  return { ...p, text: t.text, options: p.type === 'mc' && list(t.options).length === list(p.options).length ? list(t.options) : p.options, unit: p.type === 'estimate' ? (t.unit || p.unit) : p.unit };
+}
+
+// Player-interface texts. Languages without their own set use English.
+const UI = {
+  nl: {
+    join: 'Doe mee!', code: 'Code van de quiz', name: 'Jouw naam', namePh: 'Jouw naam', go: 'Meedoen', lang: 'Taal',
+    leave: 'Verlaten', hi: 'Hoi', waitStart: 'Je doet mee. Wacht tot de quizmaster begint…', round: 'Ronde', pts: 'pnt',
+    received: '✓ Antwoord ontvangen. Je mag het nog wijzigen tot het antwoord getoond wordt.', choose: 'Kies je antwoord',
+    true: '✔ Waar', false: '✘ Niet waar', estimatePh: 'Jouw schatting', estimateIn: 'Jouw schatting in', send: 'Verstuur', change: 'Wijzig',
+    good: 'Goed!', bad: 'Helaas…', correct: 'Het juiste antwoord', yousaid: 'Jij zei', noAnswer: '(geen antwoord)',
+    roundEnd: 'Einde van ronde', secret: 'De stand blijft geheim tot het einde 🤫', waitNext: 'Wacht op de volgende ronde…',
+    final: '🏁 Eindstand', yourScore: 'Jouw score', points: 'punten', standings: 'Stand', waiting: 'Even wachten…', lantern: 'Rode lantaarn',
+    badCode: 'Deze code bestaat niet (meer). Kijk nog eens goed.', fillCode: 'Vul de code van 4 tekens in.', fillName: 'Vul je naam in.', fillNumber: 'Vul een getal in.',
+    closed: 'De quizmaster heeft de quiz afgesloten.', sendFail: 'Antwoord kwam niet aan. Probeer opnieuw.',
+    diff: { makkelijk: 'Makkelijk', gemiddeld: 'Gemiddeld', moeilijk: 'Moeilijk', niemand: 'Niemand weet dit' },
+  },
+  en: {
+    join: 'Join in!', code: 'Quiz code', name: 'Your name', namePh: 'Your name', go: 'Join', lang: 'Language',
+    leave: 'Leave', hi: 'Hi', waitStart: "You're in. Wait for the quizmaster to start…", round: 'Round', pts: 'pts',
+    received: '✓ Answer received. You can still change it until the answer is shown.', choose: 'Choose your answer',
+    true: '✔ True', false: '✘ False', estimatePh: 'Your estimate', estimateIn: 'Your estimate in', send: 'Send', change: 'Change',
+    good: 'Correct!', bad: 'Too bad…', correct: 'The correct answer', yousaid: 'You said', noAnswer: '(no answer)',
+    roundEnd: 'End of round', secret: 'The scores stay secret until the end 🤫', waitNext: 'Waiting for the next round…',
+    final: '🏁 Final standings', yourScore: 'Your score', points: 'points', standings: 'Standings', waiting: 'Please wait…', lantern: 'Red lantern',
+    badCode: "This code doesn't exist (anymore). Please check it.", fillCode: 'Enter the 4-character code.', fillName: 'Enter your name.', fillNumber: 'Enter a number.',
+    closed: 'The quizmaster has closed the quiz.', sendFail: "Your answer didn't arrive. Please try again.",
+    diff: { makkelijk: 'Easy', gemiddeld: 'Medium', moeilijk: 'Hard', niemand: 'Nobody knows this' },
+  },
+};
+export const ui = lang => UI[lang] || UI.en;
