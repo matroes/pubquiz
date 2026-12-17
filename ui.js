@@ -1,3 +1,4 @@
+import { list, localQuestion, ui } from './logic.js';
 // Small DOM helpers. All user text goes in via text nodes, never as HTML.
 export function h(tag, attrs = {}, ...children) {
   const el = document.createElement(tag);
@@ -66,4 +67,66 @@ export function scoreboard(rows, myUid, t = { pts: 'pnt' }) {
 
 export function diffBadge(d) {
   return h('span', { class: `badge diff-${d.key}` }, d.label);
+}
+
+// ---------- Countdown ----------
+// <span data-deadline="ms"> elements are updated every 250 ms. nowFn gives the server-corrected time.
+let tickStarted = false;
+export function startTicker(nowFn, onZero) {
+  if (tickStarted) return;
+  tickStarted = true;
+  setInterval(() => {
+    document.querySelectorAll('[data-deadline]').forEach(el => {
+      const left = Math.max(0, Math.ceil((Number(el.dataset.deadline) - nowFn()) / 1000));
+      if (el.dataset.shown !== String(left)) {
+        el.dataset.shown = String(left);
+        el.querySelector('.num').textContent = String(left);
+        el.classList.toggle('urgent', left <= 5);
+        if (left === 0 && onZero) onZero(el);
+      }
+    });
+  }, 250);
+}
+
+export function countdown(deadline, label = 'sec') {
+  return h('div', { class: 'countdown', 'data-deadline': String(deadline) },
+    '⏱ ', h('span', { class: 'num' }, ''), ` ${label}`);
+}
+
+// ---------- Review after the quiz ----------
+// opts: { lang, myUid, answers, players, showNames, t, structure }
+export function reviewList(items, opts) {
+  const t = opts.t || ui(opts.lang || 'nl');
+  const lang = opts.lang || 'nl';
+  let lastRound = -1;
+  const out = [];
+  list(items).forEach((it, i) => {
+    if (it.r !== lastRound) {
+      lastRound = it.r;
+      const s = (opts.structure || [])[it.r] || {};
+      out.push(h('h3', { class: 'review-round' }, `${t.round} ${it.r + 1}: ${(s.tr && s.tr[lang]) || s.title || ''}`));
+    }
+    const q = localQuestion(it.question, lang);
+    const rv = (it.reveal.tr && it.reveal.tr[lang]) || it.reveal;
+    const pts = it.pts || {};
+    const mine = opts.myUid ? opts.answers?.[`${it.r}_${it.q}`]?.[opts.myUid] : undefined;
+    let mineLabel = null;
+    if (opts.myUid) {
+      let txt = t.noAnswer;
+      if (mine !== undefined && mine !== null) {
+        if (q.type === 'mc') txt = list(q.options)[mine] ?? '?';
+        else if (q.type === 'tf') txt = (mine ? t.true : t.false).slice(2);
+        else txt = String(mine) + (q.unit ? ' ' + q.unit : '');
+      }
+      mineLabel = h('div', { class: 'review-mine ' + (pts[opts.myUid] ? 'good' : 'bad') }, `${pts[opts.myUid] ? '✅' : '❌'} ${t.yousaid}: ${txt}`);
+    }
+    const right = Object.keys(pts);
+    out.push(h('div', { class: 'review-item' },
+      h('div', { class: 'review-q' }, `${i + 1}. `, q.text),
+      h('div', { class: 'review-a' }, `✔ ${rv.answerText}`),
+      mineLabel,
+      opts.showNames ? h('div', { class: 'muted' }, `${t.rightBy}: ${right.map(u => opts.players?.[u]?.name || '?').join(', ') || t.nobody}`) : null,
+      rv.explanation ? h('div', { class: 'explanation' }, '💡 ', rv.explanation) : null));
+  });
+  return h('details', { class: 'review', open: true }, h('summary', {}, h('strong', {}, t.review)), out);
 }

@@ -96,6 +96,18 @@ Heb ik een verbeterde versie van een bestand gemaakt? Ga dan in je repository na
 
 Niets. Het gratis Firebase-pakket ("Spark") laat tot 100 mensen tegelijk meespelen. Je hoeft nergens een betaalkaart in te vullen. Vraagt Firebase toch om te upgraden naar "Blaze", klik dan op annuleren: dat is niet nodig.
 
+## Spelen met een timer
+
+Bij **▶ Spelen** kies je onder **⏱ Tijd per vraag**:
+
+* **Geen timer:** jij bepaalt het tempo.
+* **Antwoorden op slot:** als de tijd om is, kan niemand meer antwoorden. Jij klikt zelf op "Toon het antwoord".
+* **Vanzelf door:** als de tijd om is, verschijnt het antwoord 10 seconden en gaat de quiz door naar de volgende vraag. Met "⏸ Wacht even" houd je hem tegen. Aan het einde van een ronde wacht de quiz altijd op jou.
+
+Een vraag een eigen tijd geven? Vul in de editor het vakje **⏱ sec** bij die vraag in.
+
+Na de uitslag zien spelers onder het podium alle vragen met het goede antwoord, hun eigen antwoord en de uitleg.
+
 ## Een nieuwe versie van de app installeren
 
 1. Pak de nieuwe pubquiz.zip uit.

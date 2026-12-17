@@ -19,6 +19,20 @@ export const SCORE_WHEN = [
   { key: 'end', label: 'Alleen aan het einde' },
 ];
 
+export const TIMER_MODES = [
+  { key: 'off', label: 'Geen timer: jij bepaalt het tempo' },
+  { key: 'lock', label: 'Timer: als de tijd om is, gaan de antwoorden op slot. Jij klikt zelf verder.' },
+  { key: 'auto', label: 'Timer: als de tijd om is, verschijnt het antwoord en gaat de quiz vanzelf door' },
+];
+export const AUTO_NEXT_SECONDS = 10;
+
+// Seconds for this question, or 0 when there is no timer.
+export function questionSeconds(q, settings) {
+  const t = settings && settings.timer;
+  if (!t || t.mode === 'off') return 0;
+  return Number(q.seconds) > 0 ? Number(q.seconds) : (Number(t.seconds) || 30);
+}
+
 export const SCORE_WHO = [
   { key: 'own', label: 'Iedereen ziet alleen zijn eigen score' },
   { key: 'all', label: 'Iedereen ziet de hele stand' },
@@ -367,6 +381,7 @@ const UI = {
     true: '✔ Waar', false: '✘ Niet waar', estimatePh: 'Jouw schatting', estimateIn: 'Jouw schatting in', send: 'Verstuur', change: 'Wijzig',
     good: 'Goed!', bad: 'Helaas…', correct: 'Het juiste antwoord', yousaid: 'Jij zei', noAnswer: '(geen antwoord)',
     roundEnd: 'Einde van ronde', secret: 'De stand blijft geheim tot het einde 🤫', waitNext: 'Wacht op de volgende ronde…',
+    timeUp: '⏰ De tijd is om!', secondsLeft: 'sec', review: '📋 Alle vragen en antwoorden', rightBy: 'Goed', nobody: 'niemand', chooseLang: '🌍 Kies je taal',
     final: '🏁 Eindstand', yourScore: 'Jouw score', points: 'punten', standings: 'Stand', waiting: 'Even wachten…', lantern: 'Rode lantaarn',
     badCode: 'Deze code bestaat niet (meer). Kijk nog eens goed.', fillCode: 'Vul de code van 4 tekens in.', fillName: 'Vul je naam in.', fillNumber: 'Vul een getal in.',
     closed: 'De quizmaster heeft de quiz afgesloten.', sendFail: 'Antwoord kwam niet aan. Probeer opnieuw.',
@@ -379,6 +394,7 @@ const UI = {
     true: '✔ True', false: '✘ False', estimatePh: 'Your estimate', estimateIn: 'Your estimate in', send: 'Send', change: 'Change',
     good: 'Correct!', bad: 'Too bad…', correct: 'The correct answer', yousaid: 'You said', noAnswer: '(no answer)',
     roundEnd: 'End of round', secret: 'The scores stay secret until the end 🤫', waitNext: 'Waiting for the next round…',
+    timeUp: "⏰ Time's up!", secondsLeft: 'sec', review: '📋 All questions and answers', rightBy: 'Correct', nobody: 'nobody', chooseLang: '🌍 Choose your language',
     final: '🏁 Final standings', yourScore: 'Your score', points: 'points', standings: 'Standings', waiting: 'Please wait…', lantern: 'Red lantern',
     badCode: "This code doesn't exist (anymore). Please check it.", fillCode: 'Enter the 4-character code.', fillName: 'Enter your name.', fillNumber: 'Enter a number.',
     closed: 'The quizmaster has closed the quiz.', sendFail: "Your answer didn't arrive. Please try again.",
@@ -386,3 +402,25 @@ const UI = {
   },
 };
 export const ui = lang => UI[lang] || UI.en;
+
+// What players see when the answer is revealed, in every available language.
+export function revealData(q) {
+  const reveal = { answerText: answerLabel(q, q.answer), explanation: q.explanation || '', tr: {} };
+  Object.entries(validTr(q)).forEach(([l, t]) => {
+    let answerText = reveal.answerText;
+    if (q.type === 'mc') answerText = list(t.options)[q.answer] || answerText;
+    if (q.type === 'tf') answerText = ui(l)[q.answer ? 'true' : 'false'].slice(2);
+    if (q.type === 'estimate') answerText = formatNumber(q.answer) + ((t.unit || q.unit) ? ' ' + (t.unit || q.unit) : '');
+    reveal.tr[l] = { answerText, explanation: t.explanation || reveal.explanation };
+  });
+  return reveal;
+}
+
+// Overview of all questions for after the quiz.
+export function buildReview(quiz, allAnswers) {
+  const items = [];
+  list(quiz.rounds).forEach((round, ri) => list(round.questions).forEach((q, qi) => {
+    items.push({ r: ri, q: qi, question: publicQuestion(q), reveal: revealData(q), pts: questionPoints(q, (allAnswers || {})[answerKey(ri, qi)]) });
+  }));
+  return items;
+}

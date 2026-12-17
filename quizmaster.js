@@ -1,12 +1,12 @@
 import {
-  configured, auth, r, get, set, update, remove, onValue, onAuthStateChanged, loginWithGoogle, signOut,
+  configured, auth, r, get, set, update, remove, onValue, onAuthStateChanged, loginWithGoogle, signOut, serverTimestamp, serverNow,
 } from './fb.js';
 import {
   DIFFICULTIES, TYPES, SCORE_WHEN, SCORE_WHO, difficulty, newQuestion, changeType, list, cleanQuiz,
   validateQuiz, publicQuestion, answerLabel, answerKey, questionPoints, totals, ranking, parseImport, makePrompt,
-  LANGUAGES, langName, translationStatus, validTr, makeTranslatePrompt, translationItems, applyTranslations, ui, formatNumber,
+  LANGUAGES, langName, translationStatus, TIMER_MODES, questionSeconds, AUTO_NEXT_SECONDS, revealData, buildReview, validTr, makeTranslatePrompt, translationItems, applyTranslations, ui, formatNumber,
 } from './logic.js';
-import { h, mount, toast, notConfigured, podium, scoreboard, diffBadge } from './ui.js';
+import { h, mount, toast, notConfigured, podium, scoreboard, diffBadge, countdown, startTicker, reviewList } from './ui.js';
 import qrcode from './qrcode.js';
 
 const app = document.getElementById('app');
@@ -64,7 +64,8 @@ function showList() {
           h('div', {}, h('strong', {}, q.title || 'Naamloze quiz'),
             h('div', { class: 'muted' }, `${rounds.length} ronde(s), ${n} vragen`)),
           h('div', { class: 'row' },
-            h('button', { class: 'ghost', onclick: () => showEditor(id) }, 'Bewerken'),
+            h('button', { class: 'ghost', onclick: () => showEditor(id) }, '✏️ Bewerken'),
+            h('button', { class: 'ghost', onclick: () => shareQuiz(id) }, '🔗 Delen'),
             h('button', { onclick: () => showStart(id) }, '▶ Spelen')));
       })) : h('p', { class: 'muted' }, 'Je hebt nog geen quizzen. Maak er een met de knop hierboven.')),
     helpCard(!ids.length),
@@ -80,12 +81,28 @@ function helpCard(open) {
   return h('details', { class: 'card help', open: open ? true : null },
     h('summary', {}, h('strong', {}, '❓ Hoe werkt het?')),
     h('ol', { class: 'steps' },
-      step(1, 'Maak een quiz', 'Klik op "+ Nieuwe quiz". Een quiz bestaat uit rondes, bijvoorbeeld één ronde per onderwerp of per hobby van een gast.'),
-      step(2, 'Vul de rondes met vragen', 'Typ zelf vragen (meerkeuze, waar/niet waar of een schatvraag), of laat Claude vragen voorstellen met de knop "✨ Vragen laten voorstellen". Kies per vraag de moeilijkheid; de punten gaan vanzelf mee.'),
-      step(3, 'Optioneel: andere talen', 'Spreken niet alle gasten Nederlands? Vink bij "🌍 Andere talen" een taal aan en laat de vragen vertalen.'),
+      step(1, 'Maak een quiz', 'Klik op "+ Nieuwe quiz". Een quiz bestaat uit rondes, bijvoorbeeld één ronde per onderwerp.'),
+      step(2, 'Vul de rondes met vragen', 'Typ zelf vragen (meerkeuze, waar/niet waar of een schatvraag), of laat Claude ze bedenken (zie hieronder). Kies per vraag de moeilijkheid; de punten gaan vanzelf mee.'),
+      step(3, 'Optioneel: andere talen', 'Spreken niet alle gasten Nederlands? Vink bij "🌍 Andere talen voor spelers" een taal aan. Klik daarna op "⚡ Vertaal automatisch" (Chrome of Edge op een computer) of laat Claude vertalen (zie hieronder).'),
       step(4, 'Spelen', 'Klik op "▶ Spelen", kies wanneer spelers hun score zien en open de quiz. Spelers scannen de QR-code of typen de code in op hun telefoon. Jij klikt steeds door naar het antwoord en de volgende vraag.'),
-      step(5, 'Delen', 'Met "🔗 Deel quiz" krijg je een code. Een andere quizmaster vult die hier in bij "Quiz ontvangen" en krijgt een eigen kopie.')));
+      step(5, 'Delen', 'Met "🔗 Delen" krijg je een code. Een andere quizmaster vult die hier in bij "Quiz ontvangen" en krijgt een eigen kopie.')),
+    h('h3', {}, '🤖 Werken met Claude (vragen bedenken en vertalen)'),
+    claudeHelp());
 }
+
+function claudeHelp() {
+  return h('div', { class: 'claude-help' },
+    h('p', {}, 'Claude is een AI-assistent die vragen voor je kan bedenken en vertalen. Je hebt alleen een ',
+      h('strong', {}, 'gratis account'), ' nodig op ', h('a', { href: 'https://claude.ai', target: '_blank', rel: 'noopener' }, 'claude.ai'),
+      ' (inloggen kan ook met je Google-account). De gratis versie heeft een daglimiet aan berichten, maar dat is ruim genoeg voor een quiz.'),
+    h('ol', {},
+      h('li', {}, 'Klik in deze app op "📋 Kopieer opdracht" (bij ✨ Vragen laten voorstellen) of "📋 Kopieer vertaalopdracht" (bij 🌍 Andere talen).'),
+      h('li', {}, 'Open ', h('a', { href: 'https://claude.ai/new', target: '_blank', rel: 'noopener' }, 'claude.ai'), ', klik in het berichtvak, plak met Ctrl + V en druk op Enter.'),
+      h('li', {}, 'Claude antwoordt met een blok tekst dat begint met {. Klik op het kopieer-icoontje van dat blok (of selecteer alles en kopieer het).'),
+      h('li', {}, 'Plak het terug in het vak in deze app en klik op de knop eronder. Klaar!')),
+    h('p', { class: 'muted' }, 'Tip: controleer de vragen altijd even. Claude doet zijn best om alleen kloppende feiten te gebruiken, maar een tweede blik kan geen kwaad.'));
+}
+
 
 let receiveDraft = '';
 function receiveCard() {
@@ -109,10 +126,12 @@ function receiveCard() {
     } }, inp, h('button', { type: 'submit' }, 'Ophalen')));
 }
 
-async function shareQuiz() {
-  await saveNow();
+async function shareQuiz(id) {
+  const inEditor = currentView === 'edit' && id === editId;
+  if (inEditor) await saveNow();
+  const source = inEditor ? { ...edit } : { ...cleanQuiz(quizzes[id] || {}), shareCode: quizzes[id]?.shareCode };
   try {
-    let code = edit.shareCode;
+    let code = source.shareCode;
     if (code) {
       const snap = await get(r(`shared/${code}/owner`));
       if (!snap.exists() || snap.val() !== user.uid) code = null;
@@ -123,11 +142,11 @@ async function shareQuiz() {
         if (!(await get(r(`shared/${code}`))).exists()) break;
       }
     }
-    const copy = { ...edit };
+    const copy = { ...source };
     delete copy.shareCode;
     await set(r(`shared/${code}`), { owner: user.uid, quiz: copy, updated: Date.now() });
-    edit.shareCode = code;
-    scheduleSave();
+    if (inEditor) { edit.shareCode = code; scheduleSave(); }
+    else await update(r(`hosts/${user.uid}/quizzes/${id}`), { shareCode: code });
     const close = () => dlg.remove();
     const dlg = h('div', { class: 'modal', onclick: e => { if (e.target === dlg) close(); } },
       h('div', { class: 'card modal-body center' },
@@ -200,7 +219,7 @@ function renderEditor() {
   mount(app, header(h('span', { id: 'savestatus', class: 'muted' }, 'Opgeslagen ✓')),
     h('div', { class: 'row' },
       h('button', { class: 'ghost', onclick: async () => { await saveNow(); showList(); } }, '← Terug naar mijn quizzen'),
-      h('button', { class: 'ghost', onclick: shareQuiz }, '🔗 Deel quiz'),
+      h('button', { class: 'ghost', onclick: () => shareQuiz(editId) }, '🔗 Deel quiz'),
       h('button', { onclick: async () => { await saveNow(); showStart(editId); } }, '▶ Spelen')),
     h('div', { class: 'card' },
       h('label', {}, 'Naam van de quiz'),
@@ -246,7 +265,7 @@ function translationCard() {
       h('h3', {}, 'Vertalen met Claude', h('span', { class: 'muted' }, ' (beste kwaliteit)')),
       h('ol', { class: 'muted small-steps' },
         h('li', {}, 'Klik op "Kopieer vertaalopdracht".'),
-        h('li', {}, 'Plak de opdracht in een gesprek met Claude.'),
+        h('li', {}, 'Open ', h('a', { href: 'https://claude.ai/new', target: '_blank', rel: 'noopener' }, 'claude.ai'), ' (gratis account is genoeg), plak de opdracht met Ctrl + V en druk op Enter.'),
         h('li', {}, 'Kopieer het antwoord van Claude, plak het in het vak hieronder en klik op "Vertalingen toevoegen".')),
       h('button', { onclick: async () => {
         const text = makeTranslatePrompt(edit, langs);
@@ -358,6 +377,8 @@ function questionCard(round, q, qi) {
           DIFFICULTIES.map(d => h('option', { value: d.key, selected: d.key === q.difficulty ? 'selected' : null }, d.label))),
         h('label', { class: 'inline', title: 'Hoeveel punten een goed antwoord oplevert. Wordt automatisch ingevuld bij het kiezen van de moeilijkheid, maar je mag het aanpassen.' }, 'Punten ',
           h('input', { type: 'number', min: 1, class: 'points', value: q.points, oninput: e => { q.points = Math.max(1, Number(e.target.value) || 1); scheduleSave(); } })),
+        h('label', { class: 'inline', title: 'Alleen als je bij het spelen een timer kiest. Leeg = de standaardtijd die je bij het starten kiest.' }, '⏱ ',
+          h('input', { type: 'number', min: 5, max: 600, class: 'points', placeholder: 'std', value: q.seconds || '', oninput: e => { const v = Number(e.target.value); if (v > 0) q.seconds = v; else delete q.seconds; scheduleSave(); } }), ' sec'),
         qi > 0 ? h('button', { class: 'ghost small', onclick: structural(() => swap(qs, qi, qi - 1)) }, '↑') : null,
         qi < qs.length - 1 ? h('button', { class: 'ghost small', onclick: structural(() => swap(qs, qi, qi + 1)) }, '↓') : null,
         h('button', { class: 'ghost small', title: 'Vraag verwijderen', onclick: structural(() => qs.splice(qi, 1)) }, '🗑'))),
@@ -400,6 +421,7 @@ function openSuggest(ri) {
   const dlg = h('div', { class: 'modal', onclick: e => { if (e.target === dlg) close(); } },
     h('div', { class: 'card modal-body' },
       h('div', { class: 'row between' }, h('h2', {}, `✨ Vragen voor ronde ${ri + 1}`), h('button', { class: 'ghost small', onclick: close }, '✕')),
+      h('p', { class: 'muted' }, 'Je kunt Claude (een gratis AI-assistent) vragen laten bedenken. Vul hieronder in waarover, kopieer de opdracht en plak het antwoord terug.'),
       h('h3', {}, '1. Opdracht voor Claude maken'),
       h('label', {}, 'Onderwerp'), topic,
       h('div', { class: 'row wrap' },
@@ -411,7 +433,8 @@ function openSuggest(ri) {
         try { await navigator.clipboard.writeText(text); toast('Opdracht gekopieerd. Plak hem in een gesprek met Claude.'); }
         catch { paste.value = text; toast('Kopiëren lukte niet; de opdracht staat in het vak hieronder.'); }
       } }, '📋 Kopieer opdracht'),
-      h('p', { class: 'muted' }, 'Plak de opdracht in Claude (app of claude.ai) en kopieer het antwoord terug naar hieronder.'),
+      h('p', { class: 'muted' }, 'Open ', h('a', { href: 'https://claude.ai/new', target: '_blank', rel: 'noopener' }, 'claude.ai'),
+        ' (een gratis account is genoeg), plak de opdracht met Ctrl + V en druk op Enter. Kopieer daarna het antwoord van Claude (het blok dat begint met {) en plak het hieronder.'),
       h('h3', {}, '2. Antwoord van Claude importeren'),
       paste,
       h('button', { onclick: () => {
@@ -435,7 +458,7 @@ function showStart(id) {
   currentView = 'start';
   const quiz = cleanQuiz(quizzes[id] || {});
   const problems = validateQuiz(quiz);
-  const settings = { scoreWhen: 'round', scoreWho: 'all' };
+  const settings = { scoreWhen: 'round', scoreWho: 'all', timer: { mode: 'off', seconds: 30 } };
   const radios = (opts, key) => h('div', { class: 'radios' }, opts.map(o => h('label', { class: 'inline block' },
     h('input', { type: 'radio', name: key, checked: settings[key] === o.key, onchange: () => { settings[key] = o.key; } }), ' ', o.label)));
   mount(app, header(),
@@ -446,6 +469,12 @@ function showStart(id) {
       problems.length ? h('div', { class: 'warn' }, h('strong', {}, 'Nog even nakijken:'), h('ul', {}, problems.map(p => h('li', {}, p)))) : null,
       h('h3', {}, 'Wanneer zien spelers de score?'), radios(SCORE_WHEN, 'scoreWhen'),
       h('h3', {}, 'Welke score zien ze?'), radios(SCORE_WHO, 'scoreWho'),
+      h('h3', {}, '⏱ Tijd per vraag'),
+      h('div', { class: 'radios' }, TIMER_MODES.map(o => h('label', { class: 'inline block' },
+        h('input', { type: 'radio', name: 'timer', checked: settings.timer.mode === o.key, onchange: () => { settings.timer.mode = o.key; } }), ' ', o.label))),
+      h('label', { class: 'inline' }, 'Standaard aantal seconden per vraag: ',
+        h('input', { type: 'number', min: 5, max: 600, class: 'points', value: 30, oninput: e => { settings.timer.seconds = Math.max(5, Number(e.target.value) || 30); } })),
+      h('p', { class: 'muted' }, `Een vraag met een eigen tijd (⏱ in de editor) gebruikt die tijd. Bij "vanzelf door" blijft het antwoord ${AUTO_NEXT_SECONDS} seconden in beeld. Aan het einde van elke ronde wacht de quiz altijd op jou.`),
       h('p', { class: 'muted' }, 'Aan het einde ziet iedereen altijd het podium. Jij kunt tijdens de quiz altijd stiekem de stand bekijken.'),
       h('p', { class: 'muted' }, 'Na het openen krijg je een code en een QR-code. Zet dat scherm op de tv of laat het zien, dan kunnen spelers meedoen.'),
       h('button', { class: 'big', disabled: problems.length ? true : null, onclick: () => startGame(quiz, settings) }, 'Quiz openen voor spelers')));
@@ -527,24 +556,57 @@ function publishScores(lastR, lastQ, label) {
 
 async function goQuestion(ri, qi) {
   const q = playQuiz.rounds[ri].questions[qi];
+  const duration = questionSeconds(q, game.settings);
   await update(r(`games/${gameCode}`), {
-    state: { phase: 'question', r: ri, q: qi, key: answerKey(ri, qi) },
+    state: { phase: 'question', r: ri, q: qi, key: answerKey(ri, qi), duration, startedAt: duration ? serverTimestamp() : null },
     current: publicQuestion(q),
     reveal: null,
   });
 }
 
+// Host-side timers: lock or reveal when time is up; auto-advance after the reveal.
+let timerKey = null;
+let timerHandle = null;
+let autoNextHandle = null;
+let autoNextAt = 0;
+let autoPaused = false;
+
+function clearTimers() {
+  clearTimeout(timerHandle); clearTimeout(autoNextHandle);
+  timerHandle = autoNextHandle = null; timerKey = null; autoNextAt = 0;
+}
+
+function syncTimers() {
+  const st = game.state;
+  const mode = game.settings.timer?.mode || 'off';
+  if (st.phase === 'question' && st.duration && st.startedAt) {
+    const key = 'q' + st.key;
+    if (timerKey === key) return;
+    clearTimers(); timerKey = key; autoPaused = false;
+    const ms = st.startedAt + st.duration * 1000 - serverNow();
+    timerHandle = setTimeout(async () => {
+      if (game?.state?.phase !== 'question' || game.state.key !== st.key) return;
+      if (mode === 'auto') await revealAnswer();
+      else await update(r(`games/${gameCode}/state`), { phase: 'locked' });
+    }, Math.max(0, ms));
+  } else if (st.phase === 'reveal' && mode === 'auto') {
+    const key = 'r' + st.key;
+    if (timerKey === key) return;
+    clearTimers(); timerKey = key;
+    if (autoPaused) return;
+    autoNextAt = Date.now() + AUTO_NEXT_SECONDS * 1000;
+    autoNextHandle = setTimeout(() => {
+      if (game?.state?.phase === 'reveal' && 'r' + game.state.key === key && !autoPaused) next();
+    }, AUTO_NEXT_SECONDS * 1000);
+  } else if (st.phase !== 'question' && st.phase !== 'reveal') {
+    clearTimers();
+  }
+}
+
 async function revealAnswer() {
   const { r: ri, q: qi } = game.state;
   const q = cur();
-  const reveal = { answerText: answerLabel(q, q.answer), explanation: q.explanation || '', tr: {} };
-  Object.entries(validTr(q)).forEach(([l, t]) => {
-    let answerText = reveal.answerText;
-    if (q.type === 'mc') answerText = list(t.options)[q.answer] || answerText;
-    if (q.type === 'tf') answerText = ui(l)[q.answer ? 'true' : 'false'].slice(2);
-    if (q.type === 'estimate') answerText = formatNumber(q.answer) + ((t.unit || q.unit) ? ' ' + (t.unit || q.unit) : '');
-    reveal.tr[l] = { answerText, explanation: t.explanation || reveal.explanation };
-  });
+  const reveal = revealData(q);
   const upd = { 'state/phase': 'reveal' };
   if (game.settings.scoreWhen === 'question') {
     reveal.pts = questionPoints(q, (game.answers || {})[answerKey(ri, qi)]);
@@ -571,6 +633,7 @@ async function nextRound() {
   await update(r(`games/${gameCode}`), {
     state: { phase: 'final', r: ri, q: 0, key: '' }, current: null, reveal: null,
     scores, scoresLabel: 'Eindstand', final: ranking(scores, players()),
+    review: buildReview(playQuiz, game.answers),
   });
 }
 
@@ -582,6 +645,8 @@ function hostStandings() {
 
 function renderGame() {
   const st = game.state;
+  syncTimers();
+  startTicker(serverNow);
   const s = game.structure || [];
   const endBtn = h('button', { class: 'ghost small', onclick: async () => {
     if (!confirm('Quiz afsluiten? Spelers worden eruit gegooid.')) return;
@@ -611,7 +676,7 @@ function renderGame() {
       h('h3', {}, `${ps.length} speler(s)`),
       h('div', { class: 'chips' }, ps.map(p => h('span', { class: 'chip' }, p.name))),
       h('button', { class: 'big', disabled: ps.length ? null : true, onclick: () => goQuestion(0, 0) }, 'Start de quiz'));
-  } else if (st.phase === 'question' || st.phase === 'reveal') {
+  } else if (st.phase === 'question' || st.phase === 'locked' || st.phase === 'reveal') {
     const q = cur();
     const answers = (game.answers || {})[st.key] || {};
     const answered = Object.keys(answers).length;
@@ -626,8 +691,10 @@ function renderGame() {
         h('li', { class: st.phase === 'reveal' && i === q.answer ? 'correct' : '' }, o))) : null,
       q.type === 'tf' ? h('p', { class: 'muted' }, 'Waar of niet waar?') : null,
       q.type === 'estimate' ? h('p', { class: 'muted' }, `Schatvraag: wie het dichtstbij zit, wint${q.unit ? ` (in ${q.unit})` : ''}.`) : null,
-      st.phase === 'question'
+      st.phase !== 'reveal'
         ? h('div', {},
+          st.phase === 'question' && st.duration && st.startedAt ? countdown(st.startedAt + st.duration * 1000, 'sec') : null,
+          st.phase === 'locked' ? h('p', { class: 'timeup' }, '⏰ De tijd is om! De antwoorden staan op slot.') : null,
           h('p', { class: 'answered' }, `${answered} van ${playerCount()} spelers hebben geantwoord`),
           h('button', { class: 'big', onclick: revealAnswer }, 'Toon het antwoord'))
         : h('div', {},
@@ -637,7 +704,11 @@ function renderGame() {
             ? `Dichtstbij: ${Object.keys(pts).map(u => `${players()[u]?.name} (${answerLabel(q, answers[u])})`).join(', ') || 'niemand'}`
             : `${right} van ${answered} hadden het goed`),
           showPublicBoard ? h('div', {}, h('h3', {}, 'Tussenstand'), scoreboard(ranking(game.scores, players()))) : null,
-          h('button', { class: 'big', onclick: next },
+          game.settings.timer?.mode === 'auto' && autoNextAt && !autoPaused
+            ? h('p', { class: 'muted' }, h('span', { 'data-deadline': String(autoNextAt - Date.now() + serverNow()) }, 'Gaat vanzelf verder over ', h('span', { class: 'num' }, ''), ' sec '),
+              h('button', { class: 'ghost small', onclick: () => { autoPaused = true; clearTimeout(autoNextHandle); autoNextAt = 0; renderGame(); } }, '⏸ Wacht even'))
+            : null,
+          h('button', { class: 'big', onclick: () => { autoPaused = false; next(); } },
             st.q + 1 < s[st.r].count ? 'Volgende vraag →' : 'Einde van de ronde')));
   } else if (st.phase === 'roundEnd') {
     const last = st.r + 1 >= s.length;
@@ -650,7 +721,9 @@ function renderGame() {
   } else if (st.phase === 'final') {
     body = h('div', { class: 'card center stage' },
       h('h2', {}, '🏁 Eindstand'),
-      podium(list(game.final)));
+      podium(list(game.final)),
+      game.review ? reviewList(game.review, { lang: 'nl', players: players(), showNames: game.settings.scoreWho === 'all', structure: s }) : null);
   }
   mount(app, header(endBtn), body, st.phase !== 'lobby' && st.phase !== 'final' ? peekBox : null);
+  if (st.phase === 'final') clearTimers();
 }

@@ -1,6 +1,6 @@
-import { configured, auth, r, get, set, onValue, onAuthStateChanged, signInAnonymously } from './fb.js';
+import { configured, auth, r, get, set, onValue, onAuthStateChanged, signInAnonymously, serverNow } from './fb.js';
 import { difficulty, list, ranking, formatNumber, localQuestion, langName, ui } from './logic.js';
-import { h, mount, toast, notConfigured, podium, scoreboard } from './ui.js';
+import { h, mount, toast, notConfigured, podium, scoreboard, countdown, startTicker, reviewList } from './ui.js';
 
 const app = document.getElementById('app');
 let uid = null;
@@ -47,10 +47,12 @@ function showJoin(prefill, name = '') {
     if (!n) return toast(t.fillName, 'err');
     join(c, n, false);
   };
-  mount(app, h('header', { class: 'top' }, h('h1', {}, '🍻 Pubquiz'),
-    h('div', { class: 'top-actions' }, h('select', { class: 'lang-select', onchange: e => { setLang(e.target.value); showJoin(codeIn.value, nameIn.value); } },
-      ['nl', 'en'].map(l => h('option', { value: l, selected: (lang === 'nl' ? 'nl' : 'en') === l ? 'selected' : null }, l === 'nl' ? '🇳🇱 Nederlands' : '🌍 English'))))),
+  const uiLang = lang === 'nl' ? 'nl' : 'en';
+  mount(app, h('header', { class: 'top' }, h('h1', {}, '🍻 Pubquiz')),
     h('form', { class: 'card center', onsubmit: e => { e.preventDefault(); go(); } },
+      h('div', { class: 'lang-pills' }, [['nl', '🇳🇱 Nederlands'], ['en', '🌍 English']].map(([l, label]) =>
+        h('button', { type: 'button', class: 'pill' + (uiLang === l ? ' active' : ''), onclick: () => { setLang(l); showJoin(codeIn.value, nameIn.value); } }, label))),
+      h('p', { class: 'muted' }, uiLang === 'nl' ? 'Andere talen kun je kiezen zodra je meedoet.' : 'More languages may be available after joining.'),
       h('h2', {}, t.join),
       h('label', {}, t.code), codeIn,
       h('label', {}, t.name), nameIn,
@@ -82,7 +84,7 @@ async function join(c, name, rejoin) {
     }
     // Only redraw when something this player sees changed (keeps the keyboard open while others answer).
     const st = game.state || {};
-    const sig = JSON.stringify([lang, game.title, st, game.current, game.reveal, game.scores, game.final,
+    const sig = JSON.stringify([lang, game.title, st, game.current, game.reveal, game.scores, game.final, game.review,
       st.phase === 'lobby' ? game.players : game.players?.[uid], game.answers?.[st.key]?.[uid]]);
     if (sig === lastSig) return;
     lastSig = sig;
@@ -129,8 +131,17 @@ async function sendAnswer(value) {
 function langSelect() {
   const langs = ['nl', ...list(game.languages)];
   if (langs.length < 2) return null;
-  return h('select', { class: 'lang-select', onchange: e => setLang(e.target.value) },
-    langs.map(l => h('option', { value: l, selected: l === lang ? 'selected' : null }, langName(l))));
+  return h('label', { class: 'lang-chip', title: T().chooseLang }, '🌍 ',
+    h('select', { onchange: e => setLang(e.target.value) },
+      langs.map(l => h('option', { value: l, selected: l === lang ? 'selected' : null }, langName(l)))));
+}
+
+function langPills() {
+  const langs = ['nl', ...list(game.languages)];
+  if (langs.length < 2) return null;
+  return h('div', { class: 'lang-box' }, h('h3', {}, T().chooseLang),
+    h('div', { class: 'lang-pills' }, langs.map(l =>
+      h('button', { class: 'pill' + (l === lang ? ' active' : ''), onclick: () => setLang(l) }, langName(l)))));
 }
 
 function render() {
@@ -144,12 +155,14 @@ function render() {
     body = h('div', { class: 'card center' },
       h('h2', {}, `${t.hi} ${me()}! 👋`),
       h('p', {}, t.waitStart),
+      langPills(),
       h('div', { class: 'chips' }, Object.values(game.players || {}).map(p => h('span', { class: 'chip' }, p.name))));
-  } else if ((st.phase === 'question' || st.phase === 'reveal') && game.current) {
+  } else if ((st.phase === 'question' || st.phase === 'locked' || st.phase === 'reveal') && game.current) {
     const q = localQuestion(game.current, lang);
     const mine = game.answers?.[st.key]?.[uid];
     const has = mine !== undefined && mine !== null;
-    const locked = st.phase === 'reveal';
+    const deadline = st.phase === 'question' && st.duration && st.startedAt ? st.startedAt + st.duration * 1000 : 0;
+    const locked = st.phase !== 'question' || (deadline && serverNow() >= deadline);
     let answerUi;
     if (q.type === 'mc') {
       answerUi = h('div', { class: 'answers' }, list(q.options).map((o, i) =>
@@ -187,8 +200,10 @@ function render() {
         h('span', { class: 'muted' }, `${t.round} ${st.r + 1}: ${roundTitle(st.r)} · ${st.q + 1}/${s[st.r]?.count}`),
         h('span', {}, h('span', { class: `badge diff-${d.key}` }, t.diff[d.key]), ` ${q.points} ${t.pts}`)),
       h('h2', { class: 'qtext' }, q.text),
+      deadline && !locked ? countdown(deadline, t.secondsLeft) : null,
       answerUi,
       !locked ? h('p', { class: 'muted center' }, has ? t.received : t.choose) : null,
+      locked && st.phase !== 'reveal' ? h('p', { class: 'timeup center' }, t.timeUp) : null,
       revealBox);
   } else if (st.phase === 'roundEnd') {
     body = h('div', { class: 'card center' },
@@ -196,10 +211,12 @@ function render() {
       game.settings.scoreWhen === 'end' ? h('p', {}, t.secret) : myScoreBox(),
       h('p', { class: 'muted' }, t.waitNext));
   } else if (st.phase === 'final') {
-    body = h('div', { class: 'card center' }, h('h2', {}, t.final), podium(list(game.final), uid, t));
+    body = h('div', { class: 'card center' }, h('h2', {}, t.final), podium(list(game.final), uid, t),
+      game.review ? reviewList(game.review, { lang, myUid: uid, answers: game.answers, players: game.players, showNames: game.settings.scoreWho === 'all', t, structure: game.structure }) : null);
   } else {
     body = h('div', { class: 'card center' }, h('p', {}, t.waiting));
   }
   if (st.phase !== 'question') estimateDraft = '';
   mount(app, head, body);
+  startTicker(serverNow, () => { lastSig = ''; if (game) render(); });
 }
