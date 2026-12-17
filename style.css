@@ -126,3 +126,21 @@ details.card summary { cursor: pointer; }
 .lang-pick { background: #eef1f6; padding: 6px 10px; border-radius: 8px; }
 .tr-status { padding-left: 18px; }
 .tr-status li.ok { color: var(--good); font-weight: 600; }
+
+/* Help & clarity */
+.help summary, details summary { font-size: 17px; }
+.steps { padding-left: 20px; }
+.steps li { margin: 10px 0; }
+.small-steps { padding-left: 20px; margin: 4px 0 10px; }
+.summary { font-weight: 600; color: var(--ink); }
+.empty-hint { background: #f3f6ff; border: 1px dashed #b7c3e0; border-radius: 10px; padding: 12px; color: var(--muted); }
+.question { border-left: 6px solid #3a86ff; }
+.diff-border-makkelijk { border-left-color: var(--good); }
+.diff-border-gemiddeld { border-left-color: #3a86ff; }
+.diff-border-moeilijk { border-left-color: #8338ec; }
+.diff-border-niemand { border-left-color: var(--bad); }
+.auto-tr { margin: 10px 0; padding: 12px; background: #eefaf6; border-radius: 10px; }
+.share-input { font-size: 22px; letter-spacing: 4px; text-transform: uppercase; font-weight: 800; max-width: 220px; }
+.center-row { justify-content: center; }
+.join-box { display: flex; gap: 30px; justify-content: center; align-items: center; flex-wrap: wrap; }
+.qr { width: 220px; height: 220px; image-rendering: pixelated; background: #fff; border-radius: 10px; }

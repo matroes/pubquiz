@@ -67,7 +67,7 @@ Liever niet zelf in de code werken? Plak die vijf regels dan in de chat, dan maa
 2. Klik na het inloggen rechtsboven op **+** en dan **New repository**.
 3. Vul bij "Repository name" `pubquiz` in. Kies **Public** (dat is nodig voor gratis GitHub Pages) en klik op **Create repository**.
 4. Klik op de pagina die volgt op de link **uploading an existing file**.
-5. Sleep **alle bestanden** uit de uitgepakte map naar het vak in je browser: `index.html`, `quizmaster.html`, `style.css`, `config.js`, `fb.js`, `logic.js`, `ui.js`, `quizmaster.js`, `speler.js`, `database.rules.json` en dit bestand. Sleep de bestanden zelf, niet de map.
+5. Sleep **alle bestanden** uit de uitgepakte map naar het vak in je browser: `index.html`, `quizmaster.html`, `style.css`, `config.js`, `fb.js`, `logic.js`, `ui.js`, `quizmaster.js`, `speler.js`, `qrcode.js`, `database.rules.json` en dit bestand. Sleep de bestanden zelf, niet de map.
 6. Klik onderaan op **Commit changes**.
 7. Ga in je repository naar **Settings** (tabblad bovenaan) en klik links op **Pages**.
 8. Kies onder "Build and deployment", bij **Source**, voor **Deploy from a branch**. Kies bij Branch **main** en **/ (root)** en klik op **Save**.
@@ -96,11 +96,28 @@ Heb ik een verbeterde versie van een bestand gemaakt? Ga dan in je repository na
 
 Niets. Het gratis Firebase-pakket ("Spark") laat tot 100 mensen tegelijk meespelen. Je hoeft nergens een betaalkaart in te vullen. Vraagt Firebase toch om te upgraden naar "Blaze", klik dan op annuleren: dat is niet nodig.
 
+## Een nieuwe versie van de app installeren
+
+1. Pak de nieuwe pubquiz.zip uit.
+2. Ga in GitHub naar je repository en klik op **Add file**, dan **Upload files**.
+3. Sleep **alle** bestanden uit de uitgepakte map erin. Bestaande bestanden worden dan vervangen. Klik op **Commit changes**.
+4. Is `database.rules.json` veranderd? Ga dan in Firebase naar **Realtime Database**, tabblad **Rules**, en vervang de tekst door de nieuwe inhoud van dat bestand. Klik op **Publish**.
+5. Wacht een minuut en ververs de quizpagina met **Ctrl + F5**.
+
+Je quizzen blijven gewoon bestaan, want die staan in Firebase.
+
+## Quiz delen met een andere quizmaster
+
+1. Open je quiz en klik bovenaan op **🔗 Deel quiz**. Je krijgt een deelcode van 6 tekens.
+2. De ander gaat naar de quizmasterpagina, logt in met Google en vult de code in bij **📥 Quiz ontvangen**.
+3. Die persoon krijgt een eigen kopie. Wat hij of zij aanpast, verandert niets aan jouw quiz.
+
 ## Andere talen voor spelers
 
 1. Open in de quizmaster je quiz en klap **🌍 Andere talen voor spelers** open.
 2. Vink de talen aan die je wilt aanbieden, bijvoorbeeld English.
-3. Klik op **Kopieer vertaalopdracht**, plak die in een gesprek met Claude en kopieer het antwoord terug in het vak eronder. Klik daarna op **Vertalingen toevoegen**.
+3. **Snelste manier:** gebruik je Chrome of Edge op een computer? Klik dan op **⚡ Vertaal automatisch**. De eerste keer wordt een taalpakket gedownload, daarna gaat het binnen een paar seconden en is het gratis.
+   **Beste kwaliteit:** klik op **Kopieer vertaalopdracht**, plak die in een gesprek met Claude en kopieer het antwoord terug in het vak eronder. Klik daarna op **Vertalingen toevoegen**.
 4. Spelers kiezen hun taal rechtsboven op hun telefoon. Het tv-scherm van de quizmaster blijft Nederlands.
 
 Pas je later een vraag aan? Dan zie je bij de talen dat die vraag niet meer vertaald is. Kopieer dan opnieuw de vertaalopdracht: daarin staan alleen de vragen die nog vertaald moeten worden.

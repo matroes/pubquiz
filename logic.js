@@ -8,9 +8,9 @@ export const DIFFICULTIES = [
 ];
 
 export const TYPES = [
-  { key: 'mc', label: 'Meerkeuze' },
-  { key: 'tf', label: 'Waar / niet waar' },
-  { key: 'estimate', label: 'Schatvraag (dichtstbij wint)' },
+  { key: 'mc', label: 'Meerkeuze', short: '🔘 Meerkeuze', help: 'Spelers kiezen uit 2 tot 6 antwoorden.' },
+  { key: 'tf', label: 'Waar / niet waar', short: '✔️ Waar / niet waar', help: 'Spelers kiezen waar of niet waar.' },
+  { key: 'estimate', label: 'Schatvraag (dichtstbij wint)', short: '🔢 Schatvraag', help: 'Spelers typen een getal. Wie het dichtst bij het juiste antwoord zit, krijgt de punten.' },
 ];
 
 export const SCORE_WHEN = [
@@ -276,7 +276,8 @@ export function translationStatus(quiz, lang) {
   return { done, total };
 }
 
-export function makeTranslatePrompt(quiz, langs) {
+// Texts that still need a translation in at least one of langs: { r0: {titel}, r0q1: {vraag, opties, uitleg, eenheid} }
+export function translationItems(quiz, langs) {
   const items = {};
   list(quiz.rounds).forEach((r, ri) => {
     if (r.title && langs.some(l => !(r.tr && r.tr[l]) || r.tr[l].src !== r.title)) items[`r${ri}`] = { titel: r.title };
@@ -289,6 +290,11 @@ export function makeTranslatePrompt(quiz, langs) {
       items[`r${ri}q${qi}`] = it;
     });
   });
+  return items;
+}
+
+export function makeTranslatePrompt(quiz, langs) {
+  const items = translationItems(quiz, langs);
   const count = Object.keys(items).length;
   if (!count) return null;
   const langList = langs.map(l => `"${l}" (${langName(l)})`).join(', ');

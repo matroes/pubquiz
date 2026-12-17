@@ -4,9 +4,10 @@ import {
 import {
   DIFFICULTIES, TYPES, SCORE_WHEN, SCORE_WHO, difficulty, newQuestion, changeType, list, cleanQuiz,
   validateQuiz, publicQuestion, answerLabel, answerKey, questionPoints, totals, ranking, parseImport, makePrompt,
-  LANGUAGES, langName, translationStatus, validTr, makeTranslatePrompt, applyTranslations, ui, formatNumber,
+  LANGUAGES, langName, translationStatus, validTr, makeTranslatePrompt, translationItems, applyTranslations, ui, formatNumber,
 } from './logic.js';
 import { h, mount, toast, notConfigured, podium, scoreboard, diffBadge } from './ui.js';
+import qrcode from './qrcode.js';
 
 const app = document.getElementById('app');
 let user = null;
@@ -66,10 +67,80 @@ function showList() {
             h('button', { class: 'ghost', onclick: () => showEditor(id) }, 'Bewerken'),
             h('button', { onclick: () => showStart(id) }, '▶ Spelen')));
       })) : h('p', { class: 'muted' }, 'Je hebt nog geen quizzen. Maak er een met de knop hierboven.')),
+    helpCard(!ids.length),
+    receiveCard(),
     h('div', { class: 'card' },
       h('h3', {}, 'Back-up terugzetten'),
       h('p', { class: 'muted' }, 'Heb je eerder een quiz als back-up opgeslagen? Kies het bestand om hem terug te zetten.'),
       h('input', { type: 'file', accept: '.json,application/json', onchange: restoreBackup })));
+}
+
+function helpCard(open) {
+  const step = (n, title, text) => h('li', {}, h('strong', {}, title), h('div', { class: 'muted' }, text));
+  return h('details', { class: 'card help', open: open ? true : null },
+    h('summary', {}, h('strong', {}, '❓ Hoe werkt het?')),
+    h('ol', { class: 'steps' },
+      step(1, 'Maak een quiz', 'Klik op "+ Nieuwe quiz". Een quiz bestaat uit rondes, bijvoorbeeld één ronde per onderwerp of per hobby van een gast.'),
+      step(2, 'Vul de rondes met vragen', 'Typ zelf vragen (meerkeuze, waar/niet waar of een schatvraag), of laat Claude vragen voorstellen met de knop "✨ Vragen laten voorstellen". Kies per vraag de moeilijkheid; de punten gaan vanzelf mee.'),
+      step(3, 'Optioneel: andere talen', 'Spreken niet alle gasten Nederlands? Vink bij "🌍 Andere talen" een taal aan en laat de vragen vertalen.'),
+      step(4, 'Spelen', 'Klik op "▶ Spelen", kies wanneer spelers hun score zien en open de quiz. Spelers scannen de QR-code of typen de code in op hun telefoon. Jij klikt steeds door naar het antwoord en de volgende vraag.'),
+      step(5, 'Delen', 'Met "🔗 Deel quiz" krijg je een code. Een andere quizmaster vult die hier in bij "Quiz ontvangen" en krijgt een eigen kopie.')));
+}
+
+let receiveDraft = '';
+function receiveCard() {
+  const inp = h('input', { class: 'share-input', maxlength: 6, placeholder: 'DEELCODE', autocapitalize: 'characters', value: receiveDraft, oninput: e => { receiveDraft = e.target.value; } });
+  return h('div', { class: 'card' },
+    h('h3', {}, '📥 Quiz ontvangen'),
+    h('p', { class: 'muted' }, 'Heeft iemand een quiz met je gedeeld? Vul de deelcode in, dan krijg je een eigen kopie die je kunt aanpassen.'),
+    h('form', { class: 'row', onsubmit: async e => {
+      e.preventDefault();
+      const code = inp.value.trim().toUpperCase();
+      if (code.length !== 6) return toast('Een deelcode heeft 6 tekens.', 'err');
+      try {
+        const snap = await get(r(`shared/${code}`));
+        if (!snap.exists()) return toast('Deze deelcode bestaat niet. Kijk nog eens goed.', 'err');
+        const quiz = cleanQuiz(snap.val().quiz || {});
+        const id = 'q' + Date.now().toString(36);
+        await set(r(`hosts/${user.uid}/quizzes/${id}`), { ...quiz, updated: Date.now() });
+        toast(`"${quiz.title}" staat nu bij je quizzen ✓`);
+        inp.value = ''; receiveDraft = '';
+      } catch (err) { toast('Ophalen mislukt: ' + err.message, 'err'); }
+    } }, inp, h('button', { type: 'submit' }, 'Ophalen')));
+}
+
+async function shareQuiz() {
+  await saveNow();
+  try {
+    let code = edit.shareCode;
+    if (code) {
+      const snap = await get(r(`shared/${code}/owner`));
+      if (!snap.exists() || snap.val() !== user.uid) code = null;
+    }
+    if (!code) {
+      for (let i = 0; i < 10; i++) {
+        code = Array.from({ length: 6 }, () => CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)]).join('');
+        if (!(await get(r(`shared/${code}`))).exists()) break;
+      }
+    }
+    const copy = { ...edit };
+    delete copy.shareCode;
+    await set(r(`shared/${code}`), { owner: user.uid, quiz: copy, updated: Date.now() });
+    edit.shareCode = code;
+    scheduleSave();
+    const close = () => dlg.remove();
+    const dlg = h('div', { class: 'modal', onclick: e => { if (e.target === dlg) close(); } },
+      h('div', { class: 'card modal-body center' },
+        h('h2', {}, '🔗 Quiz delen'),
+        h('p', {}, 'Geef deze deelcode aan een andere quizmaster:'),
+        h('div', { class: 'code' }, code),
+        h('p', { class: 'muted' }, 'Die gaat naar de quizmasterpagina, logt in met Google en vult de code in bij "📥 Quiz ontvangen". Diegene krijgt een eigen kopie; jouw quiz blijft van jou.'),
+        h('p', { class: 'muted' }, 'Pas je de quiz later aan? Klik dan opnieuw op "Deel quiz", dan krijgt de code de nieuwste versie. Wie de quiz al had opgehaald, moet hem opnieuw ophalen.'),
+        h('div', { class: 'row center-row' },
+          h('button', { onclick: async () => { try { await navigator.clipboard.writeText(code); toast('Code gekopieerd ✓'); } catch { toast('Kopiëren lukte niet'); } } }, '📋 Kopieer code'),
+          h('button', { class: 'ghost', onclick: close }, 'Sluiten'))));
+    document.body.append(dlg);
+  } catch (e) { toast('Delen mislukt: ' + e.message, 'err'); }
 }
 
 async function createQuiz() {
@@ -101,6 +172,7 @@ function showEditor(id) {
   currentView = 'edit';
   editId = id;
   edit = cleanQuiz(quizzes[id] || {});
+  if (quizzes[id] && quizzes[id].shareCode) edit.shareCode = quizzes[id].shareCode;
   if (!edit.rounds.length) edit.rounds.push({ title: 'Ronde 1', questions: [] });
   renderEditor();
 }
@@ -128,10 +200,13 @@ function renderEditor() {
   mount(app, header(h('span', { id: 'savestatus', class: 'muted' }, 'Opgeslagen ✓')),
     h('div', { class: 'row' },
       h('button', { class: 'ghost', onclick: async () => { await saveNow(); showList(); } }, '← Terug naar mijn quizzen'),
+      h('button', { class: 'ghost', onclick: shareQuiz }, '🔗 Deel quiz'),
       h('button', { onclick: async () => { await saveNow(); showStart(editId); } }, '▶ Spelen')),
     h('div', { class: 'card' },
       h('label', {}, 'Naam van de quiz'),
-      h('input', { class: 'title-input', value: edit.title, oninput: e => { edit.title = e.target.value; scheduleSave(); } })),
+      h('input', { class: 'title-input', value: edit.title, oninput: e => { edit.title = e.target.value; scheduleSave(); } }),
+      h('p', { class: 'muted summary' }, summaryText()),
+      h('p', { class: 'muted' }, 'Alles wordt automatisch opgeslagen. Je kunt deze pagina gewoon sluiten.')),
     translationCard(),
     edit.rounds.map((round, ri) => roundCard(round, ri)),
     h('button', { class: 'wide', onclick: structural(() => edit.rounds.push({ title: `Ronde ${edit.rounds.length + 1}`, questions: [] })) }, '+ Ronde toevoegen'),
@@ -139,6 +214,12 @@ function renderEditor() {
       h('button', { class: 'ghost', onclick: downloadBackup }, '💾 Back-up downloaden'),
       h('button', { class: 'danger', onclick: deleteQuiz }, '🗑 Quiz verwijderen')));
   window.scrollTo(0, scrollY);
+}
+
+function summaryText() {
+  const n = edit.rounds.reduce((a, rd) => a + rd.questions.length, 0);
+  const pts = edit.rounds.reduce((a, rd) => a + rd.questions.reduce((b, q) => b + (Number(q.points) || 0), 0), 0);
+  return `${edit.rounds.length} ronde(s) · ${n} vragen · maximaal ${pts} punten te verdienen`;
 }
 
 function translationCard() {
@@ -159,6 +240,14 @@ function translationCard() {
         return h('li', { class: st.done === st.total ? 'ok' : '' }, `${langName(l)}: ${st.done} van ${st.total} vragen vertaald${st.done === st.total ? ' ✓' : ''}`);
       })),
       h('p', { class: 'muted' }, 'Ontbrekende vertalingen ziet de speler in het Nederlands. Pas je later een vraag aan, dan moet die opnieuw vertaald worden.'),
+      'Translator' in self ? h('div', { class: 'auto-tr' },
+        h('button', { onclick: e => autoTranslate(langs, e.target) }, '⚡ Vertaal automatisch'),
+        h('span', { class: 'muted' }, ' Gratis, direct in je browser (Chrome of Edge op een computer).')) : null,
+      h('h3', {}, 'Vertalen met Claude', h('span', { class: 'muted' }, ' (beste kwaliteit)')),
+      h('ol', { class: 'muted small-steps' },
+        h('li', {}, 'Klik op "Kopieer vertaalopdracht".'),
+        h('li', {}, 'Plak de opdracht in een gesprek met Claude.'),
+        h('li', {}, 'Kopieer het antwoord van Claude, plak het in het vak hieronder en klik op "Vertalingen toevoegen".')),
       h('button', { onclick: async () => {
         const text = makeTranslatePrompt(edit, langs);
         if (!text) return toast('Alles is al vertaald ✓');
@@ -170,6 +259,43 @@ function translationCard() {
         try { const n = applyTranslations(edit, paste.value); renderEditor(); scheduleSave(); toast(`${n} vertalingen toegevoegd ✓`); }
         catch (e) { toast(e.message, 'err'); }
       } }, 'Vertalingen toevoegen')) : null);
+}
+
+async function autoTranslate(langs, btn) {
+  const items = translationItems(edit, langs);
+  const ids = Object.keys(items);
+  if (!ids.length) return toast('Alles is al vertaald ✓');
+  btn.disabled = true;
+  const out = {};
+  const skipped = [];
+  try {
+    for (const lang of langs) {
+      const opts = { sourceLanguage: 'nl', targetLanguage: lang };
+      if ((await Translator.availability(opts)) === 'unavailable') { skipped.push(langName(lang)); continue; }
+      btn.textContent = `⏳ ${langName(lang)} voorbereiden…`;
+      const tr = await Translator.create({ ...opts, monitor(m) { m.addEventListener('downloadprogress', e => { btn.textContent = `⏳ Taalpakket ${langName(lang)} downloaden: ${Math.round(e.loaded * 100)}%`; }); } });
+      out[lang] = {};
+      let i = 0;
+      for (const id of ids) {
+        btn.textContent = `⏳ ${langName(lang)}: ${++i} van ${ids.length}`;
+        const it = items[id];
+        const t = {};
+        if (it.titel) t.titel = await tr.translate(it.titel);
+        if (it.vraag) t.vraag = await tr.translate(it.vraag);
+        if (it.opties) t.opties = await Promise.all(it.opties.map(o => /^[\d\s.,%-]+$/.test(o) ? o : tr.translate(o)));
+        if (it.uitleg) t.uitleg = await tr.translate(it.uitleg);
+        if (it.eenheid) t.eenheid = await tr.translate(it.eenheid);
+        out[lang][id] = t;
+      }
+      tr.destroy?.();
+    }
+    const n = Object.keys(out).length ? applyTranslations(edit, JSON.stringify(out)) : 0;
+    renderEditor(); scheduleSave();
+    toast(`${n} vertalingen toegevoegd ✓` + (skipped.length ? ` ${skipped.join(', ')} kan je browser niet; gebruik daarvoor Claude.` : ''));
+  } catch (e) {
+    btn.disabled = false; btn.textContent = '⚡ Vertaal automatisch';
+    toast('Automatisch vertalen lukte niet: ' + e.message, 'err');
+  }
 }
 
 function roundCard(round, ri) {
@@ -185,9 +311,10 @@ function roundCard(round, ri) {
         } }, '🗑'))),
     h('label', {}, 'Onderwerp / naam van de ronde'),
     h('input', { value: round.title, placeholder: 'Bijv. "De vishobby van oom Kees"', oninput: e => { round.title = e.target.value; scheduleSave(); } }),
+    round.questions.length ? null : h('p', { class: 'empty-hint' }, 'Deze ronde heeft nog geen vragen. Voeg hieronder zelf een vraag toe, of laat Claude vragen voorstellen.'),
     round.questions.map((q, qi) => questionCard(round, q, qi)),
     h('div', { class: 'row wrap' },
-      TYPES.map(t => h('button', { class: 'ghost', onclick: structural(() => round.questions.push(newQuestion(t.key))) }, `+ ${t.label.split(' (')[0]}`)),
+      TYPES.map(t => h('button', { class: 'ghost', title: t.help, onclick: structural(() => round.questions.push(newQuestion(t.key))) }, `+ ${t.short}`)),
       h('button', { onclick: () => openSuggest(ri) }, '✨ Vragen laten voorstellen / importeren')));
 }
 
@@ -220,7 +347,8 @@ function questionCard(round, q, qi) {
       h('div', {}, h('label', {}, 'Eenheid (mag leeg)'),
         h('input', { value: q.unit || '', placeholder: 'bijv. km, jaar, kg', oninput: e => { q.unit = e.target.value; scheduleSave(); } })));
   };
-  return h('div', { class: 'question' },
+  const typeInfo = TYPES.find(t => t.key === q.type);
+  return h('div', { class: `question diff-border-${q.difficulty}` },
     h('div', { class: 'row between wrap' },
       h('strong', {}, `Vraag ${qi + 1}`),
       h('div', { class: 'row wrap' },
@@ -228,11 +356,12 @@ function questionCard(round, q, qi) {
           TYPES.map(t => h('option', { value: t.key, selected: t.key === q.type ? 'selected' : null }, t.label))),
         h('select', { onchange: e => { q.difficulty = e.target.value; q.points = difficulty(q.difficulty).points; renderEditor(); scheduleSave(); } },
           DIFFICULTIES.map(d => h('option', { value: d.key, selected: d.key === q.difficulty ? 'selected' : null }, d.label))),
-        h('label', { class: 'inline' }, 'Punten ',
+        h('label', { class: 'inline', title: 'Hoeveel punten een goed antwoord oplevert. Wordt automatisch ingevuld bij het kiezen van de moeilijkheid, maar je mag het aanpassen.' }, 'Punten ',
           h('input', { type: 'number', min: 1, class: 'points', value: q.points, oninput: e => { q.points = Math.max(1, Number(e.target.value) || 1); scheduleSave(); } })),
         qi > 0 ? h('button', { class: 'ghost small', onclick: structural(() => swap(qs, qi, qi - 1)) }, '↑') : null,
         qi < qs.length - 1 ? h('button', { class: 'ghost small', onclick: structural(() => swap(qs, qi, qi + 1)) }, '↓') : null,
         h('button', { class: 'ghost small', title: 'Vraag verwijderen', onclick: structural(() => qs.splice(qi, 1)) }, '🗑'))),
+    h('div', { class: 'muted' }, typeInfo ? typeInfo.help : ''),
     h('textarea', { rows: 2, placeholder: 'Typ hier de vraag…', oninput: e => { q.text = e.target.value; scheduleSave(); } }, q.text),
     answerArea(),
     h('textarea', { rows: 2, class: 'explain', placeholder: 'Uitleg of "wist je dat…" (wordt getoond na het antwoord)', oninput: e => { q.explanation = e.target.value; scheduleSave(); } }, q.explanation || ''));
@@ -317,7 +446,8 @@ function showStart(id) {
       problems.length ? h('div', { class: 'warn' }, h('strong', {}, 'Nog even nakijken:'), h('ul', {}, problems.map(p => h('li', {}, p)))) : null,
       h('h3', {}, 'Wanneer zien spelers de score?'), radios(SCORE_WHEN, 'scoreWhen'),
       h('h3', {}, 'Welke score zien ze?'), radios(SCORE_WHO, 'scoreWho'),
-      h('p', { class: 'muted' }, 'Aan het einde ziet iedereen altijd het podium.'),
+      h('p', { class: 'muted' }, 'Aan het einde ziet iedereen altijd het podium. Jij kunt tijdens de quiz altijd stiekem de stand bekijken.'),
+      h('p', { class: 'muted' }, 'Na het openen krijg je een code en een QR-code. Zet dat scherm op de tv of laat het zien, dan kunnen spelers meedoen.'),
       h('button', { class: 'big', disabled: problems.length ? true : null, onclick: () => startGame(quiz, settings) }, 'Quiz openen voor spelers')));
 }
 
@@ -373,7 +503,16 @@ function stopGame() {
   showList();
 }
 
-const joinUrl = () => new URL(`index.html?code=${gameCode}`, location.href).href;
+function qrImage(text) {
+  try {
+    const qr = qrcode(0, 'M');
+    qr.addData(text);
+    qr.make();
+    return h('img', { class: 'qr', src: qr.createDataURL(8, 2), alt: 'QR-code om mee te doen' });
+  } catch { return null; }
+}
+
+const joinUrl = () => new URL(`./?code=${gameCode}`, location.href).href;
 const players = () => game.players || {};
 const playerCount = () => Object.keys(players()).length;
 const cur = () => playQuiz.rounds[game.state.r].questions[game.state.q];
@@ -460,10 +599,15 @@ function renderGame() {
     const ps = Object.values(players());
     body = h('div', { class: 'card center stage' },
       h('h2', {}, game.title),
-      h('p', {}, 'Ga op je telefoon naar'),
-      h('p', { class: 'url' }, joinUrl()),
-      h('p', {}, 'en vul deze code in:'),
-      h('div', { class: 'code' }, gameCode),
+      h('div', { class: 'join-box' },
+        h('div', {},
+          h('p', {}, '📱 Scan de QR-code met je telefooncamera'),
+          qrImage(joinUrl())),
+        h('div', {},
+          h('p', {}, 'of ga naar'),
+          h('p', { class: 'url' }, joinUrl().replace(/^https?:\/\//, '').replace(/\?code=.*$/, '').replace(/\/$/, '')),
+          h('p', {}, 'en vul deze code in:'),
+          h('div', { class: 'code' }, gameCode))),
       h('h3', {}, `${ps.length} speler(s)`),
       h('div', { class: 'chips' }, ps.map(p => h('span', { class: 'chip' }, p.name))),
       h('button', { class: 'big', disabled: ps.length ? null : true, onclick: () => goQuestion(0, 0) }, 'Start de quiz'));

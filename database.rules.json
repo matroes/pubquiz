@@ -25,6 +25,12 @@
           }
         }
       }
+    },
+    "shared": {
+      "$code": {
+        ".read": "auth != null && auth.provider !== 'anonymous'",
+        ".write": "auth != null && auth.provider !== 'anonymous' && ((!data.exists() && newData.child('owner').val() === auth.uid) || data.child('owner').val() === auth.uid)"
+      }
     }
   }
 }
