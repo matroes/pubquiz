@@ -1,6 +1,6 @@
-import { configured, auth, r, get, set, onValue, onAuthStateChanged, signInAnonymously, serverNow } from './fb.js';
-import { difficulty, list, ranking, formatNumber, localQuestion, langName, ui } from './logic.js';
-import { h, mount, toast, notConfigured, podium, scoreboard, countdown, startTicker, reviewList } from './ui.js';
+import { configured, auth, r, get, set, onValue, onAuthStateChanged, signInAnonymously, serverNow } from './fb.js?v=20261218b';
+import { difficulty, list, ranking, formatNumber, localQuestion, langName, ui, roundName } from './logic.js?v=20261218b';
+import { h, mount, toast, notConfigured, podium, scoreboard, countdown, startTicker, reviewList } from './ui.js?v=20261218b';
 
 const app = document.getElementById('app');
 let uid = null;
@@ -12,6 +12,21 @@ let lastSig = '';
 const browserLang = (navigator.language || 'nl').slice(0, 2).toLowerCase();
 let lang = localStorage.getItem('lang') || (browserLang === 'nl' ? 'nl' : browserLang);
 const T = () => ui(lang);
+
+// Keep the phone screen on while playing, so nobody misses a question.
+let wakeLock = null;
+async function keepAwake() {
+  try { if ('wakeLock' in navigator && document.visibilityState === 'visible' && !wakeLock) { wakeLock = await navigator.wakeLock.request('screen'); wakeLock.addEventListener('release', () => { wakeLock = null; }); } } catch { /* not supported */ }
+}
+document.addEventListener('visibilitychange', () => { if (game) keepAwake(); });
+
+let lastQuestionKey = null;
+function onNewQuestion(key) {
+  if (key === lastQuestionKey) return;
+  lastQuestionKey = key;
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+  try { navigator.vibrate?.(120); } catch { /* ignore */ }
+}
 
 function setLang(l) {
   lang = l;
@@ -88,17 +103,20 @@ async function join(c, name, rejoin) {
       st.phase === 'lobby' ? game.players : game.players?.[uid], game.answers?.[st.key]?.[uid]]);
     if (sig === lastSig) return;
     lastSig = sig;
+    keepAwake();
+    if (st.phase === 'question') onNewQuestion(st.key);
     render();
   });
 }
 
 function leave() {
+  if (game && game.state?.phase !== 'final' && !confirm(lang === 'nl' ? 'Weet je zeker dat je de quiz wilt verlaten?' : 'Are you sure you want to leave the quiz?')) return;
   localStorage.removeItem('player_' + uid);
   showJoin('', game?.players?.[uid]?.name || '');
 }
 
 const me = () => game.players?.[uid]?.name || '';
-const roundTitle = i => { const s = (game.structure || [])[i] || {}; return (s.tr && s.tr[lang]) || s.title || ''; };
+const roundTitle = i => { const s = (game.structure || [])[i] || {}; return roundName((s.tr && s.tr[lang]) || s.title); };
 
 function myScoreBox() {
   const t = T();
@@ -187,7 +205,7 @@ function render() {
       const pts = game.reveal.pts;
       const rt = (game.reveal.tr && game.reveal.tr[lang]) || game.reveal;
       revealBox = h('div', { class: 'reveal' },
-        pts ? h('div', { class: 'verdict ' + (pts[uid] ? 'good' : 'bad') }, pts[uid] ? `${t.good} +${pts[uid]}` : t.bad) : null,
+        pts ? h('div', { class: 'verdict ' + (pts[uid] ? 'good' : 'bad') }, pts[uid] ? `${q.type === 'estimate' ? (game.reveal.exact ? t.exact : t.closest) : t.good}! +${pts[uid]}`.replace('!!', '!') : t.bad) : null,
         h('div', { class: 'muted' }, t.correct),
         h('div', { class: 'big-answer' }, rt.answerText),
         h('div', { class: 'muted' }, `${t.yousaid}: ${answerText(q, mine)}`),
@@ -197,11 +215,12 @@ function render() {
     const d = difficulty(q.difficulty);
     body = h('div', { class: 'card' },
       h('div', { class: 'row between' },
-        h('span', { class: 'muted' }, `${t.round} ${st.r + 1}: ${roundTitle(st.r)} · ${st.q + 1}/${s[st.r]?.count}`),
+        h('span', { class: 'muted' }, `${[`${t.round} ${st.r + 1}`, roundTitle(st.r)].filter(Boolean).join(': ')} · ${st.q + 1}/${s[st.r]?.count}`),
         h('span', {}, h('span', { class: `badge diff-${d.key}` }, t.diff[d.key]), ` ${q.points} ${t.pts}`)),
       h('h2', { class: 'qtext' }, q.text),
       deadline && !locked ? countdown(deadline, t.secondsLeft) : null,
       answerUi,
+      q.type === 'estimate' && !locked ? h('p', { class: 'muted center rule' }, '🎯 ', t.estimateRule) : null,
       !locked ? h('p', { class: 'muted center' }, has ? t.received : t.choose) : null,
       locked && st.phase !== 'reveal' ? h('p', { class: 'timeup center' }, t.timeUp) : null,
       revealBox);

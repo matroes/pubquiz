@@ -1,13 +1,13 @@
 import {
   configured, auth, r, get, set, update, remove, onValue, onAuthStateChanged, loginWithGoogle, signOut, serverTimestamp, serverNow,
-} from './fb.js';
+} from './fb.js?v=20261218b';
 import {
   DIFFICULTIES, TYPES, SCORE_WHEN, SCORE_WHO, difficulty, newQuestion, changeType, list, cleanQuiz,
   validateQuiz, publicQuestion, answerLabel, answerKey, questionPoints, totals, ranking, parseImport, makePrompt,
-  LANGUAGES, langName, translationStatus, TIMER_MODES, questionSeconds, AUTO_NEXT_SECONDS, revealData, buildReview, validTr, makeTranslatePrompt, translationItems, applyTranslations, ui, formatNumber,
-} from './logic.js';
-import { h, mount, toast, notConfigured, podium, scoreboard, diffBadge, countdown, startTicker, reviewList } from './ui.js';
-import qrcode from './qrcode.js';
+  LANGUAGES, langName, translationStatus, TIMER_MODES, questionSeconds, isExact, roundName, AUTO_NEXT_SECONDS, revealData, buildReview, validTr, makeTranslatePrompt, translationItems, applyTranslations, ui, formatNumber,
+} from './logic.js?v=20261218b';
+import { h, mount, toast, notConfigured, podium, scoreboard, diffBadge, countdown, startTicker, reviewList } from './ui.js?v=20261218b';
+import qrcode from './qrcode.js?v=20261218b';
 
 const app = document.getElementById('app');
 let user = null;
@@ -31,6 +31,11 @@ else onAuthStateChanged(auth, u => {
 });
 
 let currentView = '';
+// Phone or tablet? Then show tap instructions instead of keyboard shortcuts.
+const isPhone = matchMedia('(pointer: coarse)').matches;
+const PASTE = isPhone ? 'houd je vinger in het berichtvak, tik op Plakken en verstuur' : 'plak met Ctrl + V en druk op Enter';
+const tap = text => (isPhone ? text.replace(/Klik/g, 'Tik').replace(/klikt/g, 'tikt') : text);
+const claudeLink = () => h('a', { href: 'https://claude.ai/new', target: '_blank', rel: 'noopener' }, isPhone ? 'de Claude-app of claude.ai' : 'claude.ai');
 function header(...extra) {
   return h('header', { class: 'top' },
     h('h1', {}, '🍻 Quizmaster'),
@@ -77,13 +82,13 @@ function showList() {
 }
 
 function helpCard(open) {
-  const step = (n, title, text) => h('li', {}, h('strong', {}, title), h('div', { class: 'muted' }, text));
+  const step = (n, title, text) => h('li', {}, h('strong', {}, title), h('div', { class: 'muted' }, tap(text)));
   return h('details', { class: 'card help', open: open ? true : null },
     h('summary', {}, h('strong', {}, '❓ Hoe werkt het?')),
     h('ol', { class: 'steps' },
       step(1, 'Maak een quiz', 'Klik op "+ Nieuwe quiz". Een quiz bestaat uit rondes, bijvoorbeeld één ronde per onderwerp.'),
       step(2, 'Vul de rondes met vragen', 'Typ zelf vragen (meerkeuze, waar/niet waar of een schatvraag), of laat Claude ze bedenken (zie hieronder). Kies per vraag de moeilijkheid; de punten gaan vanzelf mee.'),
-      step(3, 'Optioneel: andere talen', 'Spreken niet alle gasten Nederlands? Vink bij "🌍 Andere talen voor spelers" een taal aan. Klik daarna op "⚡ Vertaal automatisch" (Chrome of Edge op een computer) of laat Claude vertalen (zie hieronder).'),
+      step(3, 'Optioneel: andere talen', 'Spreken niet alle gasten Nederlands? Vink bij "🌍 Andere talen voor spelers" een taal aan. ' + (isPhone ? 'Laat Claude daarna de vragen vertalen (zie hieronder).' : 'Klik daarna op "⚡ Vertaal automatisch" (Chrome of Edge op een computer) of laat Claude vertalen (zie hieronder).')),
       step(4, 'Spelen', 'Klik op "▶ Spelen", kies wanneer spelers hun score zien en open de quiz. Spelers scannen de QR-code of typen de code in op hun telefoon. Jij klikt steeds door naar het antwoord en de volgende vraag.'),
       step(5, 'Delen', 'Met "🔗 Delen" krijg je een code. Een andere quizmaster vult die hier in bij "Quiz ontvangen" en krijgt een eigen kopie.')),
     h('h3', {}, '🤖 Werken met Claude (vragen bedenken en vertalen)'),
@@ -96,10 +101,10 @@ function claudeHelp() {
       h('strong', {}, 'gratis account'), ' nodig op ', h('a', { href: 'https://claude.ai', target: '_blank', rel: 'noopener' }, 'claude.ai'),
       ' (inloggen kan ook met je Google-account). De gratis versie heeft een daglimiet aan berichten, maar dat is ruim genoeg voor een quiz.'),
     h('ol', {},
-      h('li', {}, 'Klik in deze app op "📋 Kopieer opdracht" (bij ✨ Vragen laten voorstellen) of "📋 Kopieer vertaalopdracht" (bij 🌍 Andere talen).'),
-      h('li', {}, 'Open ', h('a', { href: 'https://claude.ai/new', target: '_blank', rel: 'noopener' }, 'claude.ai'), ', klik in het berichtvak, plak met Ctrl + V en druk op Enter.'),
-      h('li', {}, 'Claude antwoordt met een blok tekst dat begint met {. Klik op het kopieer-icoontje van dat blok (of selecteer alles en kopieer het).'),
-      h('li', {}, 'Plak het terug in het vak in deze app en klik op de knop eronder. Klaar!')),
+      h('li', {}, (isPhone ? 'Tik' : 'Klik') + ' in deze app op "📋 Kopieer opdracht" (bij ✨ Vragen laten voorstellen) of "📋 Kopieer vertaalopdracht" (bij 🌍 Andere talen).'),
+      h('li', {}, 'Open ', claudeLink(), ', ', PASTE, '.'),
+      h('li', {}, isPhone ? 'Claude antwoordt met een blok tekst dat begint met {. Tik op het kopieer-icoontje van dat blok.' : 'Claude antwoordt met een blok tekst dat begint met {. Klik op het kopieer-icoontje van dat blok.'),
+      h('li', {}, isPhone ? 'Ga terug naar deze app, houd je vinger in het vak, tik op Plakken en tik op de knop eronder.' : 'Plak het terug in het vak in deze app (Ctrl + V) en klik op de knop eronder.')),
     h('p', { class: 'muted' }, 'Tip: controleer de vragen altijd even. Claude doet zijn best om alleen kloppende feiten te gebruiken, maar een tweede blik kan geen kwaad.'));
 }
 
@@ -264,8 +269,8 @@ function translationCard() {
         h('span', { class: 'muted' }, ' Gratis, direct in je browser (Chrome of Edge op een computer).')) : null,
       h('h3', {}, 'Vertalen met Claude', h('span', { class: 'muted' }, ' (beste kwaliteit)')),
       h('ol', { class: 'muted small-steps' },
-        h('li', {}, 'Klik op "Kopieer vertaalopdracht".'),
-        h('li', {}, 'Open ', h('a', { href: 'https://claude.ai/new', target: '_blank', rel: 'noopener' }, 'claude.ai'), ' (gratis account is genoeg), plak de opdracht met Ctrl + V en druk op Enter.'),
+        h('li', {}, (isPhone ? 'Tik' : 'Klik') + ' op "Kopieer vertaalopdracht".'),
+        h('li', {}, 'Open ', claudeLink(), ' (gratis account is genoeg), ', PASTE, '.'),
         h('li', {}, 'Kopieer het antwoord van Claude, plak het in het vak hieronder en klik op "Vertalingen toevoegen".')),
       h('button', { onclick: async () => {
         const text = makeTranslatePrompt(edit, langs);
@@ -433,8 +438,8 @@ function openSuggest(ri) {
         try { await navigator.clipboard.writeText(text); toast('Opdracht gekopieerd. Plak hem in een gesprek met Claude.'); }
         catch { paste.value = text; toast('Kopiëren lukte niet; de opdracht staat in het vak hieronder.'); }
       } }, '📋 Kopieer opdracht'),
-      h('p', { class: 'muted' }, 'Open ', h('a', { href: 'https://claude.ai/new', target: '_blank', rel: 'noopener' }, 'claude.ai'),
-        ' (een gratis account is genoeg), plak de opdracht met Ctrl + V en druk op Enter. Kopieer daarna het antwoord van Claude (het blok dat begint met {) en plak het hieronder.'),
+      h('p', { class: 'muted' }, 'Open ', claudeLink(), ' (een gratis account is genoeg), ', PASTE,
+        '. Kopieer daarna het antwoord van Claude (het blok dat begint met {) en plak het hieronder.'),
       h('h3', {}, '2. Antwoord van Claude importeren'),
       paste,
       h('button', { onclick: () => {
@@ -606,7 +611,7 @@ function syncTimers() {
 async function revealAnswer() {
   const { r: ri, q: qi } = game.state;
   const q = cur();
-  const reveal = revealData(q);
+  const reveal = revealData(q, (game.answers || {})[answerKey(ri, qi)]);
   const upd = { 'state/phase': 'reveal' };
   if (game.settings.scoreWhen === 'question') {
     reveal.pts = questionPoints(q, (game.answers || {})[answerKey(ri, qi)]);
@@ -684,13 +689,13 @@ function renderGame() {
     const right = Object.keys(pts).length;
     body = h('div', { class: 'card stage' },
       h('div', { class: 'row between' },
-        h('span', { class: 'muted' }, `Ronde ${st.r + 1}: ${s[st.r]?.title || ''} · Vraag ${st.q + 1}/${s[st.r]?.count}`),
+        h('span', { class: 'muted' }, `${[`Ronde ${st.r + 1}`, roundName(s[st.r]?.title)].filter(Boolean).join(': ')} · Vraag ${st.q + 1}/${s[st.r]?.count}`),
         h('span', {}, diffBadge(difficulty(q.difficulty)), ` ${q.points} pnt`)),
       h('h2', { class: 'qtext' }, q.text),
       q.type === 'mc' ? h('ol', { class: 'host-opts', type: 'A' }, list(q.options).map((o, i) =>
         h('li', { class: st.phase === 'reveal' && i === q.answer ? 'correct' : '' }, o))) : null,
       q.type === 'tf' ? h('p', { class: 'muted' }, 'Waar of niet waar?') : null,
-      q.type === 'estimate' ? h('p', { class: 'muted' }, `Schatvraag: wie het dichtstbij zit, wint${q.unit ? ` (in ${q.unit})` : ''}.`) : null,
+      q.type === 'estimate' ? h('p', { class: 'muted' }, `🎯 Schatvraag${q.unit ? ` (in ${q.unit})` : ''}: exact goed = punten. Heeft niemand het exact, dan krijgt wie het dichtstbij zit de punten (bij gelijke afstand iedereen).`) : null,
       st.phase !== 'reveal'
         ? h('div', {},
           st.phase === 'question' && st.duration && st.startedAt ? countdown(st.startedAt + st.duration * 1000, 'sec') : null,
@@ -701,7 +706,7 @@ function renderGame() {
           h('div', { class: 'reveal' }, h('div', { class: 'muted' }, 'Het juiste antwoord'), h('div', { class: 'big-answer' }, answerLabel(q, q.answer))),
           q.explanation ? h('p', { class: 'explanation' }, '💡 ', q.explanation) : null,
           h('p', { class: 'muted' }, q.type === 'estimate'
-            ? `Dichtstbij: ${Object.keys(pts).map(u => `${players()[u]?.name} (${answerLabel(q, answers[u])})`).join(', ') || 'niemand'}`
+            ? `${isExact(q, answers) ? 'Exact goed' : 'Dichtstbij'}: ${Object.keys(pts).map(u => `${players()[u]?.name} (${answerLabel(q, answers[u])})`).join(', ') || 'niemand'}`
             : `${right} van ${answered} hadden het goed`),
           showPublicBoard ? h('div', {}, h('h3', {}, 'Tussenstand'), scoreboard(ranking(game.scores, players()))) : null,
           game.settings.timer?.mode === 'auto' && autoNextAt && !autoPaused

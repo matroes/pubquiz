@@ -1,4 +1,4 @@
-import { list, localQuestion, ui } from './logic.js';
+import { list, localQuestion, ui, roundName } from './logic.js?v=20261218b';
 // Small DOM helpers. All user text goes in via text nodes, never as HTML.
 export function h(tag, attrs = {}, ...children) {
   const el = document.createElement(tag);
@@ -104,7 +104,7 @@ export function reviewList(items, opts) {
     if (it.r !== lastRound) {
       lastRound = it.r;
       const s = (opts.structure || [])[it.r] || {};
-      out.push(h('h3', { class: 'review-round' }, `${t.round} ${it.r + 1}: ${(s.tr && s.tr[lang]) || s.title || ''}`));
+      out.push(h('h3', { class: 'review-round' }, [`${t.round} ${it.r + 1}`, roundName((s.tr && s.tr[lang]) || s.title)].filter(Boolean).join(': ')));
     }
     const q = localQuestion(it.question, lang);
     const rv = (it.reveal.tr && it.reveal.tr[lang]) || it.reveal;
@@ -118,14 +118,15 @@ export function reviewList(items, opts) {
         else if (q.type === 'tf') txt = (mine ? t.true : t.false).slice(2);
         else txt = String(mine) + (q.unit ? ' ' + q.unit : '');
       }
-      mineLabel = h('div', { class: 'review-mine ' + (pts[opts.myUid] ? 'good' : 'bad') }, `${pts[opts.myUid] ? '✅' : '❌'} ${t.yousaid}: ${txt}`);
+      const tag = q.type === 'estimate' && pts[opts.myUid] ? ` (${it.reveal.exact ? t.exact : t.closest}!)` : '';
+      mineLabel = h('div', { class: 'review-mine ' + (pts[opts.myUid] ? 'good' : 'bad') }, `${pts[opts.myUid] ? '✅' : '❌'} ${t.yousaid}: ${txt}${tag}`);
     }
     const right = Object.keys(pts);
     out.push(h('div', { class: 'review-item' },
       h('div', { class: 'review-q' }, `${i + 1}. `, q.text),
       h('div', { class: 'review-a' }, `✔ ${rv.answerText}`),
       mineLabel,
-      opts.showNames ? h('div', { class: 'muted' }, `${t.rightBy}: ${right.map(u => opts.players?.[u]?.name || '?').join(', ') || t.nobody}`) : null,
+      opts.showNames ? h('div', { class: 'muted' }, `${q.type === 'estimate' ? (it.reveal.exact ? t.exact : t.closest) : t.rightBy}: ${right.map(u => opts.players?.[u]?.name || '?').join(', ') || t.nobody}`) : null,
       rv.explanation ? h('div', { class: 'explanation' }, '💡 ', rv.explanation) : null));
   });
   return h('details', { class: 'review', open: true }, h('summary', {}, h('strong', {}, t.review)), out);
