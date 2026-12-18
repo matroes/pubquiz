@@ -1,12 +1,13 @@
 import {
   configured, auth, r, get, set, update, remove, onAuthStateChanged, loginWithGoogle, signOut,
-} from './fb.js?v=20261218v';
-import { list, cleanQuiz, answerLabel, difficulty, roundName } from './logic.js?v=20261218v';
-import { h, mount, toast, notConfigured } from './ui.js?v=20261218v';
-import { tr, startAutoTranslate, langSwitch } from './i18n.js?v=20261218v';
-import { setupIdle } from './idle.js?v=20261218v';
-import { firebaseConfig } from './config.js?v=20261218v';
-import { usedBytes, DEFAULT_LIMIT, DAY_DOWNLOAD, MB, AVG, quizImages, refKey, quizzesUsage } from './images.js?v=20261218v';
+} from './fb.js?v=20261218w';
+import { list, cleanQuiz, answerLabel, difficulty, roundName } from './logic.js?v=20261218w';
+import { h, mount, toast, notConfigured } from './ui.js?v=20261218w';
+import { tr, startAutoTranslate, langSwitch } from './i18n.js?v=20261218w';
+import { setupIdle } from './idle.js?v=20261218w';
+import { TYPE_ICON, TYPE_NAME } from './device.js?v=20261218w';
+import { firebaseConfig } from './config.js?v=20261218w';
+import { usedBytes, DEFAULT_LIMIT, DAY_DOWNLOAD, MB, AVG, quizImages, refKey, quizzesUsage } from './images.js?v=20261218w';
 
 startAutoTranslate();
 setupIdle({ text: () => tr('💤 Verbinding gepauzeerd na 10 minuten zonder activiteit. Klik hier om verder te gaan.') });
@@ -17,7 +18,8 @@ let user = null;
 let data = null;
 let tab = 'masters';
 let filterUid = ''; // '' = all quizmasters
-let showArchive = false;
+let showArchive = false; // games tab: false | true (archived) | 'months'
+let visitView = 'now';    // logins tab: 'now' | 'archived' | 'months'
 const selected = new Set();
 
 function header() {
@@ -64,9 +66,10 @@ async function load() {
   mount(app, header(), h('div', { class: 'card center' }, h('p', {}, 'Laden…')));
   try {
     // Fetch every part separately: never the images themselves (that would cost a lot of download).
-    const parts = ['users', 'hosts', 'gamelog', 'blocked', 'games', 'shared', 'uploads', 'uploadRequests', 'imagesMeta', 'imageRefs'];
+    const parts = ['users', 'hosts', 'gamelog', 'blocked', 'games', 'shared', 'uploads', 'uploadRequests', 'imagesMeta', 'imageRefs', 'gamelogArchive', 'adminSettings'];
     const snaps = await Promise.all(parts.map(p => get(r(p)).then(s => s.val(), e => { if (p === 'users' || p === 'hosts') throw e; return null; })));
     data = Object.fromEntries(parts.map((p, i) => [p, snaps[i] || {}]));
+    if (await autoArchive()) return load();
     render();
   } catch (e) {
     mount(app, header(), h('div', { class: 'card warn' },
@@ -135,19 +138,20 @@ function render() {
       `${tr('Gespeeld')}: ${Object.keys(gamelog()).length}`, ' · ',
       `${tr('Open spellen')}: ${Object.keys(data.games || {}).length}`));
   const tabs = h('div', { class: 'tabs' },
-    [['masters', '👤 Quizmasters'], ['quizzes', '📝 Quizzen'], ['log', '🎮 Gespeelde spellen'], ['images', '🖼️ Afbeeldingen'], ['clean', '🧹 Opruimen']].map(([k, l]) => {
+    [['masters', '👤 Quizmasters'], ['logins', '🔑 Inlogs'], ['quizzes', '📝 Quizzen'], ['log', '🎮 Gespeelde spellen'], ['images', '🖼️ Afbeeldingen'], ['clean', '🧹 Opruimen']].map(([k, l]) => {
       const nReq = k === 'images' ? openRequests().length : 0;
       return h('button', { class: 'pill' + (tab === k ? ' active' : ''), onclick: () => { tab = k; render(); } }, l, nReq ? h('span', { class: 'pill-badge' }, String(nReq)) : null);
     }));
-  const body = { masters: renderMasters, quizzes: renderQuizzes, log: renderLog, images: renderImages, clean: renderClean }[tab]();
+  const body = { masters: renderMasters, quizzes: renderQuizzes, log: renderLog, images: renderImages, clean: renderClean, logins: renderLogins }[tab]();
   mount(app, header(), meter, tabs, body);
+  if (archiveNote) { toast(archiveNote); archiveNote = ''; }
 }
 
 function renderMasters() {
   const uids = allUids();
   return h('div', { class: 'card' },
     h('h2', {}, 'Quizmasters'),
-    h('p', { class: 'muted' }, 'De balkjes laten per maand zien op hoeveel dagen iemand heeft ingelogd (laatste 12 maanden).'),
+    h('p', { class: 'muted' }, 'De balkjes laten per maand zien op hoeveel dagen iemand heeft ingelogd (laatste 12 maanden). Alle losse inlogs met tijd en apparaat staan bij 🔑 Inlogs.'),
     uids.length ? h('div', { class: 'admin-list' }, uids.map(uid => {
       const p = users()[uid]?.profile || {};
       const nQuiz = Object.keys(hosts()[uid]?.quizzes || {}).length;
@@ -163,7 +167,9 @@ function renderMasters() {
         h('div', { class: 'row wrap' },
           h('button', { class: 'ghost small', onclick: () => { filterUid = uid; tab = 'quizzes'; render(); } }, `📝 ${tr('Quizzen')} (${nQuiz})`),
           h('button', { class: 'ghost small', onclick: () => { filterUid = uid; tab = 'log'; selected.clear(); render(); } }, `🎮 ${tr('Spellen')} (${nGames})`),
-          Object.keys(users()[uid]?.logins || {}).length ? h('button', { class: 'ghost small', onclick: () => clearLogins(uid) }, '🧹 Inloghistorie wissen') : null),
+          h('button', { class: 'ghost small', onclick: () => { filterUid = uid; tab = 'logins'; visitView = 'now'; selected.clear(); render(); } }, `🔑 ${tr('Inlogs')} (${Object.keys(users()[uid]?.visits || {}).length})`),
+          Object.keys(users()[uid]?.logins || {}).length || Object.keys(users()[uid]?.visits || {}).length || Object.keys(users()[uid]?.visitArchive || {}).length
+            ? h('button', { class: 'ghost small', onclick: () => clearLogins(uid) }, '🧹 Inloghistorie wissen') : null),
         isMe ? null : h('div', { class: 'row' },
           h('button', { class: 'ghost small', onclick: () => toggleBlock(uid, isBlocked) }, isBlocked ? '✅ Deblokkeren' : '🚫 Blokkeren'),
           h('button', { class: 'ghost small danger', onclick: () => deleteUser(uid) }, '🗑️ Verwijderen')));
@@ -205,6 +211,7 @@ function renderQuizzes() {
 }
 
 function renderLog() {
+  if (showArchive === 'months') return renderGameMonths();
   const all = Object.entries(gamelog()).filter(([, g]) => !filterUid || g.host === filterUid);
   const nArch = all.filter(([, g]) => g.archived).length;
   const rows = all.filter(([, g]) => showArchive ? g.archived : !g.archived).sort((a, b) => (b[1].started || 0) - (a[1].started || 0));
@@ -218,7 +225,8 @@ function renderLog() {
     h('div', { class: 'row between wrap' }, h('h2', {}, showArchive ? '📦 Archief' : 'Gespeelde spellen'), filterBar()),
     h('div', { class: 'row wrap' },
       h('button', { class: 'pill small' + (!showArchive ? ' active' : ''), onclick: () => { showArchive = false; selected.clear(); render(); } }, `🎮 ${tr('Actueel')} (${all.length - nArch})`),
-      h('button', { class: 'pill small' + (showArchive ? ' active' : ''), onclick: () => { showArchive = true; selected.clear(); render(); } }, `📦 ${tr('Archief')} (${nArch})`)),
+      h('button', { class: 'pill small' + (showArchive ? ' active' : ''), onclick: () => { showArchive = true; selected.clear(); render(); } }, `📦 ${tr('Archief')} (${nArch})`),
+      monthsPill(gameMonthRows().length, () => { showArchive = 'months'; selected.clear(); render(); }, false)),
     h('p', { class: 'muted' }, 'Gearchiveerde spellen tellen nog wel mee bij "gespeeld", maar staan niet meer in de lijst. Verwijderde spellen tellen niet meer mee.'),
     bulk,
     rows.length ? h('div', { class: 'table-wrap' }, h('table', { class: 'admin-table' },
@@ -252,8 +260,8 @@ async function deleteLogs(ids) {
 }
 
 async function clearLogins(uid) {
-  if (!confirm(tr('De inloghistorie van deze quizmaster wissen? Naam en e-mailadres blijven bewaard.'))) return;
-  try { await remove(r(`users/${uid}/logins`)); toast(tr('Gewist ✓')); load(); } catch (e) { toast(e.message, 'err'); }
+  if (!confirm(tr('De inloghistorie van deze quizmaster wissen, ook het maandoverzicht? Naam en e-mailadres blijven bewaard.'))) return;
+  try { await update(r(`users/${uid}`), { logins: null, visits: null, visitArchive: null }); toast(tr('Gewist ✓')); load(); } catch (e) { toast(e.message, 'err'); }
 }
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -284,15 +292,13 @@ function renderClean() {
       load();
     } }, '🧹 Oude spellen weggooien'),
     h('hr'),
-    h('p', {}, `${tr('Logregels ouder dan 1 jaar')}: ${oldLog.length}`),
-    h('button', { class: 'ghost', disabled: oldLog.length ? null : true, onclick: async () => {
-      if (!confirm(tr('Oude logregels weggooien?'))) return;
-      const upd = {};
-      oldLog.forEach(k => { upd[`gamelog/${k}`] = null; });
-      await update(r('/'), upd);
-      toast(tr('Opgeruimd ✓'));
-      load();
-    } }, '🧹 Oude logregels weggooien'));
+    h('h3', {}, '📚 Oude inlogs en spellen'),
+    h('p', {}, 'Inlogs en gespeelde spellen ouder dan een jaar worden vanzelf samengevat per persoon per maand, zodra je deze beheerpagina opent. De losse regels worden dan verwijderd. Het maandoverzicht is heel klein.'),
+    h('label', { class: 'inline' }, tr('Maandoverzicht bewaren: '),
+      h('select', { onchange: e => setKeepYears(Number(e.target.value)) },
+        [[0, 'altijd'], [1, '1 jaar'], [2, '2 jaar'], [3, '3 jaar'], [5, '5 jaar'], [10, '10 jaar']].map(([v, l]) =>
+          h('option', { value: v, selected: keepYears() === v ? 'selected' : null }, tr(l))))),
+    h('p', { class: 'muted' }, 'Ouder dan dit wordt het maandoverzicht vanzelf verwijderd. Je kunt het ook zelf opruimen bij 🔑 Inlogs en 🎮 Gespeelde spellen onder 📚 Maandoverzicht.'));
 }
 
 // ---------- view / copy another quizmaster's quiz ----------
@@ -496,4 +502,213 @@ function dropRefsLocal(upd, keys) {
       else Object.assign(upd, { [`imageRefs/${owner}/${id}`]: null, [`images/${owner}/${id}`]: null, [`imagesMeta/${owner}/${id}`]: null });
     }
   }
+}
+
+// ---------- logins (visits) and the month overview ----------
+let archiveNote = '';
+const YEAR = 365 * DAY;
+const keepYears = () => Number(data.adminSettings?.archiveYears) || 0;
+const monthOf = t => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
+const safeKey = s => String(s || '?').replace(/[.#$/[\]]/g, ',').slice(0, 80) || '?';
+const monthLabel = m => new Date(Number(m.slice(0, 4)), Number(m.slice(5, 7)) - 1, 1).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+const devText = v => [v.model || tr(TYPE_NAME[v.type] || ''), v.os].filter(Boolean).join(' · ');
+
+async function setKeepYears(y) {
+  try { await update(r('adminSettings'), { archiveYears: y }); toast(tr('Opgeslagen ✓')); load(); } catch (e) { toast(e.message, 'err'); }
+}
+
+// Runs every time the admin page loads: summarize everything older than a year, drop old summaries.
+async function autoArchive() {
+  const cutoff = Date.now() - YEAR;
+  const upd = {};
+  let nV = 0, nG = 0, nOld = 0;
+  for (const [uid, u] of Object.entries(users())) {
+    const add = {};
+    for (const [id, v] of Object.entries(u.visits || {})) {
+      if (!v || (v.t || 0) >= cutoff) continue;
+      const m = monthOf(v.t || 0);
+      const cur = add[m] || (add[m] = JSON.parse(JSON.stringify(u.visitArchive?.[m] || { n: 0, types: {}, devices: {} })));
+      cur.n++; cur.first = Math.min(cur.first || Infinity, v.t); cur.last = Math.max(cur.last || 0, v.t);
+      cur.types[v.type || 'pc'] = (cur.types[v.type || 'pc'] || 0) + 1;
+      const dk = safeKey(devText(v));
+      cur.devices[dk] = (cur.devices[dk] || 0) + 1;
+      upd[`users/${uid}/visits/${id}`] = null; nV++;
+    }
+    Object.entries(add).forEach(([m, v]) => { upd[`users/${uid}/visitArchive/${m}`] = v; });
+    for (const day of Object.keys(u.logins || {})) if (new Date(day).getTime() < cutoff) upd[`users/${uid}/logins/${day}`] = null;
+  }
+  const gAdd = {};
+  for (const [id, g] of Object.entries(gamelog())) {
+    if (!g || (g.started || 0) >= cutoff) continue;
+    const m = monthOf(g.started || 0), host = g.host || 'onbekend';
+    const k = m + '/' + host;
+    const cur = gAdd[k] || (gAdd[k] = JSON.parse(JSON.stringify(data.gamelogArchive?.[m]?.[host] || { n: 0, players: 0, finished: 0, titles: {} })));
+    cur.n++; cur.players += Number(g.players) || 0; if (g.finished) cur.finished++;
+    if (g.hostName) cur.hostName = g.hostName;
+    const tk = safeKey(g.title);
+    cur.titles[tk] = (cur.titles[tk] || 0) + 1;
+    upd[`gamelog/${id}`] = null; nG++;
+  }
+  Object.entries(gAdd).forEach(([k, v]) => { upd[`gamelogArchive/${k}`] = v; });
+  const keep = keepYears();
+  if (keep) {
+    const oldest = monthOf(Date.now() - keep * YEAR);
+    for (const [uid, u] of Object.entries(users())) for (const m of Object.keys(u.visitArchive || {})) if (m < oldest) { upd[`users/${uid}/visitArchive/${m}`] = null; nOld++; }
+    for (const m of Object.keys(data.gamelogArchive || {})) if (m < oldest) { upd[`gamelogArchive/${m}`] = null; nOld++; }
+  }
+  if (!Object.keys(upd).length) return false;
+  try {
+    await update(r('/'), upd);
+    archiveNote = [nV ? `${nV} ${tr(nV === 1 ? 'oude inlog' : 'oude inlogs')}` : '', nG ? `${nG} ${tr(nG === 1 ? 'oud spel' : 'oude spellen')}` : ''].filter(Boolean).join(' + ');
+    archiveNote = (archiveNote ? `📚 ${archiveNote} ${tr('samengevat in het maandoverzicht.')}` : '') + (nOld ? ` ${tr('Maandoverzicht ouder dan de bewaartermijn opgeruimd')} (${nOld}).` : '');
+    return true;
+  } catch { return false; }
+}
+
+function monthsPill(n, onclick, active) {
+  return h('button', { class: 'pill small' + (active ? ' active' : ''), onclick }, `📚 ${tr('Maandoverzicht')} (${n})`);
+}
+
+function visitRows() {
+  const rows = [];
+  for (const [uid, u] of Object.entries(users())) {
+    if (filterUid && uid !== filterUid) continue;
+    for (const [id, v] of Object.entries(u.visits || {})) if (v) rows.push({ uid, id, v });
+  }
+  return rows.sort((a, b) => (b.v.t || 0) - (a.v.t || 0));
+}
+function visitMonthRows() {
+  const rows = [];
+  for (const [uid, u] of Object.entries(users())) {
+    if (filterUid && uid !== filterUid) continue;
+    for (const [m, v] of Object.entries(u.visitArchive || {})) rows.push({ uid, m, v, key: `${uid}|${m}` });
+  }
+  return rows.sort((a, b) => b.m.localeCompare(a.m) || nameOf(a.uid).localeCompare(nameOf(b.uid)));
+}
+function gameMonthRows() {
+  const rows = [];
+  for (const [m, hostsOfMonth] of Object.entries(data.gamelogArchive || {})) {
+    for (const [host, v] of Object.entries(hostsOfMonth || {})) {
+      if (filterUid && host !== filterUid) continue;
+      rows.push({ uid: host, m, v, key: `${host}|${m}` });
+    }
+  }
+  return rows.sort((a, b) => b.m.localeCompare(a.m) || nameOf(a.uid).localeCompare(nameOf(b.uid)));
+}
+
+const topList = obj => Object.entries(obj || {}).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k, n]) => `${k} (${n})`).join(', ');
+
+function checkboxCell(key) {
+  return h('td', {}, h('input', { type: 'checkbox', checked: selected.has(key), onchange: e => { if (e.target.checked) selected.add(key); else selected.delete(key); render(); } }));
+}
+function checkAllCell(keys) {
+  const all = keys.length && keys.every(k => selected.has(k));
+  return h('th', {}, h('input', { type: 'checkbox', checked: all, title: tr('Alles selecteren'), onchange: e => { keys.forEach(k => (e.target.checked ? selected.add(k) : selected.delete(k))); render(); } }));
+}
+
+function renderLogins() {
+  const rowsAll = visitRows();
+  const nArch = rowsAll.filter(x => x.v.archived).length;
+  const months = visitMonthRows();
+  const pills = h('div', { class: 'row wrap' },
+    h('button', { class: 'pill small' + (visitView === 'now' ? ' active' : ''), onclick: () => { visitView = 'now'; selected.clear(); render(); } }, `🔑 ${tr('Actueel')} (${rowsAll.length - nArch})`),
+    h('button', { class: 'pill small' + (visitView === 'archived' ? ' active' : ''), onclick: () => { visitView = 'archived'; selected.clear(); render(); } }, `📦 ${tr('Archief')} (${nArch})`),
+    monthsPill(months.length, () => { visitView = 'months'; selected.clear(); render(); }, visitView === 'months'));
+  const head = h('div', { class: 'row between wrap' }, h('h2', {}, '🔑 Inlogs'), filterBar());
+  if (visitView === 'months') {
+    const keys = months.map(x => x.key);
+    [...selected].forEach(k => { if (!keys.includes(k)) selected.delete(k); });
+    return h('div', { class: 'card' }, head, pills,
+      h('p', { class: 'muted' }, 'Inlogs ouder dan een jaar, samengevat per persoon per maand.'),
+      selected.size ? h('div', { class: 'row wrap bulk-bar' }, h('strong', {}, `${selected.size} ${tr('geselecteerd')}`),
+        h('button', { class: 'ghost small danger', onclick: () => deleteVisitMonths([...selected]) }, '🗑️ Verwijderen')) : null,
+      months.length ? h('div', { class: 'table-wrap' }, h('table', { class: 'admin-table' },
+        h('thead', {}, h('tr', {}, checkAllCell(keys), ['Maand', 'Quizmaster', 'Bezoeken', 'Apparaten', 'Eerste – laatste', ''].map(t => h('th', {}, tr(t))))),
+        h('tbody', {}, months.map(({ uid, m, v, key }) => h('tr', { class: selected.has(key) ? 'sel' : '' },
+          checkboxCell(key),
+          h('td', {}, monthLabel(m)),
+          h('td', { 'data-notr': '' }, nameOf(uid)),
+          h('td', {}, String(v.n || 0)),
+          h('td', { class: 'small', 'data-notr': '' }, Object.entries(v.types || {}).map(([t, n]) => `${TYPE_ICON[t] || ''}${n}`).join(' '), h('div', { class: 'muted' }, topList(v.devices))),
+          h('td', { class: 'small' }, `${fmtDate(v.first)} – ${fmtDate(v.last)}`),
+          h('td', {}, h('button', { class: 'ghost small danger', title: tr('Verwijderen'), onclick: () => deleteVisitMonths([key]) }, '🗑️'))))))) 
+        : h('p', { class: 'muted' }, 'Nog geen maandoverzicht. Dat ontstaat vanzelf als inlogs ouder dan een jaar zijn.'));
+  }
+  const rows = rowsAll.filter(x => (visitView === 'archived') === !!x.v.archived);
+  const keys = rows.map(x => `${x.uid}|${x.id}`);
+  [...selected].forEach(k => { if (!keys.includes(k)) selected.delete(k); });
+  const arch = visitView === 'archived';
+  return h('div', { class: 'card' }, head, pills,
+    h('p', { class: 'muted' }, 'Elke keer dat iemand de quizmasterpagina opent, met tijd en apparaat. Een iPhone zegt alleen "iPhone", en een computer geeft geen merk of naam door.'),
+    selected.size ? h('div', { class: 'row wrap bulk-bar' }, h('strong', {}, `${selected.size} ${tr('geselecteerd')}`),
+      h('button', { class: 'ghost small', onclick: () => archiveVisits([...selected], !arch) }, arch ? '↩️ Terugzetten' : '📦 Archiveren'),
+      h('button', { class: 'ghost small danger', onclick: () => deleteVisits([...selected]) }, '🗑️ Verwijderen')) : null,
+    rows.length ? h('div', { class: 'table-wrap' }, h('table', { class: 'admin-table' },
+      h('thead', {}, h('tr', {}, checkAllCell(keys), ['Wanneer', 'Quizmaster', 'Apparaat', 'Systeem', 'Browser', ''].map(t => h('th', {}, tr(t))))),
+      h('tbody', {}, rows.map(({ uid, id, v }) => {
+        const key = `${uid}|${id}`;
+        return h('tr', { class: selected.has(key) ? 'sel' : '' },
+          checkboxCell(key),
+          h('td', { class: 'nowrap' }, fmtTime(v.t)),
+          h('td', { 'data-notr': '' }, nameOf(uid)),
+          h('td', { 'data-notr': '' }, `${TYPE_ICON[v.type] || ''} ${v.model || tr(TYPE_NAME[v.type] || '')}`, v.scr ? h('div', { class: 'muted small' }, v.scr) : null),
+          h('td', { 'data-notr': '' }, v.os || '–'),
+          h('td', { 'data-notr': '' }, v.br || '–'),
+          h('td', { class: 'nowrap' },
+            h('button', { class: 'ghost small', title: tr(arch ? 'Terugzetten' : 'Archiveren'), onclick: () => archiveVisits([key], !arch) }, arch ? '↩️' : '📦'), ' ',
+            h('button', { class: 'ghost small danger', title: tr('Verwijderen'), onclick: () => deleteVisits([key]) }, '🗑️')));
+      })))) : h('p', { class: 'muted' }, arch ? 'Het archief is leeg.' : 'Nog geen inlogs.'));
+}
+
+const splitKey = k => { const i = k.indexOf('|'); return [k.slice(0, i), k.slice(i + 1)]; };
+async function archiveVisits(keys, on) {
+  const upd = {};
+  keys.forEach(k => { const [uid, id] = splitKey(k); upd[`users/${uid}/visits/${id}/archived`] = on ? true : null; });
+  try { await update(r('/'), upd); selected.clear(); toast(tr(on ? 'Gearchiveerd ✓' : 'Teruggezet ✓')); load(); } catch (e) { toast(e.message, 'err'); }
+}
+async function deleteVisits(keys) {
+  if (!confirm(tr('Deze inlogs definitief verwijderen?') + ` (${keys.length})`)) return;
+  const upd = {};
+  keys.forEach(k => { const [uid, id] = splitKey(k); upd[`users/${uid}/visits/${id}`] = null; });
+  try { await update(r('/'), upd); selected.clear(); toast(tr('Verwijderd ✓')); load(); } catch (e) { toast(e.message, 'err'); }
+}
+async function deleteVisitMonths(keys) {
+  if (!confirm(tr('Deze maanden uit het overzicht verwijderen?') + ` (${keys.length})`)) return;
+  const upd = {};
+  keys.forEach(k => { const [uid, m] = splitKey(k); upd[`users/${uid}/visitArchive/${m}`] = null; });
+  try { await update(r('/'), upd); selected.clear(); toast(tr('Verwijderd ✓')); load(); } catch (e) { toast(e.message, 'err'); }
+}
+
+function renderGameMonths() {
+  const all = Object.entries(gamelog()).filter(([, g]) => !filterUid || g.host === filterUid);
+  const nArch = all.filter(([, g]) => g.archived).length;
+  const months = gameMonthRows();
+  const keys = months.map(x => x.key);
+  [...selected].forEach(k => { if (!keys.includes(k)) selected.delete(k); });
+  return h('div', { class: 'card' },
+    h('div', { class: 'row between wrap' }, h('h2', {}, '📚 Maandoverzicht'), filterBar()),
+    h('div', { class: 'row wrap' },
+      h('button', { class: 'pill small', onclick: () => { showArchive = false; selected.clear(); render(); } }, `🎮 ${tr('Actueel')} (${all.length - nArch})`),
+      h('button', { class: 'pill small', onclick: () => { showArchive = true; selected.clear(); render(); } }, `📦 ${tr('Archief')} (${nArch})`),
+      monthsPill(months.length, () => {}, true)),
+    h('p', { class: 'muted' }, 'Gespeelde spellen ouder dan een jaar, samengevat per quizmaster per maand.'),
+    selected.size ? h('div', { class: 'row wrap bulk-bar' }, h('strong', {}, `${selected.size} ${tr('geselecteerd')}`),
+      h('button', { class: 'ghost small danger', onclick: () => deleteGameMonths([...selected]) }, '🗑️ Verwijderen')) : null,
+    months.length ? h('div', { class: 'table-wrap' }, h('table', { class: 'admin-table' },
+      h('thead', {}, h('tr', {}, checkAllCell(keys), ['Maand', 'Quizmaster', 'Spellen', 'Spelers', 'Quizzen', ''].map(t => h('th', {}, tr(t))))),
+      h('tbody', {}, months.map(({ uid, m, v, key }) => h('tr', { class: selected.has(key) ? 'sel' : '' },
+        checkboxCell(key),
+        h('td', {}, monthLabel(m)),
+        h('td', { 'data-notr': '' }, v.hostName || nameOf(uid)),
+        h('td', {}, `${v.n || 0} (${v.finished || 0} ✅)`),
+        h('td', {}, String(v.players || 0)),
+        h('td', { class: 'small', 'data-notr': '' }, topList(v.titles)),
+        h('td', {}, h('button', { class: 'ghost small danger', title: tr('Verwijderen'), onclick: () => deleteGameMonths([key]) }, '🗑️'))))))) 
+      : h('p', { class: 'muted' }, 'Nog geen maandoverzicht. Dat ontstaat vanzelf als spellen ouder dan een jaar zijn.'));
+}
+async function deleteGameMonths(keys) {
+  if (!confirm(tr('Deze maanden uit het overzicht verwijderen?') + ` (${keys.length})`)) return;
+  const upd = {};
+  keys.forEach(k => { const [host, m] = splitKey(k); upd[`gamelogArchive/${m}/${host}`] = null; });
+  try { await update(r('/'), upd); selected.clear(); toast(tr('Verwijderd ✓')); load(); } catch (e) { toast(e.message, 'err'); }
 }

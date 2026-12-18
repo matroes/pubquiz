@@ -1,9 +1,9 @@
-import { configured, auth, r, get, set, update, onValue, onAuthStateChanged, signInAnonymously, serverNow } from './fb.js?v=20261218v';
-import { difficulty, list, ranking, formatNumber, localQuestion, langName, ui, roundName } from './logic.js?v=20261218v';
-import { h, mount, toast, notConfigured, podium, podiumAnnounce, confetti, scoreboard, countdown, startTicker, reviewList } from './ui.js?v=20261218v';
-import { setupIdle } from './idle.js?v=20261218v';
-import { applyTheme } from './themes.js?v=20261218v';
-import { imageBox } from './images.js?v=20261218v';
+import { configured, auth, r, get, set, update, onValue, onAuthStateChanged, signInAnonymously, serverNow } from './fb.js?v=20261218w';
+import { difficulty, list, ranking, formatNumber, localQuestion, langName, ui, roundName } from './logic.js?v=20261218w';
+import { h, mount, toast, notConfigured, podium, podiumAnnounce, confetti, scoreboard, countdown, startTicker, reviewList } from './ui.js?v=20261218w';
+import { setupIdle } from './idle.js?v=20261218w';
+import { applyTheme } from './themes.js?v=20261218w';
+import { imageBox } from './images.js?v=20261218w';
 
 const app = document.getElementById('app');
 let uid = null;

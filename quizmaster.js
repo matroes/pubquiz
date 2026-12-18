@@ -1,20 +1,21 @@
 import {
   configured, auth, r, get, set, update, remove, onValue, onAuthStateChanged, loginWithGoogle, signOut, serverTimestamp, serverNow,
-} from './fb.js?v=20261218v';
+} from './fb.js?v=20261218w';
 import {
   DIFFICULTIES, TYPES, SCORE_WHEN, SCORE_WHO, difficulty, newQuestion, changeType, list, cleanQuiz,
   validateQuiz, publicQuestion, answerLabel, answerKey, questionPoints, totals, ranking, parseImport, makePrompt, openAccepted, normAnswer,
   LANGUAGES, langName, translationStatus, TIMER_MODES, questionSeconds, isExact, roundName, AUTO_NEXT_SECONDS, revealData, buildReview, roundMax, roundSpread, validTr, makeTranslatePrompt, translationItems, applyTranslations, ui, formatNumber,
-} from './logic.js?v=20261218v';
-import { h, mount, toast, notConfigured, podium, podiumAnnounce, confetti, lanternUid, revealOrder, scoreboard, diffBadge, countdown, startTicker, reviewList } from './ui.js?v=20261218v';
-import { THEMES, CUSTOM, resolveTheme, applyTheme, themeLabel } from './themes.js?v=20261218v';
-import { play, preview, SOUND_NAMES, setSound, soundOn } from './sounds.js?v=20261218v';
-import { setupIdle } from './idle.js?v=20261218v';
+} from './logic.js?v=20261218w';
+import { h, mount, toast, notConfigured, podium, podiumAnnounce, confetti, lanternUid, revealOrder, scoreboard, diffBadge, countdown, startTicker, reviewList } from './ui.js?v=20261218w';
+import { THEMES, CUSTOM, resolveTheme, applyTheme, themeLabel } from './themes.js?v=20261218w';
+import { play, preview, SOUND_NAMES, setSound, soundOn } from './sounds.js?v=20261218w';
+import { setupIdle } from './idle.js?v=20261218w';
+import { deviceInfo } from './device.js?v=20261218w';
 import {
   MB, imageBox, compress, readImage, saveUpload, deleteImages, orphanImages, quizzesUsage, addRefs, dropRefs, syncRefs, usedBytes, quizImages, quizImageBytes, fmtBytes, DEFAULT_LIMIT, AVG, DAY_DOWNLOAD,
-} from './images.js?v=20261218v';
-import qrcode from './qrcode.js?v=20261218v';
-import { tr, portalLang, startAutoTranslate, langSwitch } from './i18n.js?v=20261218v';
+} from './images.js?v=20261218w';
+import qrcode from './qrcode.js?v=20261218w';
+import { tr, portalLang, startAutoTranslate, langSwitch } from './i18n.js?v=20261218w';
 
 startAutoTranslate();
 // A running quiz always stays connected (timers and test players run here). Otherwise: disconnect after 10 idle minutes.
@@ -251,8 +252,21 @@ async function checkAccess(u) {
       localStorage.setItem('loginLogged_' + u.uid + '_' + day, '1');
     }
   } catch { /* logging must never block the quizmaster */ }
+  logVisit(u.uid);
   return true;
 }
+// Every visit (once per browser tab) with time and device, for the owner's login overview.
+async function logVisit(uid) {
+  const key = 'visitLogged_' + uid;
+  try {
+    if (sessionStorage.getItem(key)) return;
+    sessionStorage.setItem(key, '1');
+    const dev = await deviceInfo();
+    const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+    await set(r(`users/${uid}/visits/${id}`), { t: Date.now(), ...dev });
+  } catch { /* never block the quizmaster */ }
+}
+
 // Phone or tablet? Then show tap instructions instead of keyboard shortcuts.
 const isPhone = matchMedia('(pointer: coarse)').matches;
 const PASTE = isPhone ? 'houd je vinger in het berichtvak, tik op Plakken en verstuur' : 'plak met Ctrl + V en druk op Enter';
@@ -271,7 +285,7 @@ function showLogin() {
     h('h2', {}, 'Welkom, quizmaster'),
     h('p', {}, 'Log in met je Google-account om je quizzen te beheren.'),
     h('button', { class: 'big', onclick: () => loginWithGoogle().catch(e => toast(tr('Inloggen mislukt: ') + e.message, 'err')) }, 'Inloggen met Google'),
-    h('p', { class: 'muted privacy' }, 'We bewaren je naam, e-mailadres en wanneer je inlogt, zodat de beheerder de app kan onderhouden. De beheerder kan ook je quizzen inzien.')));
+    h('p', { class: 'muted privacy' }, 'We bewaren je naam, e-mailadres, wanneer je inlogt en met welk soort apparaat (zoals telefoonmodel, systeem en browser), zodat de beheerder de app kan onderhouden. De beheerder kan ook je quizzen inzien.')));
 }
 
 // ---------------- Quiz list ----------------

@@ -236,3 +236,13 @@ Staat een pagina 10 minuten stil, of 10 minuten op de achtergrond, dan verbreekt
 * **📶 Downloads door afbeeldingen**: een schatting per gespeelde quiz (afbeeldingen × aantal spelers + 1) en het totaal van vandaag tegenover de 360 MB per dag. Spellen die meer dan een kwart van de dag gebruiken krijgen een ⚠️. Proefrondes tellen niet mee.
 * De beheerpagina laadt zelf nooit de afbeeldingen, zodat het openen ervan geen download kost.
 * Goed om te weten: de limiet per persoon wordt in de app gecontroleerd, niet door de database zelf. Voor vrienden en familie is dat ruim voldoende; in het tabblad zie je altijd het echte gebruik.
+
+## Inlogs en maandoverzicht (update versie 4)
+
+* Elke keer dat iemand de quizmasterpagina opent, wordt dat bewaard met datum, tijd en apparaat: het soort apparaat, het systeem (bijvoorbeeld Windows 11 of Android 14), de browser en bij Android-telefoons in Chrome of Edge ook het model (bijvoorbeeld Samsung Galaxy S24). Een iPhone geeft alleen "iPhone" door en een computer geeft geen merk of naam door. Opnieuw laden in hetzelfde tabblad telt niet als nieuw bezoek.
+* Op de beheerpagina staat het tabblad **🔑 Inlogs**: filter per quizmaster (of klik bij een quizmaster op 🔑 Inlogs), en archiveer of verwijder regels los of meerdere tegelijk.
+* **Automatisch samenvatten:** zodra jij de beheerpagina opent, worden inlogs en gespeelde spellen die ouder zijn dan een jaar samengevat per persoon per maand (aantal, apparaten, eerste en laatste keer; bij spellen het aantal spellen, spelers en welke quizzen). De losse regels worden dan verwijderd en je ziet een korte melding. Op de achtergrond kan dit niet, omdat het gratis plan geen eigen server heeft.
+* Het **📚 Maandoverzicht** staat bij 🔑 Inlogs en bij 🎮 Gespeelde spellen. Je kunt er maanden uit verwijderen, los of meerdere tegelijk.
+* Bij **🧹 Opruimen** kies je hoe lang het maandoverzicht bewaard blijft: altijd, of 1 tot 10 jaar. Ouder dan dat wordt vanzelf opgeruimd.
+* Met **🧹 Inloghistorie wissen** bij een quizmaster gaan alle inlogs én het maandoverzicht van die persoon weg.
+* De privacyzin op de inlogpagina zegt nu ook dat het soort apparaat wordt bewaard.
