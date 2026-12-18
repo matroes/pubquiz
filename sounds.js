@@ -1,6 +1,7 @@
 // Little sound effects, made in the browser itself (no sound files, nothing to download).
 let ctx = null;
 let master = null;
+let room = null;
 let enabled = true;
 
 export const setSound = on => { enabled = !!on; };
@@ -16,6 +17,16 @@ function ac() {
     comp.threshold.value = -18; comp.ratio.value = 4;
     master = ctx.createGain(); master.gain.value = 0.8;
     master.connect(comp).connect(ctx.destination);
+    // A small room reverb, so drums sound like they are played in a real room instead of a game console.
+    const len = Math.floor(ctx.sampleRate * 1.4);
+    const ir = ctx.createBuffer(2, len, ctx.sampleRate);
+    for (let ch = 0; ch < 2; ch++) {
+      const d = ir.getChannelData(ch);
+      for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.2);
+    }
+    const conv = ctx.createConvolver(); conv.buffer = ir;
+    room = ctx.createGain(); room.gain.value = 0.35;
+    room.connect(conv).connect(master);
   }
   if (ctx.state === 'suspended') ctx.resume().catch(() => {});
   return ctx;
@@ -48,7 +59,7 @@ function bell(freq, at, { dur = 1.2, vol = 0.16, overtone = 0.25 } = {}) {
 }
 
 // A short filtered noise hit: the basis of drums, claps and the clock tick.
-function hit(at, { dur = 0.08, vol = 0.3, type = 'bandpass', freq = 2000, q = 1 } = {}) {
+function hit(at, { dur = 0.08, vol = 0.3, type = 'bandpass', freq = 2000, q = 1, wet = 0 } = {}) {
   const c = ac(); if (!c) return;
   const t0 = c.currentTime + at;
   const src = c.createBufferSource(); src.buffer = noiseBuffer(c);
@@ -58,6 +69,7 @@ function hit(at, { dur = 0.08, vol = 0.3, type = 'bandpass', freq = 2000, q = 1 
   g.gain.exponentialRampToValueAtTime(vol, t0 + 0.003);
   g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
   src.connect(f).connect(g).connect(master);
+  if (wet) { const w = c.createGain(); w.gain.value = wet; g.connect(w).connect(room); }
   src.start(t0, Math.random() * 1.5); src.stop(t0 + dur + 0.02);
 }
 
@@ -70,22 +82,45 @@ function kick(at, vol = 0.5) {
   o.frequency.exponentialRampToValueAtTime(45, t0 + 0.25);
   g.gain.setValueAtTime(vol, t0);
   g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.4);
-  o.connect(g).connect(master); o.start(t0); o.stop(t0 + 0.45);
+  o.connect(g).connect(master);
+  const w = c.createGain(); w.gain.value = 0.4; g.connect(w).connect(room);
+  o.start(t0); o.stop(t0 + 0.45);
 }
 
-const cymbal = (at, vol = 0.12) => hit(at, { dur: 1.6, vol, type: 'highpass', freq: 6000, q: 0.5 });
+// One snare stroke: drum head (a short falling tone), drum body and the rattling snare wires.
+function snare(at, vol) {
+  const c = ac(); if (!c) return;
+  const t0 = c.currentTime + at;
+  const o = c.createOscillator(); const g = c.createGain();
+  o.type = 'triangle';
+  o.frequency.setValueAtTime(200, t0); o.frequency.exponentialRampToValueAtTime(150, t0 + 0.06);
+  g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(vol * 0.6, t0 + 0.002);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.07);
+  o.connect(g).connect(master); o.start(t0); o.stop(t0 + 0.1);
+  hit(at, { dur: 0.09, vol: vol * 0.7, type: 'lowpass', freq: 1400, q: 0.7, wet: 0.5 });
+  hit(at, { dur: 0.16 + Math.random() * 0.04, vol: vol * 0.55, type: 'bandpass', freq: 4200, q: 0.6, wet: 0.6 });
+}
 
-// Snare roll: alternating sticks that get faster and louder, ending with bass drum and cymbal.
+// Crash cymbal: bright noise with a long, shimmering fade.
+function crash(at, vol = 0.16) {
+  hit(at, { dur: 2.6, vol, type: 'highpass', freq: 5000, q: 0.4, wet: 0.8 });
+  hit(at, { dur: 1.4, vol: vol * 0.6, type: 'bandpass', freq: 8500, q: 1.5, wet: 0.6 });
+  hit(at, { dur: 0.6, vol: vol * 0.5, type: 'bandpass', freq: 3200, q: 0.8, wet: 0.5 });
+}
+
+const cymbal = (at, vol = 0.12) => crash(at, vol);
+
+// Snare roll like a real drummer: about 20 strokes per second with tiny human differences in timing
+// and strength, overlapping so it sounds like one continuous roll that swells, then bass drum + crash.
 function drumroll(len = 1.4, end = true) {
   let t = 0; let i = 0;
   while (t < len) {
     const p = t / len;
-    const v = 0.06 + 0.16 * p * p + (i % 2 ? 0 : 0.02);
-    hit(t, { dur: 0.07, vol: v, freq: 1800 + (i % 2) * 300, q: 0.8 });
-    hit(t, { dur: 0.04, vol: v * 0.5, type: 'highpass', freq: 5000 }); // the snare wires
-    t += 0.055 - 0.02 * p; i++;
+    const v = (0.05 + 0.2 * p * p) * (0.85 + Math.random() * 0.3) * (i % 2 ? 0.92 : 1);
+    snare(t + (Math.random() - 0.5) * 0.008, v);
+    t += 0.05 - 0.008 * p; i++;
   }
-  if (end) { kick(len, 0.55); cymbal(len, 0.14); hit(len, { dur: 0.2, vol: 0.25, freq: 1600, q: 0.7 }); }
+  if (end) { kick(len, 0.6); snare(len, 0.4); crash(len, 0.17); }
   return len;
 }
 

@@ -1,16 +1,16 @@
 import {
   configured, auth, r, get, set, update, remove, onValue, onAuthStateChanged, loginWithGoogle, signOut, serverTimestamp, serverNow,
-} from './fb.js?v=20261218i';
+} from './fb.js?v=20261218j';
 import {
   DIFFICULTIES, TYPES, SCORE_WHEN, SCORE_WHO, difficulty, newQuestion, changeType, list, cleanQuiz,
   validateQuiz, publicQuestion, answerLabel, answerKey, questionPoints, totals, ranking, parseImport, makePrompt,
   LANGUAGES, langName, translationStatus, TIMER_MODES, questionSeconds, isExact, roundName, AUTO_NEXT_SECONDS, revealData, buildReview, validTr, makeTranslatePrompt, translationItems, applyTranslations, ui, formatNumber,
-} from './logic.js?v=20261218i';
-import { h, mount, toast, notConfigured, podium, podiumAnnounce, confetti, lanternUid, revealOrder, scoreboard, diffBadge, countdown, startTicker, reviewList } from './ui.js?v=20261218i';
-import { THEMES, CUSTOM, resolveTheme, applyTheme, themeLabel } from './themes.js?v=20261218i';
-import { play, preview, SOUND_NAMES, setSound, soundOn } from './sounds.js?v=20261218i';
-import qrcode from './qrcode.js?v=20261218i';
-import { tr, portalLang, startAutoTranslate, langSwitch } from './i18n.js?v=20261218i';
+} from './logic.js?v=20261218j';
+import { h, mount, toast, notConfigured, podium, podiumAnnounce, confetti, lanternUid, revealOrder, scoreboard, diffBadge, countdown, startTicker, reviewList } from './ui.js?v=20261218j';
+import { THEMES, CUSTOM, resolveTheme, applyTheme, themeLabel } from './themes.js?v=20261218j';
+import { play, preview, SOUND_NAMES, setSound, soundOn } from './sounds.js?v=20261218j';
+import qrcode from './qrcode.js?v=20261218j';
+import { tr, portalLang, startAutoTranslate, langSwitch } from './i18n.js?v=20261218j';
 
 startAutoTranslate();
 const PT = () => ui(portalLang);
