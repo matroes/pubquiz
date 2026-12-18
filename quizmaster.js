@@ -1,16 +1,16 @@
 import {
   configured, auth, r, get, set, update, remove, onValue, onAuthStateChanged, loginWithGoogle, signOut, serverTimestamp, serverNow,
-} from './fb.js?v=20261218g';
+} from './fb.js?v=20261218h';
 import {
   DIFFICULTIES, TYPES, SCORE_WHEN, SCORE_WHO, difficulty, newQuestion, changeType, list, cleanQuiz,
   validateQuiz, publicQuestion, answerLabel, answerKey, questionPoints, totals, ranking, parseImport, makePrompt,
   LANGUAGES, langName, translationStatus, TIMER_MODES, questionSeconds, isExact, roundName, AUTO_NEXT_SECONDS, revealData, buildReview, validTr, makeTranslatePrompt, translationItems, applyTranslations, ui, formatNumber,
-} from './logic.js?v=20261218g';
-import { h, mount, toast, notConfigured, podium, podiumAnnounce, confetti, lanternUid, revealOrder, scoreboard, diffBadge, countdown, startTicker, reviewList } from './ui.js?v=20261218g';
-import { THEMES, CUSTOM, resolveTheme, applyTheme, themeLabel } from './themes.js?v=20261218g';
-import { play, setSound, soundOn } from './sounds.js?v=20261218g';
-import qrcode from './qrcode.js?v=20261218g';
-import { tr, portalLang, startAutoTranslate, langSwitch } from './i18n.js?v=20261218g';
+} from './logic.js?v=20261218h';
+import { h, mount, toast, notConfigured, podium, podiumAnnounce, confetti, lanternUid, revealOrder, scoreboard, diffBadge, countdown, startTicker, reviewList } from './ui.js?v=20261218h';
+import { THEMES, CUSTOM, resolveTheme, applyTheme, themeLabel } from './themes.js?v=20261218h';
+import { play, setSound, soundOn } from './sounds.js?v=20261218h';
+import qrcode from './qrcode.js?v=20261218h';
+import { tr, portalLang, startAutoTranslate, langSwitch } from './i18n.js?v=20261218h';
 
 startAutoTranslate();
 const PT = () => ui(portalLang);
@@ -235,6 +235,7 @@ let saveTimer = null;
 
 function showEditor(id) {
   currentView = 'edit';
+  langOpen = false; themeOpen = false;
   editId = id;
   edit = cleanQuiz(quizzes[id] || {});
   if (quizzes[id] && quizzes[id].shareCode) edit.shareCode = quizzes[id].shareCode;
@@ -312,10 +313,11 @@ function summaryText() {
   return `${edit.rounds.length} ronde(s) · ${n} vragen · maximaal ${pts} punten te verdienen`;
 }
 
+let langOpen = false;
 function translationCard() {
   const langs = edit.languages;
   const paste = h('textarea', { rows: 5, placeholder: 'Plak hier het antwoord van Claude (het JSON-blok)…' });
-  return h('details', { class: 'card', open: langs.length ? true : null },
+  return h('details', { class: 'card', open: langOpen ? true : null, ontoggle: e => { langOpen = e.target.open; } },
     h('summary', {}, h('strong', {}, '🌍 Andere talen voor spelers'),
       h('span', { class: 'muted' }, langs.length ? ` · ${langs.map(langName).join(', ')}` : ' · alleen Nederlands')),
     h('label', { class: 'inline' }, 'Taal van deze quiz: ',
