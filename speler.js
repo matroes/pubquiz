@@ -1,6 +1,6 @@
-import { configured, auth, r, get, set, onValue, onAuthStateChanged, signInAnonymously, serverNow } from './fb.js?v=20261218b';
-import { difficulty, list, ranking, formatNumber, localQuestion, langName, ui, roundName } from './logic.js?v=20261218b';
-import { h, mount, toast, notConfigured, podium, scoreboard, countdown, startTicker, reviewList } from './ui.js?v=20261218b';
+import { configured, auth, r, get, set, onValue, onAuthStateChanged, signInAnonymously, serverNow } from './fb.js?v=20261218c';
+import { difficulty, list, ranking, formatNumber, localQuestion, langName, ui, roundName } from './logic.js?v=20261218c';
+import { h, mount, toast, notConfigured, podium, scoreboard, countdown, startTicker, reviewList } from './ui.js?v=20261218c';
 
 const app = document.getElementById('app');
 let uid = null;
@@ -94,8 +94,8 @@ async function join(c, name, rejoin) {
     if (!game) { localStorage.removeItem('player_' + uid); showJoin(''); toast(T().closed); return; }
     if (first) {
       first = false;
-      const langs = ['nl', ...list(game.languages)];
-      if (!langs.includes(lang)) setLang(langs.includes(browserLang) ? browserLang : (lang === 'en' ? 'en' : 'nl'));
+      const langs = [game.baseLang || 'nl', ...list(game.languages)];
+      if (!langs.includes(lang)) setLang(langs.includes(browserLang) ? browserLang : langs[0]);
     }
     // Only redraw when something this player sees changed (keeps the keyboard open while others answer).
     const st = game.state || {};
@@ -147,7 +147,7 @@ async function sendAnswer(value) {
 }
 
 function langSelect() {
-  const langs = ['nl', ...list(game.languages)];
+  const langs = [game.baseLang || 'nl', ...list(game.languages)];
   if (langs.length < 2) return null;
   return h('label', { class: 'lang-chip', title: T().chooseLang }, '🌍 ',
     h('select', { onchange: e => setLang(e.target.value) },
@@ -155,7 +155,7 @@ function langSelect() {
 }
 
 function langPills() {
-  const langs = ['nl', ...list(game.languages)];
+  const langs = [game.baseLang || 'nl', ...list(game.languages)];
   if (langs.length < 2) return null;
   return h('div', { class: 'lang-box' }, h('h3', {}, T().chooseLang),
     h('div', { class: 'lang-pills' }, langs.map(l =>

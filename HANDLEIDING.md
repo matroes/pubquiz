@@ -130,6 +130,37 @@ Je quizzen blijven gewoon bestaan, want die staan in Firebase.
 2. Vink de talen aan die je wilt aanbieden, bijvoorbeeld English.
 3. **Snelste manier:** gebruik je Chrome of Edge op een computer? Klik dan op **⚡ Vertaal automatisch**. De eerste keer wordt een taalpakket gedownload, daarna gaat het binnen een paar seconden en is het gratis.
    **Beste kwaliteit:** klik op **Kopieer vertaalopdracht**, plak die in een gesprek met Claude en kopieer het antwoord terug in het vak eronder. Klik daarna op **Vertalingen toevoegen**.
-4. Spelers kiezen hun taal rechtsboven op hun telefoon. Het tv-scherm van de quizmaster blijft Nederlands.
+4. Spelers kiezen hun taal rechtsboven op hun telefoon. Het tv-scherm toont de taal waarin de quiz is gemaakt.
 
 Pas je later een vraag aan? Dan zie je bij de talen dat die vraag niet meer vertaald is. Kopieer dan opnieuw de vertaalopdracht: daarin staan alleen de vragen die nog vertaald moeten worden.
+
+## De quizmasterpagina in het Engels
+
+Rechtsboven staan de knoppen **🇳🇱 NL** en **🇬🇧 EN**. Daarmee zet je de hele quizmasterpagina, de uitleg en de Claude-opdrachten in het Engels. Een nieuwe quiz die je in het Engels maakt, krijgt Engels als taal. Bij **🌍 Andere talen voor spelers** kun je de taal van een quiz ook zelf kiezen.
+
+## Op de tv spelen
+
+1. Sluit je laptop met een HDMI-kabel aan op de tv. Of cast het tabblad: in Chrome via **⋮ > Casten**, op Windows met **Windows-toets + K**.
+2. Klik tijdens de quiz op **📺 Tv-modus**. Het scherm wordt groot en de knoppen worden klein en doorzichtig.
+3. Met de **spatiebalk** ga je door naar de volgende stap (antwoord tonen, volgende vraag, enzovoort).
+4. Met **Esc** of **✕ Tv-modus uit** ga je terug.
+
+Het lijstje **👥 Wie heeft geantwoord?** staat standaard dicht en is in tv-modus verborgen. Zo ziet niemand op de tv wie nog moet antwoorden.
+
+## Beheerpagina (alleen voor jou)
+
+Op `https://matroes.github.io/pubquiz/beheer.html` zie je wie er inlogt, welke quizzen er zijn, wat er gespeeld is en hoeveel opslag er gebruikt wordt. Je kunt er quizmasters blokkeren of verwijderen en oude spellen opruimen.
+
+**Eenmalig instellen:**
+1. Zet eerst de nieuwe databaseregels in Firebase (zie "Een nieuwe versie van de app installeren", stap 4).
+2. Open de beheerpagina en log in met Google. Je ziet **Geen toegang** en een code. Klik op **📋 Kopieer code**.
+3. Open in Firebase **Realtime Database**, tabblad **Data**.
+4. Ga met je muis op de bovenste regel staan (de link van je database) en klik op het **plusje (+)**.
+5. Vul bij **Key** in: `admins`. Klik bij die nieuwe regel nog een keer op het plusje. Plak bij **Key** je code en vul bij **Value** in: `true`. Klik op **Add**.
+6. Laad de beheerpagina opnieuw. Klaar! Op de quizmasterpagina staat nu ook een knop **⚙️ Beheer**.
+
+**Goed om te weten:**
+* Quizmasters zien op de inlogpagina dat hun naam, e-mailadres en inlogmomenten worden bewaard.
+* Een geblokkeerde quizmaster kan niet meer inloggen; de quizzen blijven bewaard. Deblokkeren kan altijd.
+* "Verwijderen" gooit de quizzen en gegevens van die persoon weg. Het Google-account zelf staat nog in Firebase onder **Authentication**; daar kun je het ook weghalen als je wilt.
+* De opslagmeter is een schatting. Het precieze getal staat in Firebase onder **Realtime Database > Usage**.

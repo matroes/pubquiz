@@ -172,3 +172,66 @@ details.card summary { cursor: pointer; }
 .review-mine.good { color: var(--good); }
 .review-mine.bad { color: var(--bad); }
 .review .explanation { margin-top: 6px; font-size: 14px; }
+
+/* Portal language switch */
+.portal-lang { display: inline-flex; gap: 4px; }
+.portal-lang .pill { padding: 5px 10px; font-size: 13px; background: #ffffff22; color: #fff; }
+.portal-lang .pill.active { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
+.privacy { font-size: 12px; margin-top: 16px; }
+
+/* Who has answered (host only) */
+.who summary { cursor: pointer; }
+.who-list { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.who-list li { padding: 4px 10px; border-radius: 999px; font-size: 14px; }
+.who-list li.yes { background: #e3f6f1; }
+.who-list li.no { background: #f3f4f6; color: var(--muted); }
+.all-answered { font-size: 20px; font-weight: 800; color: var(--good); }
+.tv-hint { background: #eef4ff; border-radius: 10px; padding: 10px 12px; font-size: 14px; }
+
+/* TV mode: big and clean, controls out of the way */
+body.tv main { max-width: none; padding: 2vh 4vw; }
+body.tv .host-only, body.tv .kbd-tip, body.tv header .top-actions > :not(.tv-toggle) { display: none !important; }
+body.tv header .tv-toggle { opacity: .25; }
+body.tv header .tv-toggle:hover { opacity: 1; }
+body.tv .stage { font-size: 26px; min-height: 85vh; }
+body.tv .qtext { font-size: clamp(32px, 4.2vw, 64px); }
+body.tv .host-opts { font-size: clamp(24px, 2.8vw, 44px); }
+body.tv .big-answer { font-size: clamp(36px, 4.5vw, 72px); }
+body.tv .explanation { font-size: clamp(20px, 2vw, 32px); }
+body.tv .code { font-size: clamp(80px, 9vw, 160px); }
+body.tv .qr { width: clamp(220px, 24vw, 420px); height: auto; }
+body.tv .countdown { font-size: clamp(32px, 3.5vw, 60px); }
+body.tv .stage button.big { opacity: .3; font-size: 16px; padding: 8px 16px; }
+body.tv .stage button.big:hover { opacity: 1; }
+body.tv .podium { max-width: 900px; }
+body.tv .step-name { font-size: 32px; }
+
+/* Admin page */
+a.btn { display: inline-block; text-decoration: none; padding: 6px 12px; border-radius: 10px; font-weight: 700; }
+a.btn.ghost { background: #eef1f6; color: var(--ink); font-size: 14px; }
+header a.btn.ghost { background: #ffffff22; color: #fff; }
+.tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; }
+.tabs .pill { background: #ffffff22; color: #fff; border: 0; }
+.tabs .pill.active { background: var(--accent); color: var(--accent-ink); }
+.meter { height: 16px; background: #eef0f4; border-radius: 999px; overflow: hidden; margin: 8px 0; }
+.meter-fill { height: 100%; background: var(--good); border-radius: 999px; }
+.meter-fill.high { background: var(--bad); }
+.small-stats { font-size: 14px; flex-wrap: wrap; gap: 4px; }
+.admin-list { display: flex; flex-direction: column; gap: 10px; }
+.admin-item { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; padding: 12px; border: 1px solid var(--line); border-radius: 12px; }
+.admin-item.blocked { background: #fff2f2; }
+.admin-main { flex: 1 1 260px; min-width: 0; }
+.admin-main .muted { font-size: 13px; overflow-wrap: anywhere; }
+.tag { display: inline-block; margin-left: 6px; font-size: 12px; padding: 1px 8px; border-radius: 999px; background: #eef4ff; }
+.tag.bad { background: var(--bad); color: #fff; }
+.timeline { display: flex; align-items: flex-end; gap: 3px; height: 56px; }
+.tl-col { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; width: 18px; height: 100%; }
+.tl-bar { width: 12px; background: var(--accent); border-radius: 3px 3px 0 0; }
+.tl-bar.empty { background: var(--line); }
+.tl-lbl { font-size: 9px; color: var(--muted); margin-top: 2px; }
+.table-wrap { overflow-x: auto; }
+.admin-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.admin-table th, .admin-table td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.admin-table th { font-size: 12px; color: var(--muted); text-transform: uppercase; }
+button.ghost.danger { background: transparent; color: var(--bad); border: 1px solid var(--bad); }
+code.uid { background: #f3f4f6; padding: 6px 10px; border-radius: 8px; font-size: 14px; overflow-wrap: anywhere; }

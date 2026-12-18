@@ -1,13 +1,17 @@
 import {
   configured, auth, r, get, set, update, remove, onValue, onAuthStateChanged, loginWithGoogle, signOut, serverTimestamp, serverNow,
-} from './fb.js?v=20261218b';
+} from './fb.js?v=20261218c';
 import {
   DIFFICULTIES, TYPES, SCORE_WHEN, SCORE_WHO, difficulty, newQuestion, changeType, list, cleanQuiz,
   validateQuiz, publicQuestion, answerLabel, answerKey, questionPoints, totals, ranking, parseImport, makePrompt,
   LANGUAGES, langName, translationStatus, TIMER_MODES, questionSeconds, isExact, roundName, AUTO_NEXT_SECONDS, revealData, buildReview, validTr, makeTranslatePrompt, translationItems, applyTranslations, ui, formatNumber,
-} from './logic.js?v=20261218b';
-import { h, mount, toast, notConfigured, podium, scoreboard, diffBadge, countdown, startTicker, reviewList } from './ui.js?v=20261218b';
-import qrcode from './qrcode.js?v=20261218b';
+} from './logic.js?v=20261218c';
+import { h, mount, toast, notConfigured, podium, scoreboard, diffBadge, countdown, startTicker, reviewList } from './ui.js?v=20261218c';
+import qrcode from './qrcode.js?v=20261218c';
+import { tr, portalLang, startAutoTranslate, langSwitch } from './i18n.js?v=20261218c';
+
+startAutoTranslate();
+const PT = () => ui(portalLang);
 
 const app = document.getElementById('app');
 let user = null;
@@ -16,11 +20,12 @@ let unsubQuizzes = null;
 let unsubGame = null;
 
 if (!configured) mount(app, notConfigured());
-else onAuthStateChanged(auth, u => {
+else onAuthStateChanged(auth, async u => {
   if (u && u.isAnonymous) { signOut(auth); return; }
   user = u;
   if (unsubQuizzes) { unsubQuizzes(); unsubQuizzes = null; }
   if (!u) return showLogin();
+  if (!(await checkAccess(u))) return;
   unsubQuizzes = onValue(r(`hosts/${u.uid}/quizzes`), snap => {
     quizzes = snap.val() || {};
     if (currentView === 'list') showList();
@@ -31,6 +36,37 @@ else onAuthStateChanged(auth, u => {
 });
 
 let currentView = '';
+let isAdmin = false;
+
+// Blocked accounts stop here; everyone else gets a login log entry (at most one per day).
+async function checkAccess(u) {
+  try {
+    if ((await get(r(`blocked/${u.uid}`))).exists()) {
+      mount(app, header(), h('div', { class: 'card center' },
+        h('h2', {}, '🚫'),
+        h('p', {}, 'Je account is geblokkeerd door de beheerder.')));
+      return false;
+    }
+  } catch { /* old rules without a blocked list: just continue */ }
+  try { isAdmin = (await get(r(`admins/${u.uid}`))).val() === true; } catch { isAdmin = false; }
+  const day = new Date().toISOString().slice(0, 10);
+  const now = Date.now();
+  const upd = {
+    [`users/${u.uid}/profile/name`]: u.displayName || '',
+    [`users/${u.uid}/profile/email`]: u.email || '',
+    [`users/${u.uid}/profile/last`]: now,
+    [`users/${u.uid}/logins/${day}`]: now,
+  };
+  try {
+    const first = await get(r(`users/${u.uid}/profile/first`));
+    if (!first.exists()) upd[`users/${u.uid}/profile/first`] = now;
+    if (!localStorage.getItem('loginLogged_' + u.uid + '_' + day)) {
+      await update(r('/'), upd);
+      localStorage.setItem('loginLogged_' + u.uid + '_' + day, '1');
+    }
+  } catch { /* logging must never block the quizmaster */ }
+  return true;
+}
 // Phone or tablet? Then show tap instructions instead of keyboard shortcuts.
 const isPhone = matchMedia('(pointer: coarse)').matches;
 const PASTE = isPhone ? 'houd je vinger in het berichtvak, tik op Plakken en verstuur' : 'plak met Ctrl + V en druk op Enter';
@@ -39,7 +75,7 @@ const claudeLink = () => h('a', { href: 'https://claude.ai/new', target: '_blank
 function header(...extra) {
   return h('header', { class: 'top' },
     h('h1', {}, '🍻 Quizmaster'),
-    h('div', { class: 'top-actions' }, extra,
+    h('div', { class: 'top-actions' }, extra, langSwitch(h, () => location.reload()),
       user ? h('button', { class: 'ghost small', onclick: () => signOut(auth) }, 'Uitloggen') : null));
 }
 
@@ -48,7 +84,8 @@ function showLogin() {
   mount(app, header(), h('div', { class: 'card center' },
     h('h2', {}, 'Welkom, quizmaster'),
     h('p', {}, 'Log in met je Google-account om je quizzen te beheren.'),
-    h('button', { class: 'big', onclick: () => loginWithGoogle().catch(e => toast('Inloggen mislukt: ' + e.message, 'err')) }, 'Inloggen met Google')));
+    h('button', { class: 'big', onclick: () => loginWithGoogle().catch(e => toast(tr('Inloggen mislukt: ') + e.message, 'err')) }, 'Inloggen met Google'),
+    h('p', { class: 'muted privacy' }, 'We bewaren je naam, e-mailadres en wanneer je inlogt, zodat de beheerder de app kan onderhouden.')));
 }
 
 // ---------------- Quiz list ----------------
@@ -56,7 +93,7 @@ function showLogin() {
 function showList() {
   currentView = 'list';
   const ids = Object.keys(quizzes).sort((a, b) => (quizzes[b].updated || 0) - (quizzes[a].updated || 0));
-  mount(app, header(),
+  mount(app, header(isAdmin ? h('a', { class: 'btn ghost small', href: './beheer.html' }, '⚙️ Beheer') : null),
     h('div', { class: 'card' },
       h('div', { class: 'row between' },
         h('h2', {}, 'Mijn quizzen'),
@@ -66,7 +103,7 @@ function showList() {
         const rounds = list(q.rounds);
         const n = rounds.reduce((s, rd) => s + list(rd.questions).length, 0);
         return h('li', {},
-          h('div', {}, h('strong', {}, q.title || 'Naamloze quiz'),
+          h('div', {}, h('strong', { 'data-notr': '' }, q.title || tr('Naamloze quiz')),
             h('div', { class: 'muted' }, `${rounds.length} ronde(s), ${n} vragen`)),
           h('div', { class: 'row' },
             h('button', { class: 'ghost', onclick: () => showEditor(id) }, '✏️ Bewerken'),
@@ -90,7 +127,8 @@ function helpCard(open) {
       step(2, 'Vul de rondes met vragen', 'Typ zelf vragen (meerkeuze, waar/niet waar of een schatvraag), of laat Claude ze bedenken (zie hieronder). Kies per vraag de moeilijkheid; de punten gaan vanzelf mee.'),
       step(3, 'Optioneel: andere talen', 'Spreken niet alle gasten Nederlands? Vink bij "🌍 Andere talen voor spelers" een taal aan. ' + (isPhone ? 'Laat Claude daarna de vragen vertalen (zie hieronder).' : 'Klik daarna op "⚡ Vertaal automatisch" (Chrome of Edge op een computer) of laat Claude vertalen (zie hieronder).')),
       step(4, 'Spelen', 'Klik op "▶ Spelen", kies wanneer spelers hun score zien en open de quiz. Spelers scannen de QR-code of typen de code in op hun telefoon. Jij klikt steeds door naar het antwoord en de volgende vraag.'),
-      step(5, 'Delen', 'Met "🔗 Delen" krijg je een code. Een andere quizmaster vult die hier in bij "Quiz ontvangen" en krijgt een eigen kopie.')),
+      step(5, 'Op de tv spelen', 'Sluit je laptop met een HDMI-kabel aan op de tv, of cast het tabblad (Chrome: ⋮ > Casten; Windows: Windows-toets + K). Klik tijdens de quiz op "📺 Tv-modus" voor groot beeld. Met de spatiebalk ga je door naar de volgende stap.'),
+      step(6, 'Delen', 'Met "🔗 Delen" krijg je een code. Een andere quizmaster vult die hier in bij "Quiz ontvangen" en krijgt een eigen kopie.')),
     h('h3', {}, '🤖 Werken met Claude (vragen bedenken en vertalen)'),
     claudeHelp());
 }
@@ -169,7 +207,7 @@ async function shareQuiz(id) {
 
 async function createQuiz() {
   const id = 'q' + Date.now().toString(36);
-  const quiz = { title: 'Nieuwe quiz', updated: Date.now(), rounds: [{ title: 'Ronde 1', questions: [] }] };
+  const quiz = { title: tr('Nieuwe quiz'), baseLang: portalLang, created: Date.now(), updated: Date.now(), rounds: [{ title: tr('Ronde 1'), questions: [] }] };
   await set(r(`hosts/${user.uid}/quizzes/${id}`), quiz);
   showEditor(id);
 }
@@ -252,8 +290,11 @@ function translationCard() {
   return h('details', { class: 'card', open: langs.length ? true : null },
     h('summary', {}, h('strong', {}, '🌍 Andere talen voor spelers'),
       h('span', { class: 'muted' }, langs.length ? ` · ${langs.map(langName).join(', ')}` : ' · alleen Nederlands')),
+    h('label', { class: 'inline' }, 'Taal van deze quiz: ',
+      h('select', { onchange: e => { edit.baseLang = e.target.value; edit.languages = edit.languages.filter(l => l !== edit.baseLang); renderEditor(); scheduleSave(); } },
+        LANGUAGES.map(l => h('option', { value: l.code, selected: l.code === edit.baseLang ? 'selected' : null }, l.name)))),
     h('p', { class: 'muted' }, 'Spelers kiezen op hun telefoon hun taal. Vink aan welke talen je wilt aanbieden.'),
-    h('div', { class: 'row wrap' }, LANGUAGES.map(l => h('label', { class: 'inline lang-pick' },
+    h('div', { class: 'row wrap' }, LANGUAGES.filter(l => l.code !== edit.baseLang).map(l => h('label', { class: 'inline lang-pick' },
       h('input', { type: 'checkbox', checked: langs.includes(l.code), onchange: e => {
         if (e.target.checked) langs.push(l.code); else langs.splice(langs.indexOf(l.code), 1);
         renderEditor(); scheduleSave();
@@ -273,7 +314,7 @@ function translationCard() {
         h('li', {}, 'Open ', claudeLink(), ' (gratis account is genoeg), ', PASTE, '.'),
         h('li', {}, 'Kopieer het antwoord van Claude, plak het in het vak hieronder en klik op "Vertalingen toevoegen".')),
       h('button', { onclick: async () => {
-        const text = makeTranslatePrompt(edit, langs);
+        const text = makeTranslatePrompt(edit, langs, portalLang);
         if (!text) return toast('Alles is al vertaald ✓');
         try { await navigator.clipboard.writeText(text); toast('Vertaalopdracht gekopieerd. Plak hem in een gesprek met Claude.'); }
         catch { paste.value = text; toast('Kopiëren lukte niet; de opdracht staat in het vak hieronder.'); }
@@ -294,7 +335,7 @@ async function autoTranslate(langs, btn) {
   const skipped = [];
   try {
     for (const lang of langs) {
-      const opts = { sourceLanguage: 'nl', targetLanguage: lang };
+      const opts = { sourceLanguage: edit.baseLang || 'nl', targetLanguage: lang };
       if ((await Translator.availability(opts)) === 'unavailable') { skipped.push(langName(lang)); continue; }
       btn.textContent = `⏳ ${langName(lang)} voorbereiden…`;
       const tr = await Translator.create({ ...opts, monitor(m) { m.addEventListener('downloadprogress', e => { btn.textContent = `⏳ Taalpakket ${langName(lang)} downloaden: ${Math.round(e.loaded * 100)}%`; }); } });
@@ -330,7 +371,7 @@ function roundCard(round, ri) {
         ri > 0 ? h('button', { class: 'ghost small', title: 'Omhoog', onclick: structural(() => swap(edit.rounds, ri, ri - 1)) }, '↑') : null,
         ri < edit.rounds.length - 1 ? h('button', { class: 'ghost small', title: 'Omlaag', onclick: structural(() => swap(edit.rounds, ri, ri + 1)) }, '↓') : null,
         h('button', { class: 'ghost small', title: 'Ronde verwijderen', onclick: () => {
-          if (round.questions.length && !confirm(`Ronde ${ri + 1} met ${round.questions.length} vragen verwijderen?`)) return;
+          if (round.questions.length && !confirm(tr(`Ronde ${ri + 1} met ${round.questions.length} vragen verwijderen?`))) return;
           structural(() => edit.rounds.splice(ri, 1))();
         } }, '🗑'))),
     h('label', {}, 'Onderwerp / naam van de ronde'),
@@ -402,7 +443,7 @@ function downloadBackup() {
 }
 
 async function deleteQuiz() {
-  if (!confirm(`Quiz "${edit.title}" echt verwijderen? Dit kan niet ongedaan worden.`)) return;
+  if (!confirm(tr(`Quiz "${edit.title}" echt verwijderen? Dit kan niet ongedaan worden.`))) return;
   clearTimeout(saveTimer);
   await remove(r(`hosts/${user.uid}/quizzes/${editId}`));
   showList();
@@ -434,7 +475,7 @@ function openSuggest(ri) {
         h('div', {}, h('label', {}, 'Moeilijkheid'), diff),
         h('div', {}, h('label', {}, 'Vraagvorm'), types)),
       h('button', { onclick: async () => {
-        const text = makePrompt({ topic: topic.value || round.title || 'algemene kennis', count: Number(count.value) || 8, diff: diff.value, types: types.value });
+        const text = makePrompt({ topic: topic.value || round.title || (portalLang === 'en' ? 'general knowledge' : 'algemene kennis'), count: Number(count.value) || 8, diff: diff.value, types: types.value, lang: portalLang, quizLang: edit.baseLang || 'nl' });
         try { await navigator.clipboard.writeText(text); toast('Opdracht gekopieerd. Plak hem in een gesprek met Claude.'); }
         catch { paste.value = text; toast('Kopiëren lukte niet; de opdracht staat in het vak hieronder.'); }
       } }, '📋 Kopieer opdracht'),
@@ -482,22 +523,27 @@ function showStart(id) {
       h('p', { class: 'muted' }, `Een vraag met een eigen tijd (⏱ in de editor) gebruikt die tijd. Bij "vanzelf door" blijft het antwoord ${AUTO_NEXT_SECONDS} seconden in beeld. Aan het einde van elke ronde wacht de quiz altijd op jou.`),
       h('p', { class: 'muted' }, 'Aan het einde ziet iedereen altijd het podium. Jij kunt tijdens de quiz altijd stiekem de stand bekijken.'),
       h('p', { class: 'muted' }, 'Na het openen krijg je een code en een QR-code. Zet dat scherm op de tv of laat het zien, dan kunnen spelers meedoen.'),
-      h('button', { class: 'big', disabled: problems.length ? true : null, onclick: () => startGame(quiz, settings) }, 'Quiz openen voor spelers')));
+      h('p', { class: 'tv-hint' }, '📺 Tip: speel op de tv voor de beste sfeer. Sluit je laptop aan met een HDMI-kabel of cast het tabblad, en klik tijdens de quiz op "📺 Tv-modus".'),
+      h('button', { class: 'big', disabled: problems.length ? true : null, onclick: () => startGame(quiz, settings, id) }, 'Quiz openen voor spelers')));
 }
 
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-async function startGame(quiz, settings) {
+async function startGame(quiz, settings, quizId = '') {
   let code;
   for (let i = 0; i < 10; i++) {
     code = Array.from({ length: 4 }, () => CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)]).join('');
     if (!(await get(r(`games/${code}/host`))).exists()) break;
   }
   const rounds = quiz.rounds.filter(rd => rd.questions.length);
-  const playQuiz = { title: quiz.title, languages: quiz.languages || [], rounds };
+  const playQuiz = { title: quiz.title, baseLang: quiz.baseLang || 'nl', languages: quiz.languages || [], rounds };
   await set(r(`hosts/${user.uid}/games/${code}`), playQuiz);
+  const logId = Date.now().toString(36) + code;
+  try {
+    await set(r(`gamelog/${logId}`), { host: user.uid, hostName: user.displayName || '', quizId, title: quiz.title, code, started: Date.now(), questions: rounds.reduce((n, rd) => n + rd.questions.length, 0) });
+  } catch { /* logging is optional */ }
   await set(r(`games/${code}`), {
-    host: user.uid, title: quiz.title, created: Date.now(), settings,
-    languages: quiz.languages || [],
+    host: user.uid, title: quiz.title, created: Date.now(), settings, logId,
+    baseLang: quiz.baseLang || 'nl', languages: quiz.languages || [],
     structure: rounds.map(rd => {
       const tr = {};
       Object.entries(rd.tr || {}).forEach(([l, t]) => { if (t && t.title && t.src === rd.title) tr[l] = t.title; });
@@ -531,6 +577,7 @@ async function showGame(code) {
 }
 
 function stopGame() {
+  if (tvMode) toggleTv();
   if (unsubGame) { unsubGame(); unsubGame = null; }
   localStorage.removeItem('activeGame');
   game = null; peek = false;
@@ -640,6 +687,7 @@ async function nextRound() {
     scores, scoresLabel: 'Eindstand', final: ranking(scores, players()),
     review: buildReview(playQuiz, game.answers),
   });
+  if (game.logId) update(r(`gamelog/${game.logId}`), { finished: Date.now(), players: playerCount() }).catch(() => {});
 }
 
 function hostStandings() {
@@ -648,21 +696,50 @@ function hostStandings() {
   return ranking(currentTotals(ri, lastQ), players());
 }
 
+let tvMode = false;
+let whoOpen = false;
+function toggleTv() {
+  tvMode = !tvMode;
+  document.body.classList.toggle('tv', tvMode);
+  try {
+    if (tvMode && !document.fullscreenElement) document.documentElement.requestFullscreen?.();
+    if (!tvMode && document.fullscreenElement) document.exitFullscreen?.();
+  } catch { /* fullscreen not allowed */ }
+  if (game) renderGame();
+}
+document.addEventListener('fullscreenchange', () => {
+  if (!document.fullscreenElement && tvMode) { tvMode = false; document.body.classList.remove('tv'); if (game) renderGame(); }
+});
+// Space bar or Enter = the main button of the current game step.
+document.addEventListener('keydown', e => {
+  if (currentView !== 'game' || !game) return;
+  if (e.key !== ' ' && e.key !== 'Enter') return;
+  if (['INPUT', 'TEXTAREA', 'SELECT', 'BUTTON'].includes(document.activeElement?.tagName)) return;
+  const btn = document.querySelector('[data-primary]:not([disabled])');
+  if (btn) { e.preventDefault(); btn.click(); }
+});
+
 function renderGame() {
   const st = game.state;
   syncTimers();
   startTicker(serverNow);
   const s = game.structure || [];
   const endBtn = h('button', { class: 'ghost small', onclick: async () => {
-    if (!confirm('Quiz afsluiten? Spelers worden eruit gegooid.')) return;
+    if (!confirm(tr('Quiz afsluiten? Spelers worden eruit gegooid.'))) return;
     await remove(r(`games/${gameCode}`));
     await remove(r(`hosts/${user.uid}/games/${gameCode}`));
     stopGame();
   } }, 'Quiz afsluiten');
   const showPublicBoard = game.scores && game.settings.scoreWho === 'all' && (st.phase === 'roundEnd' || (st.phase === 'reveal' && game.settings.scoreWhen === 'question'));
-  const peekBox = h('div', { class: 'card peek' },
+  const answersNow = (st.phase === 'question' || st.phase === 'locked') ? ((game.answers || {})[st.key] || {}) : null;
+  const whoBox = answersNow ? h('details', { class: 'card host-only who', open: whoOpen ? true : null, ontoggle: e => { whoOpen = e.target.open; } },
+    h('summary', {}, h('strong', {}, '👥 Wie heeft geantwoord?'), ` ${Object.keys(answersNow).length}/${playerCount()}`),
+    h('ul', { class: 'who-list', 'data-notr': '' }, Object.entries(players()).sort((a, b) => a[1].name.localeCompare(b[1].name)).map(([u, p]) =>
+      h('li', { class: answersNow[u] !== undefined ? 'yes' : 'no' }, answersNow[u] !== undefined ? '✅ ' : '⏳ ', p.name)))) : null;
+  const tvBtn = h('button', { class: 'ghost small tv-toggle', onclick: toggleTv }, tvMode ? '✕ Tv-modus uit' : '📺 Tv-modus');
+  const peekBox = h('div', { class: 'card peek host-only' },
     h('button', { class: 'ghost small', onclick: () => { peek = !peek; renderGame(); } }, peek ? 'Verberg stand' : '👀 Stand bekijken (alleen voor jou)'),
-    peek ? scoreboard(hostStandings()) : null);
+    peek ? scoreboard(hostStandings(), null, PT()) : null);
 
   let body;
   if (st.phase === 'lobby') {
@@ -679,8 +756,8 @@ function renderGame() {
           h('p', {}, 'en vul deze code in:'),
           h('div', { class: 'code' }, gameCode))),
       h('h3', {}, `${ps.length} speler(s)`),
-      h('div', { class: 'chips' }, ps.map(p => h('span', { class: 'chip' }, p.name))),
-      h('button', { class: 'big', disabled: ps.length ? null : true, onclick: () => goQuestion(0, 0) }, 'Start de quiz'));
+      h('div', { class: 'chips', 'data-notr': '' }, ps.map(p => h('span', { class: 'chip' }, p.name))),
+      h('button', { class: 'big', 'data-primary': '', disabled: ps.length ? null : true, onclick: () => goQuestion(0, 0) }, 'Start de quiz'));
   } else if (st.phase === 'question' || st.phase === 'locked' || st.phase === 'reveal') {
     const q = cur();
     const answers = (game.answers || {})[st.key] || {};
@@ -691,8 +768,8 @@ function renderGame() {
       h('div', { class: 'row between' },
         h('span', { class: 'muted' }, `${[`Ronde ${st.r + 1}`, roundName(s[st.r]?.title)].filter(Boolean).join(': ')} · Vraag ${st.q + 1}/${s[st.r]?.count}`),
         h('span', {}, diffBadge(difficulty(q.difficulty)), ` ${q.points} pnt`)),
-      h('h2', { class: 'qtext' }, q.text),
-      q.type === 'mc' ? h('ol', { class: 'host-opts', type: 'A' }, list(q.options).map((o, i) =>
+      h('h2', { class: 'qtext', 'data-notr': '' }, q.text),
+      q.type === 'mc' ? h('ol', { class: 'host-opts', type: 'A', 'data-notr': '' }, list(q.options).map((o, i) =>
         h('li', { class: st.phase === 'reveal' && i === q.answer ? 'correct' : '' }, o))) : null,
       q.type === 'tf' ? h('p', { class: 'muted' }, 'Waar of niet waar?') : null,
       q.type === 'estimate' ? h('p', { class: 'muted' }, `🎯 Schatvraag${q.unit ? ` (in ${q.unit})` : ''}: exact goed = punten. Heeft niemand het exact, dan krijgt wie het dichtstbij zit de punten (bij gelijke afstand iedereen).`) : null,
@@ -700,35 +777,37 @@ function renderGame() {
         ? h('div', {},
           st.phase === 'question' && st.duration && st.startedAt ? countdown(st.startedAt + st.duration * 1000, 'sec') : null,
           st.phase === 'locked' ? h('p', { class: 'timeup' }, '⏰ De tijd is om! De antwoorden staan op slot.') : null,
+          answered && answered >= playerCount() && st.phase === 'question' ? h('p', { class: 'all-answered' }, '✅ Iedereen heeft geantwoord!') : null,
           h('p', { class: 'answered' }, `${answered} van ${playerCount()} spelers hebben geantwoord`),
-          h('button', { class: 'big', onclick: revealAnswer }, 'Toon het antwoord'))
+          h('button', { class: 'big', 'data-primary': '', onclick: revealAnswer }, 'Toon het antwoord'))
         : h('div', {},
-          h('div', { class: 'reveal' }, h('div', { class: 'muted' }, 'Het juiste antwoord'), h('div', { class: 'big-answer' }, answerLabel(q, q.answer))),
-          q.explanation ? h('p', { class: 'explanation' }, '💡 ', q.explanation) : null,
+          h('div', { class: 'reveal' }, h('div', { class: 'muted' }, 'Het juiste antwoord'), h('div', { class: 'big-answer', 'data-notr': '' }, answerLabel(q, q.answer, playQuiz.baseLang))),
+          q.explanation ? h('p', { class: 'explanation', 'data-notr': '' }, '💡 ', q.explanation) : null,
           h('p', { class: 'muted' }, q.type === 'estimate'
-            ? `${isExact(q, answers) ? 'Exact goed' : 'Dichtstbij'}: ${Object.keys(pts).map(u => `${players()[u]?.name} (${answerLabel(q, answers[u])})`).join(', ') || 'niemand'}`
+            ? `${isExact(q, answers) ? 'Exact goed' : 'Dichtstbij'}: ${Object.keys(pts).map(u => `${players()[u]?.name} (${answerLabel(q, answers[u], playQuiz.baseLang)})`).join(', ') || 'niemand'}`
             : `${right} van ${answered} hadden het goed`),
-          showPublicBoard ? h('div', {}, h('h3', {}, 'Tussenstand'), scoreboard(ranking(game.scores, players()))) : null,
+          showPublicBoard ? h('div', {}, h('h3', {}, 'Tussenstand'), scoreboard(ranking(game.scores, players()), null, PT())) : null,
           game.settings.timer?.mode === 'auto' && autoNextAt && !autoPaused
             ? h('p', { class: 'muted' }, h('span', { 'data-deadline': String(autoNextAt - Date.now() + serverNow()) }, 'Gaat vanzelf verder over ', h('span', { class: 'num' }, ''), ' sec '),
               h('button', { class: 'ghost small', onclick: () => { autoPaused = true; clearTimeout(autoNextHandle); autoNextAt = 0; renderGame(); } }, '⏸ Wacht even'))
             : null,
-          h('button', { class: 'big', onclick: () => { autoPaused = false; next(); } },
+          h('button', { class: 'big', 'data-primary': '', onclick: () => { autoPaused = false; next(); } },
             st.q + 1 < s[st.r].count ? 'Volgende vraag →' : 'Einde van de ronde')));
   } else if (st.phase === 'roundEnd') {
     const last = st.r + 1 >= s.length;
     body = h('div', { class: 'card center stage' },
       h('h2', {}, `Einde van ronde ${st.r + 1}`),
       h('p', { class: 'muted' }, s[st.r]?.title || ''),
-      showPublicBoard ? h('div', {}, h('h3', {}, 'Tussenstand'), scoreboard(ranking(game.scores, players()))) :
+      showPublicBoard ? h('div', {}, h('h3', {}, 'Tussenstand'), scoreboard(ranking(game.scores, players()), null, PT())) :
         h('p', {}, game.settings.scoreWhen === 'end' ? 'De stand blijft geheim tot het einde 🤫' : 'Spelers zien nu hun eigen score op hun telefoon.'),
-      h('button', { class: 'big', onclick: nextRound }, last ? '🏆 Naar de uitslag' : `Start ronde ${st.r + 2}: ${s[st.r + 1]?.title || ''}`));
+      h('button', { class: 'big', 'data-primary': '', onclick: nextRound }, last ? '🏆 Naar de uitslag' : `Start ronde ${st.r + 2}: ${s[st.r + 1]?.title || ''}`));
   } else if (st.phase === 'final') {
     body = h('div', { class: 'card center stage' },
       h('h2', {}, '🏁 Eindstand'),
-      podium(list(game.final)),
-      game.review ? reviewList(game.review, { lang: 'nl', players: players(), showNames: game.settings.scoreWho === 'all', structure: s }) : null);
+      podium(list(game.final), null, PT()),
+      game.review ? reviewList(game.review, { lang: playQuiz.baseLang, t: PT(), players: players(), showNames: game.settings.scoreWho === 'all', structure: s }) : null);
   }
-  mount(app, header(endBtn), body, st.phase !== 'lobby' && st.phase !== 'final' ? peekBox : null);
+  mount(app, header(tvBtn, endBtn), body, whoBox, st.phase !== 'lobby' && st.phase !== 'final' ? peekBox : null,
+    !tvMode && st.phase !== 'final' ? h('p', { class: 'muted center kbd-tip' }, 'Tip: druk op de spatiebalk om door te gaan.') : null);
   if (st.phase === 'final') clearTimers();
 }

@@ -1,4 +1,4 @@
-import { list, localQuestion, ui, roundName } from './logic.js?v=20261218b';
+import { list, localQuestion, ui, roundName } from './logic.js?v=20261218c';
 // Small DOM helpers. All user text goes in via text nodes, never as HTML.
 export function h(tag, attrs = {}, ...children) {
   const el = document.createElement(tag);
@@ -46,7 +46,7 @@ export function podium(rows, myUid, t = { pts: 'pnt', lantern: 'Rode lantaarn' }
     h('div', { class: 'step-score' }, `${row.score} ${t.pts}`),
     h('div', { class: 'step-block' }, h('span', {}, String(row.rank)))) : h('div', { class: `step step-${pos} empty` });
   const rest = rows.slice(3);
-  return h('div', { class: 'podium-wrap' },
+  return h('div', { class: 'podium-wrap', 'data-notr': '' },
     h('div', { class: 'podium' }, place(top[1], 2), place(top[0], 1), place(top[2], 3)),
     rest.length ? h('ol', { class: 'rest', start: 4 }, rest.map(row =>
       h('li', { class: (row.uid === lastUid ? 'lantern' : '') + (row.uid === myUid ? ' me' : '') },
@@ -58,7 +58,7 @@ export function podium(rows, myUid, t = { pts: 'pnt', lantern: 'Rode lantaarn' }
 }
 
 export function scoreboard(rows, myUid, t = { pts: 'pnt' }) {
-  return h('ol', { class: 'scoreboard' }, rows.map(row =>
+  return h('ol', { class: 'scoreboard', 'data-notr': '' }, rows.map(row =>
     h('li', { class: row.uid === myUid ? 'me' : '' },
       h('span', { class: 'rank' }, `${row.rank}.`),
       h('span', { class: 'nm' }, row.name),
@@ -129,5 +129,5 @@ export function reviewList(items, opts) {
       opts.showNames ? h('div', { class: 'muted' }, `${q.type === 'estimate' ? (it.reveal.exact ? t.exact : t.closest) : t.rightBy}: ${right.map(u => opts.players?.[u]?.name || '?').join(', ') || t.nobody}`) : null,
       rv.explanation ? h('div', { class: 'explanation' }, '💡 ', rv.explanation) : null));
   });
-  return h('details', { class: 'review', open: true }, h('summary', {}, h('strong', {}, t.review)), out);
+  return h('details', { class: 'review', open: true, 'data-notr': '' }, h('summary', {}, h('strong', {}, t.review)), out);
 }

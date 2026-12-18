@@ -71,7 +71,7 @@ export function cleanQuiz(quiz) {
     questions: list(r.questions).map(q => ({ ...q, tr: q.tr || {}, options: q.type === 'mc' ? list(q.options) : undefined })),
   }));
   rounds.forEach(r => r.questions.forEach(q => { if (q.options === undefined) delete q.options; }));
-  return { title: quiz.title || 'Naamloze quiz', languages: list(quiz.languages), rounds };
+  return { title: quiz.title || 'Naamloze quiz', baseLang: quiz.baseLang || 'nl', languages: list(quiz.languages).filter(l => l !== (quiz.baseLang || 'nl')), rounds };
 }
 
 export function validateQuiz(quiz) {
@@ -106,10 +106,10 @@ export function publicQuestion(q) {
   return p;
 }
 
-export function answerLabel(q, value) {
-  if (value === undefined || value === null) return '(geen antwoord)';
+export function answerLabel(q, value, lang = 'nl') {
+  if (value === undefined || value === null) return ui(lang).noAnswer;
   if (q.type === 'mc') return list(q.options)[value] ?? '?';
-  if (q.type === 'tf') return value ? 'Waar' : 'Niet waar';
+  if (q.type === 'tf') return ui(lang)[value ? 'true' : 'false'].slice(2);
   if (q.type === 'estimate') return formatNumber(value) + (q.unit ? ' ' + q.unit : '');
   return String(value);
 }
@@ -168,14 +168,14 @@ export function ranking(scores, players) {
 
 const TYPE_ALIASES = {
   mc: 'mc', meerkeuze: 'mc', multiplechoice: 'mc', 'multiple choice': 'mc',
-  tf: 'tf', 'waar-niet-waar': 'tf', 'waar/niet waar': 'tf', 'waar of niet waar': 'tf', waarnietwaar: 'tf', truefalse: 'tf',
+  tf: 'tf', 'true-false': 'tf', 'true/false': 'tf', 'true or false': 'tf', 'multiple-choice': 'mc', 'waar-niet-waar': 'tf', 'waar/niet waar': 'tf', 'waar of niet waar': 'tf', waarnietwaar: 'tf', truefalse: 'tf',
   estimate: 'estimate', schatting: 'estimate', schatvraag: 'estimate', getal: 'estimate',
 };
 const DIFF_ALIASES = {
   makkelijk: 'makkelijk', gemakkelijk: 'makkelijk', easy: 'makkelijk',
   gemiddeld: 'gemiddeld', normaal: 'gemiddeld', medium: 'gemiddeld',
   moeilijk: 'moeilijk', hard: 'moeilijk',
-  niemand: 'niemand', 'niemand weet dit': 'niemand', 'niemand-weet-dit': 'niemand', onmogelijk: 'niemand',
+  niemand: 'niemand', 'nobody knows this': 'niemand', 'nobody knows': 'niemand', 'niemand weet dit': 'niemand', 'niemand-weet-dit': 'niemand', onmogelijk: 'niemand',
 };
 
 function parseNumber(v) {
@@ -191,7 +191,7 @@ function importQuestion(raw, i) {
   if (!typeKey) throw new Error(`${where}: onbekend type "${raw.type}".`);
   const diff = DIFF_ALIASES[String(raw.moeilijkheid || raw.difficulty || 'gemiddeld').toLowerCase().trim()] || 'gemiddeld';
   const q = newQuestion(typeKey, diff);
-  q.text = String(raw.vraag || raw.text || '').trim();
+  q.text = String(raw.vraag || raw.question || raw.text || '').trim();
   q.explanation = String(raw.uitleg || raw.explanation || '').trim();
   if (raw.punten || raw.points) q.points = Number(raw.punten || raw.points) || q.points;
   const ans = raw.antwoord ?? raw.answer;
@@ -204,8 +204,8 @@ function importQuestion(raw, i) {
     if (typeof ans === 'boolean') q.answer = ans;
     else {
       const s = String(ans).toLowerCase().trim();
-      if (['waar', 'true', 'ja', 'juist'].includes(s)) q.answer = true;
-      else if (['niet waar', 'onwaar', 'false', 'nee', 'onjuist', 'niet-waar'].includes(s)) q.answer = false;
+      if (['waar', 'true', 'ja', 'juist', 'yes', 'correct'].includes(s)) q.answer = true;
+      else if (['niet waar', 'onwaar', 'false', 'nee', 'onjuist', 'niet-waar', 'no', 'incorrect'].includes(s)) q.answer = false;
       else throw new Error(`${where}: antwoord moet "waar" of "niet waar" zijn.`);
     }
   } else {
@@ -232,13 +232,34 @@ export function parseImport(text) {
   else if (data.vragen || data.questions) rawRounds = [data];
   else throw new Error('Ik herken het formaat niet. Verwacht: { "ronde": "...", "vragen": [ ... ] }');
   const rounds = rawRounds.map(r => ({
-    title: String(r.ronde || r.titel || r.title || ''),
+    title: String(r.ronde || r.round || r.titel || r.title || ''),
     questions: (r.vragen || r.questions || []).map(importQuestion),
   }));
   return { rounds };
 }
 
-export function makePrompt({ topic, count, diff, types }) {
+export function makePrompt({ topic, count, diff, types, lang = 'nl', quizLang = 'nl' }) {
+  if (lang === 'en') {
+    const dEn = { makkelijk: 'easy', gemiddeld: 'medium', moeilijk: 'hard', niemand: 'nobody knows this' };
+    const diffText = diff === 'mix' ? 'a mix of difficulties (easy, medium, hard and a few "nobody knows this")' : `difficulty "${dEn[diff] || 'medium'}"`;
+    const typeText = { meerkeuze: 'multiple choice only', 'waar-niet-waar': 'true/false only', schatting: 'estimates only' }[types] || 'a mix of multiple choice, true/false and estimates';
+    return `Create ${count} pub quiz questions in ${langNameEn(quizLang)} about the topic: ${topic}.
+Use ${diffText} and ${typeText}.
+They should be fun, special or impressive facts. For "nobody knows this", almost nobody should know the answer, but the answer should amaze.
+Only use facts that are correct. If in doubt, leave the question out.
+Give every question a short explanation ("did you know...") that is shown after the answer.
+
+Answer ONLY with JSON in exactly this format, without any text around it:
+{
+  "round": "name of the round",
+  "questions": [
+    {"type": "multiple-choice", "question": "...", "options": ["A", "B", "C", "D"], "answer": "the correct option, literally", "difficulty": "easy", "explanation": "..."},
+    {"type": "true-false", "question": "...", "answer": "true", "difficulty": "medium", "explanation": "..."},
+    {"type": "estimate", "question": "...", "answer": 1234, "unit": "km", "difficulty": "nobody knows this", "explanation": "..."}
+  ]
+}
+Difficulty is one of: easy, medium, hard, nobody knows this.`;
+  }
   const diffText = diff === 'mix'
     ? 'een mix van moeilijkheden (makkelijk, gemiddeld, moeilijk en een paar "niemand weet dit")'
     : `moeilijkheid "${difficulty(diff).label.toLowerCase()}"`;
@@ -246,7 +267,7 @@ export function makePrompt({ topic, count, diff, types }) {
     mix: 'een mix van meerkeuze, waar-niet-waar en schatting',
     meerkeuze: 'alleen meerkeuze', 'waar-niet-waar': 'alleen waar-niet-waar', schatting: 'alleen schatting',
   }[types] || 'een mix van meerkeuze, waar-niet-waar en schatting';
-  return `Maak ${count} pubquizvragen in het Nederlands over het onderwerp: ${topic}.
+  return `Maak ${count} pubquizvragen in het ${langNameNl(quizLang)} over het onderwerp: ${topic}.
 Gebruik ${diffText} en ${typeText}.
 Het moeten leuke, bijzondere of indrukwekkende feitjes zijn. Bij "niemand weet dit" mag bijna niemand het antwoord weten, maar moet het antwoord verbazen.
 Gebruik alleen feiten die kloppen. Twijfel je, laat de vraag dan weg.
@@ -264,10 +285,15 @@ Antwoord ALLEEN met JSON in precies dit formaat, zonder tekst eromheen:
 Moeilijkheid is een van: makkelijk, gemiddeld, moeilijk, niemand weet dit.`;
 }
 
+const NAMES_NL = { nl: 'Nederlands', en: 'Engels', de: 'Duits', fr: 'Frans', es: 'Spaans', it: 'Italiaans', pt: 'Portugees', pl: 'Pools', tr: 'Turks', ar: 'Arabisch', uk: 'Oekraïens', ro: 'Roemeens', fy: 'Fries' };
+const NAMES_EN = { nl: 'Dutch', en: 'English', de: 'German', fr: 'French', es: 'Spanish', it: 'Italian', pt: 'Portuguese', pl: 'Polish', tr: 'Turkish', ar: 'Arabic', uk: 'Ukrainian', ro: 'Romanian', fy: 'Frisian' };
+export const langNameNl = c => NAMES_NL[c] || c;
+export const langNameEn = c => NAMES_EN[c] || c;
+
 // ---------- Translations ----------
 
 export const LANGUAGES = [
-  { code: 'en', name: 'English' }, { code: 'de', name: 'Deutsch' }, { code: 'fr', name: 'Français' },
+  { code: 'nl', name: 'Nederlands' }, { code: 'en', name: 'English' }, { code: 'de', name: 'Deutsch' }, { code: 'fr', name: 'Français' },
   { code: 'es', name: 'Español' }, { code: 'it', name: 'Italiano' }, { code: 'pt', name: 'Português' },
   { code: 'pl', name: 'Polski' }, { code: 'tr', name: 'Türkçe' }, { code: 'ar', name: 'العربية' },
   { code: 'uk', name: 'Українська' }, { code: 'ro', name: 'Română' }, { code: 'fy', name: 'Frysk' },
@@ -310,20 +336,35 @@ export function translationItems(quiz, langs) {
   return items;
 }
 
-export function makeTranslatePrompt(quiz, langs) {
+export function makeTranslatePrompt(quiz, langs, lang = 'nl') {
   const items = translationItems(quiz, langs);
   const count = Object.keys(items).length;
   if (!count) return null;
-  const langList = langs.map(l => `"${l}" (${langName(l)})`).join(', ');
-  return `Vertaal de onderstaande pubquiz-teksten vanuit het Nederlands naar: ${langList}.
+  const base = quiz.baseLang || 'nl';
+  const example = `{ "${langs[0]}": { "r0q0": { "vraag": "...", "opties": ["..."], "uitleg": "..." }, "r0": { "titel": "..." } }${langs.length > 1 ? `, "${langs[1]}": { ... }` : ''} }`;
+  if (lang === 'en') {
+    return `Translate the pub quiz texts below from ${langNameEn(base)} into: ${langs.map(l => `"${l}" (${langNameEn(l)})`).join(', ')}.
+Rules:
+- Translate naturally and clearly, not word for word.
+- For "opties" keep exactly the same number and order.
+- Do not change numbers, years or names.
+- Keep the field names exactly as they are (titel, vraag, opties, uitleg, eenheid) and only return the fields that exist in the original.
+
+Answer ONLY with JSON in this format, without any text around it:
+${example}
+
+Texts:
+${JSON.stringify(items, null, 1)}`;
+  }
+  return `Vertaal de onderstaande pubquiz-teksten vanuit het ${langNameNl(base)} naar: ${langs.map(l => `"${l}" (${langNameNl(l)})`).join(', ')}.
 Regels:
 - Vertaal natuurlijk en begrijpelijk, niet woord voor woord.
 - Houd bij "opties" precies hetzelfde aantal en dezelfde volgorde aan.
 - Verander geen getallen, jaartallen of namen.
-- Geef bij elk item alleen de velden terug die er in het Nederlands ook zijn (titel, vraag, opties, uitleg, eenheid).
+- Geef bij elk item alleen de velden terug die er in het origineel ook zijn (titel, vraag, opties, uitleg, eenheid).
 
 Antwoord ALLEEN met JSON in dit formaat, zonder tekst eromheen:
-{ "${langs[0]}": { "r0q0": { "vraag": "...", "opties": ["..."], "uitleg": "..." }, "r0": { "titel": "..." } }${langs.length > 1 ? `, "${langs[1]}": { ... }` : ''} }
+${example}
 
 Teksten:
 ${JSON.stringify(items, null, 1)}`;
@@ -362,7 +403,7 @@ export function applyTranslations(quiz, text) {
       q.tr[lang] = tr;
       n++;
     }
-    if (!quiz.languages.includes(lang)) quiz.languages.push(lang);
+    if (lang !== (quiz.baseLang || 'nl') && !quiz.languages.includes(lang)) quiz.languages.push(lang);
   }
   if (!n) throw new Error('Geen vertalingen gevonden in de geplakte tekst.');
   return n;
@@ -411,8 +452,8 @@ export function isExact(q, answers) {
   return q.type === 'estimate' && Object.values(answers || {}).some(v => Number(v) === Number(q.answer));
 }
 
-export function revealData(q, answers) {
-  const reveal = { answerText: answerLabel(q, q.answer), explanation: q.explanation || '', tr: {}, exact: isExact(q, answers) };
+export function revealData(q, answers, baseLang = 'nl') {
+  const reveal = { answerText: answerLabel(q, q.answer, baseLang), explanation: q.explanation || '', tr: {}, exact: isExact(q, answers) };
   Object.entries(validTr(q)).forEach(([l, t]) => {
     let answerText = reveal.answerText;
     if (q.type === 'mc') answerText = list(t.options)[q.answer] || answerText;
@@ -425,10 +466,11 @@ export function revealData(q, answers) {
 
 // Overview of all questions for after the quiz.
 export function buildReview(quiz, allAnswers) {
+  const base = quiz.baseLang || 'nl';
   const items = [];
   list(quiz.rounds).forEach((round, ri) => list(round.questions).forEach((q, qi) => {
     const a = (allAnswers || {})[answerKey(ri, qi)];
-    items.push({ r: ri, q: qi, question: publicQuestion(q), reveal: revealData(q, a), pts: questionPoints(q, a) });
+    items.push({ r: ri, q: qi, question: publicQuestion(q), reveal: revealData(q, a, base), pts: questionPoints(q, a) });
   }));
   return items;
 }
