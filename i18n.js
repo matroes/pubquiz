@@ -16,7 +16,7 @@ const EN = {
   '🍻 Quizmaster': '🍻 Quizmaster', 'Uitloggen': 'Log out', 'Welkom, quizmaster': 'Welcome, quizmaster',
   'Log in met je Google-account om je quizzen te beheren.': 'Log in with your Google account to manage your quizzes.',
   'Inloggen met Google': 'Log in with Google', 'Inloggen mislukt: ': 'Login failed: ',
-  'We bewaren je naam, e-mailadres, wanneer je inlogt en met welk soort apparaat (zoals telefoonmodel, systeem en browser), zodat de beheerder de app kan onderhouden. De beheerder kan ook je quizzen inzien.': 'We store your name, email address, when you log in and with what kind of device (such as phone model, system and browser), so the administrator can maintain the app. The administrator can also view your quizzes.',
+  'We bewaren je naam, e-mailadres, je quizzen en wanneer en met welk soort apparaat je inlogt, zodat de beheerder de app kan onderhouden en verbeteren.': 'We store your name, email address, your quizzes and when and with what kind of device you log in, so the administrator can maintain and improve the app.',
   'Je account is geblokkeerd door de beheerder.': 'Your account has been blocked by the administrator.',
   '📺 Op de tv': '📺 On the TV', ' Bij schattingsvragen op de tv laten zien wie het dichtst bij zat': ' For estimate questions, show on the TV who was closest',
   'Hoeveel spelers een vraag goed hadden, zie je in tv-modus nooit. Dat houdt het spannend. Zonder tv-modus zie jij het wel.': "How many players got a question right is never shown in TV mode. That keeps it exciting. Outside TV mode you can still see it.",

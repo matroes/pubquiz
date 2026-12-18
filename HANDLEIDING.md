@@ -245,4 +245,4 @@ Staat een pagina 10 minuten stil, of 10 minuten op de achtergrond, dan verbreekt
 * Het **📚 Maandoverzicht** staat bij 🔑 Inlogs en bij 🎮 Gespeelde spellen. Je kunt er maanden uit verwijderen, los of meerdere tegelijk.
 * Bij **🧹 Opruimen** kies je hoe lang het maandoverzicht bewaard blijft: altijd, of 1 tot 10 jaar. Ouder dan dat wordt vanzelf opgeruimd.
 * Met **🧹 Inloghistorie wissen** bij een quizmaster gaan alle inlogs én het maandoverzicht van die persoon weg.
-* De privacyzin op de inlogpagina zegt nu ook dat het soort apparaat wordt bewaard.
+* De privacyzin op de inlogpagina luidt nu: "We bewaren je naam, e-mailadres, je quizzen en wanneer en met welk soort apparaat je inlogt, zodat de beheerder de app kan onderhouden en verbeteren."

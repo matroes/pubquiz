@@ -1,13 +1,13 @@
 import {
   configured, auth, r, get, set, update, remove, onAuthStateChanged, loginWithGoogle, signOut,
-} from './fb.js?v=20261218w';
-import { list, cleanQuiz, answerLabel, difficulty, roundName } from './logic.js?v=20261218w';
-import { h, mount, toast, notConfigured } from './ui.js?v=20261218w';
-import { tr, startAutoTranslate, langSwitch } from './i18n.js?v=20261218w';
-import { setupIdle } from './idle.js?v=20261218w';
-import { TYPE_ICON, TYPE_NAME } from './device.js?v=20261218w';
-import { firebaseConfig } from './config.js?v=20261218w';
-import { usedBytes, DEFAULT_LIMIT, DAY_DOWNLOAD, MB, AVG, quizImages, refKey, quizzesUsage } from './images.js?v=20261218w';
+} from './fb.js?v=20261218x';
+import { list, cleanQuiz, answerLabel, difficulty, roundName } from './logic.js?v=20261218x';
+import { h, mount, toast, notConfigured } from './ui.js?v=20261218x';
+import { tr, startAutoTranslate, langSwitch } from './i18n.js?v=20261218x';
+import { setupIdle } from './idle.js?v=20261218x';
+import { TYPE_ICON, TYPE_NAME } from './device.js?v=20261218x';
+import { firebaseConfig } from './config.js?v=20261218x';
+import { usedBytes, DEFAULT_LIMIT, DAY_DOWNLOAD, MB, AVG, quizImages, refKey, quizzesUsage } from './images.js?v=20261218x';
 
 startAutoTranslate();
 setupIdle({ text: () => tr('💤 Verbinding gepauzeerd na 10 minuten zonder activiteit. Klik hier om verder te gaan.') });
