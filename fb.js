@@ -1,10 +1,10 @@
-import { firebaseConfig } from './config.js?v=20261218m';
+import { firebaseConfig } from './config.js?v=20261218v';
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js';
 import {
   getAuth, onAuthStateChanged, signInAnonymously, signInWithPopup, GoogleAuthProvider, signOut,
 } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js';
 import {
-  getDatabase, ref, get, set, update, remove, onValue, serverTimestamp,
+  getDatabase, ref, get, set, update, remove, onValue, serverTimestamp, goOffline, goOnline,
 } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-database.js';
 
 export const configured = !!firebaseConfig.apiKey && !firebaseConfig.apiKey.startsWith('VUL') && !!firebaseConfig.databaseURL;
@@ -18,6 +18,8 @@ if (configured) {
 
 export { auth, db, ref, get, set, update, remove, onValue, serverTimestamp, onAuthStateChanged, signInAnonymously, signOut };
 export const r = path => ref(db, path);
+export const disconnect = () => { if (db) goOffline(db); };
+export const reconnect = () => { if (db) goOnline(db); };
 export const loginWithGoogle = () => signInWithPopup(auth, new GoogleAuthProvider());
 
 // Difference between this device's clock and the Firebase server clock (ms), for fair timers.

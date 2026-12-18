@@ -1,18 +1,27 @@
 import {
   configured, auth, r, get, set, update, remove, onValue, onAuthStateChanged, loginWithGoogle, signOut, serverTimestamp, serverNow,
-} from './fb.js?v=20261218m';
+} from './fb.js?v=20261218v';
 import {
   DIFFICULTIES, TYPES, SCORE_WHEN, SCORE_WHO, difficulty, newQuestion, changeType, list, cleanQuiz,
-  validateQuiz, publicQuestion, answerLabel, answerKey, questionPoints, totals, ranking, parseImport, makePrompt,
+  validateQuiz, publicQuestion, answerLabel, answerKey, questionPoints, totals, ranking, parseImport, makePrompt, openAccepted, normAnswer,
   LANGUAGES, langName, translationStatus, TIMER_MODES, questionSeconds, isExact, roundName, AUTO_NEXT_SECONDS, revealData, buildReview, roundMax, roundSpread, validTr, makeTranslatePrompt, translationItems, applyTranslations, ui, formatNumber,
-} from './logic.js?v=20261218m';
-import { h, mount, toast, notConfigured, podium, podiumAnnounce, confetti, lanternUid, revealOrder, scoreboard, diffBadge, countdown, startTicker, reviewList } from './ui.js?v=20261218m';
-import { THEMES, CUSTOM, resolveTheme, applyTheme, themeLabel } from './themes.js?v=20261218m';
-import { play, preview, SOUND_NAMES, setSound, soundOn } from './sounds.js?v=20261218m';
-import qrcode from './qrcode.js?v=20261218m';
-import { tr, portalLang, startAutoTranslate, langSwitch } from './i18n.js?v=20261218m';
+} from './logic.js?v=20261218v';
+import { h, mount, toast, notConfigured, podium, podiumAnnounce, confetti, lanternUid, revealOrder, scoreboard, diffBadge, countdown, startTicker, reviewList } from './ui.js?v=20261218v';
+import { THEMES, CUSTOM, resolveTheme, applyTheme, themeLabel } from './themes.js?v=20261218v';
+import { play, preview, SOUND_NAMES, setSound, soundOn } from './sounds.js?v=20261218v';
+import { setupIdle } from './idle.js?v=20261218v';
+import {
+  MB, imageBox, compress, readImage, saveUpload, deleteImages, orphanImages, quizzesUsage, addRefs, dropRefs, syncRefs, usedBytes, quizImages, quizImageBytes, fmtBytes, DEFAULT_LIMIT, AVG, DAY_DOWNLOAD,
+} from './images.js?v=20261218v';
+import qrcode from './qrcode.js?v=20261218v';
+import { tr, portalLang, startAutoTranslate, langSwitch } from './i18n.js?v=20261218v';
 
 startAutoTranslate();
+// A running quiz always stays connected (timers and test players run here). Otherwise: disconnect after 10 idle minutes.
+setupIdle({
+  keepAlive: () => currentView === 'game' && !!game && (game.state?.phase !== 'final' || (game.podiumStep ?? 0) < list(game.final).length),
+  text: () => tr('💤 Verbinding gepauzeerd na 10 minuten zonder activiteit. Klik hier om verder te gaan.'),
+});
 const PT = () => ui(portalLang);
 
 const app = document.getElementById('app');
@@ -26,8 +35,10 @@ else onAuthStateChanged(auth, async u => {
   if (u && u.isAnonymous) { signOut(auth); return; }
   user = u;
   if (unsubQuizzes) { unsubQuizzes(); unsubQuizzes = null; }
+  unsubUploads.forEach(f => f()); unsubUploads = [];
   if (!u) return showLogin();
   if (!(await checkAccess(u))) return;
+  watchUploads(u.uid);
   unsubQuizzes = onValue(r(`hosts/${u.uid}/quizzes`), snap => {
     quizzes = snap.val() || {};
     if (currentView === 'list') showList();
@@ -39,6 +50,179 @@ else onAuthStateChanged(auth, async u => {
 
 let currentView = '';
 let isAdmin = false;
+
+// ---------- uploaded images: permission, usage and the request ----------
+let unsubUploads = [];
+let uploadInfo = null; // { allowed, limit } set by the owner
+let myImages = {};     // imagesMeta: { id: { size, created, quizId } }
+let myRequest = null;  // { msg, at, status }
+function watchUploads(uid) {
+  const again = () => { if (currentView === 'list') showList(); };
+  const watch = (path, fn) => unsubUploads.push(onValue(r(path), snap => { fn(snap.val()); again(); }, () => {}));
+  watch(`uploads/${uid}`, v => { uploadInfo = v; });
+  watch(`imagesMeta/${uid}`, v => { myImages = v || {}; });
+  watch(`imageRefs/${uid}`, v => { myRefs = v || {}; });
+  watch(`uploadRequests/${uid}`, v => { myRequest = v; });
+  // The owner has no limit, but sees how much of the 1 GB database all images together use.
+  if (isAdmin) watch('imagesMeta', v => { allImagesBytes = Object.values(v || {}).reduce((n, m) => n + usedBytes(m), 0); });
+}
+let allImagesBytes = 0;
+let savedImgs = null; // the quiz as last saved, to see which images were added or removed
+let myRefs = {}; // which quizzes (of anyone) use my images
+const DB_LIMIT = 1024 * MB;
+const uploadAllowed = () => isAdmin || uploadInfo?.allowed === true;
+const uploadLimit = () => Number(uploadInfo?.limit) || DEFAULT_LIMIT;
+const myUsage = () => quizzesUsage(currentView === 'edit' && edit ? { ...quizzes, [editId]: edit } : quizzes);
+const uploadUsed = () => myUsage().bytes;
+// Does a quiz with these images still fit in my space? (images I already have in another quiz don't count twice)
+function fitsMySpace(quiz) {
+  if (isAdmin) return true;
+  const have = myUsage().keys;
+  const extra = quizImages(quiz).filter(i => !have.has(i.owner + '/' + i.id)).reduce((n, i) => n + (Number(i.size) || 0), 0);
+  if (!extra || uploadUsed() + extra <= uploadLimit()) return true;
+  toast(tr('Deze quiz past niet in je ruimte voor afbeeldingen.') + ` (${fmtBytes(extra)} ${tr('nodig')}, ${fmtBytes(Math.max(0, uploadLimit() - uploadUsed()))} ${tr('vrij')})`, 'err');
+  return false;
+}
+
+function ownerImagesCard() {
+  const used = uploadUsed();
+  const n = myUsage().count;
+  const free = Math.max(0, DB_LIMIT - allImagesBytes);
+  const pct = Math.min(100, allImagesBytes / DB_LIMIT * 100);
+  const unused = orphanImages(myImages, myRefs);
+  return h('details', { class: 'card images-card' },
+    h('summary', {}, h('strong', {}, '🖼️ Afbeeldingen'), ' ', h('span', { class: 'muted', 'data-notr': '' }, `${fmtBytes(used)} · ${tr('geen limiet')}`)),
+    h('p', {}, '👑 Als eigenaar heb jij geen limiet.'),
+    h('p', { 'data-notr': '' }, `${tr('Jouw afbeeldingen')}: ${fmtBytes(used)} · ${n} ${tr(n === 1 ? 'afbeelding' : 'afbeeldingen')}`),
+    h('p', { 'data-notr': '' }, `${tr('Alle afbeeldingen van iedereen samen')}: ${fmtBytes(allImagesBytes)} ${tr('van')} 1 GB`),
+    h('div', { class: 'meter' }, h('div', { class: 'meter-fill' + (pct > 80 ? ' high' : ''), style: `width:${Math.max(pct, 0.5)}%` })),
+    h('p', {}, `In de database passen nog ongeveer ${Math.floor(free / AVG.normal)} afbeeldingen in normale kwaliteit of ${Math.floor(free / AVG.high)} in hoge kwaliteit bij.`),
+    h('p', { class: 'muted' }, 'De rest van de database (quizzen, logboek) is klein. Het precieze totaal zie je op de beheerpagina.'),
+    unused.length ? h('button', { class: 'ghost small', onclick: async () => {
+      if (!confirm(tr('Afbeeldingen die in geen enkele quiz meer staan weggooien?') + ` (${unused.length})`)) return;
+      await deleteImages(user.uid, unused); toast(tr('Opgeruimd ✓'));
+    } }, `🧹 ${unused.length} ongebruikte afbeelding(en) weggooien`) : null);
+}
+
+function imagesCard() {
+  if (isAdmin) return ownerImagesCard();
+  const used = uploadUsed();
+  const limit = uploadLimit();
+  const n = myUsage().count;
+  const pct = Math.min(100, used / limit * 100);
+  const free = Math.max(0, limit - used);
+  const meter = h('div', {},
+    h('div', { class: 'meter' }, h('div', { class: 'meter-fill' + (pct > 85 ? ' high' : ''), style: `width:${Math.max(pct, 0.5)}%` })),
+    h('p', { 'data-notr': '' }, `${fmtBytes(used)} ${tr('van')} ${fmtBytes(limit)} ${tr('gebruikt')} · ${n} ${tr(n === 1 ? 'afbeelding' : 'afbeeldingen')}`));
+  const unused = orphanImages(myImages, myRefs);
+  let content;
+  if (uploadAllowed()) {
+    content = [meter,
+      h('p', {}, `Er passen nog ongeveer ${Math.floor(free / AVG.normal)} afbeeldingen in normale kwaliteit of ${Math.floor(free / AVG.high)} in hoge kwaliteit bij.`),
+      h('p', { class: 'muted' }, 'De ruimte geldt voor al je quizzen samen, ook voor afbeeldingen in quizzen die je van iemand anders hebt gekregen. Elke afbeelding telt één keer. Afbeeldingen via een link tellen niet mee en kun je onbeperkt gebruiken.'),
+      unused.length ? h('button', { class: 'ghost small', onclick: async () => {
+        if (!confirm(tr('Afbeeldingen die in geen enkele quiz meer staan weggooien?') + ` (${unused.length})`)) return;
+        await deleteImages(user.uid, unused); toast(tr('Opgeruimd ✓'));
+      } }, `🧹 ${unused.length} ongebruikte afbeelding(en) weggooien`) : null];
+  } else {
+    const msg = h('textarea', { rows: 2, maxlength: 300, placeholder: tr('Bericht aan de beheerder (mag leeg), bijvoorbeeld waarvoor je afbeeldingen wilt gebruiken') });
+    const pending = myRequest && myRequest.status !== 'denied';
+    content = [
+      h('p', {}, 'Afbeeldingen via een link kun je altijd gebruiken. Zelf afbeeldingen uploaden staat standaard op slot, omdat de gratis opslag gedeeld wordt.'),
+      n ? [meter, h('p', { class: 'muted' }, 'Je bestaande afbeeldingen blijven gewoon werken.')] : null,
+      pending ? h('p', { class: 'ok-inline' }, `⏳ Je aanvraag is verstuurd (${new Date(myRequest.at).toLocaleDateString()}). De beheerder bekijkt hem.`)
+        : [myRequest?.status === 'denied' ? h('p', { class: 'warn-inline' }, 'Je vorige aanvraag is niet goedgekeurd. Je kunt het opnieuw proberen.') : null,
+          msg,
+          h('button', { onclick: async () => {
+            try {
+              await set(r(`uploadRequests/${user.uid}`), { msg: msg.value.trim().slice(0, 300), at: Date.now(), name: user.displayName || '' });
+              toast(tr('Aanvraag verstuurd ✓'));
+            } catch (e) { toast(e.message, 'err'); }
+          } }, '🔓 Toegang aanvragen')]];
+  }
+  return h('details', { class: 'card images-card' },
+    h('summary', {}, h('strong', {}, '🖼️ Afbeeldingen'), ' ',
+      h('span', { class: 'muted', 'data-notr': '' }, uploadAllowed() || n ? `${fmtBytes(used)} / ${fmtBytes(limit)}` : tr('uploaden op slot'))),
+    content);
+}
+
+// ---------- images in the editor ----------
+function imageArea(q) {
+  if (q.image && (q.image.url || q.image.id)) {
+    return h('div', { class: 'img-edit' },
+      imageBox(q.image, { cls: 'small' }),
+      h('div', { class: 'row wrap' },
+        h('span', { class: 'muted small' }, q.image.url ? '🔗 Afbeelding via link' : `📤 Geüploade afbeelding (${fmtBytes(q.image.size)})`),
+        h('button', { class: 'ghost small', onclick: () => removeImage(q) }, '🗑 Afbeelding weghalen')),
+      q.image.url ? h('p', { class: 'muted small' }, 'Zie je hierboven geen afbeelding? Dan staat die website het niet toe. Kies dan een andere link, of zoek de afbeelding op bijvoorbeeld Wikimedia Commons.') : null);
+  }
+  return h('div', { class: 'row wrap img-add' },
+    h('button', { class: 'ghost small', onclick: () => addImageLink(q) }, '🖼️ Afbeelding via link'),
+    h('button', { class: 'ghost small', onclick: () => (uploadAllowed() ? pickUpload(q) : toast(tr('Uploaden staat op slot. Vraag toegang aan onder 🖼️ Afbeeldingen op je startpagina. Een afbeelding via een link kan altijd.'))) },
+      uploadAllowed() ? '📤 Afbeelding uploaden' : '🔒 Afbeelding uploaden'));
+}
+
+function addImageLink(q) {
+  const url = (prompt(tr('Plak de link van de afbeelding (begint met https://). Tip: klik met rechts op een afbeelding en kies "Adres van afbeelding kopiëren".')) || '').trim();
+  if (!url) return;
+  if (!/^https?:\/\/\S+$/i.test(url)) return toast(tr('Dat is geen geldige link. Hij moet beginnen met https://'), 'err');
+  q.image = { url: url.slice(0, 1000) };
+  renderEditor(); scheduleSave();
+}
+
+async function removeImage(q) {
+  delete q.image;
+  renderEditor();
+  await saveNow(); // the image itself is removed once no quiz uses it any more
+}
+
+function pickUpload(q) {
+  const inp = h('input', { type: 'file', accept: 'image/*', style: 'display:none', onchange: () => { const f = inp.files[0]; inp.remove(); if (f) uploadDialog(q, f); } });
+  document.body.append(inp);
+  inp.click();
+}
+
+async function uploadDialog(q, file) {
+  let img;
+  try { img = await readImage(file); } catch (e) { return toast(tr(e.message), 'err'); }
+  let quality = 'normal';
+  let result = null;
+  const preview = h('div', { class: 'upload-preview' });
+  const info = h('p', { 'data-notr': '' });
+  const saveBtn = h('button', { class: 'big' }, 'Opslaan');
+  const close = () => { URL.revokeObjectURL(img.src); dlg.remove(); };
+  const refresh = async () => {
+    result = await compress(img, quality);
+    preview.replaceChildren(h('img', { src: result.data, alt: '' }));
+    const after = uploadUsed() + result.size;
+    const over = isAdmin ? allImagesBytes + result.size > DB_LIMIT : after > uploadLimit();
+    info.textContent = isAdmin ? `${result.w} × ${result.h} px · ${fmtBytes(result.size)} · ${tr('geen limiet')}`
+      : `${result.w} × ${result.h} px · ${fmtBytes(result.size)} · ${tr('daarna')} ${fmtBytes(after)} ${tr('van')} ${fmtBytes(uploadLimit())} ${tr('gebruikt')}`;
+    info.className = over ? 'warn-inline' : 'muted';
+    if (over) info.textContent += ' · ' + tr('Dit past niet meer. Kies normale kwaliteit of ruim afbeeldingen op.');
+    saveBtn.disabled = over ? true : null;
+  };
+  const qBtn = (key, label) => h('label', { class: 'inline block' },
+    h('input', { type: 'radio', name: 'upq', checked: key === quality ? true : null, onchange: () => { quality = key; refresh(); } }), ' ', label);
+  saveBtn.onclick = async () => {
+    if (!result) return;
+    saveBtn.disabled = true; saveBtn.textContent = tr('Bezig…');
+    try {
+      q.image = await saveUpload(user.uid, editId, result);
+      close(); renderEditor(); scheduleSave(); toast(tr('Afbeelding opgeslagen ✓'));
+    } catch (e) { toast(tr('Opslaan mislukt:') + ' ' + e.message, 'err'); saveBtn.disabled = false; saveBtn.textContent = tr('Opslaan'); }
+  };
+  const dlg = h('div', { class: 'modal', onclick: e => { if (e.target === dlg) close(); } },
+    h('div', { class: 'card modal-body' },
+      h('div', { class: 'row between' }, h('h2', {}, '📤 Afbeelding uploaden'), h('button', { class: 'ghost small', onclick: close }, '✕')),
+      preview,
+      h('p', { class: 'warn-inline' }, '⚠️ De afbeelding wordt verkleind (maximaal 1200 pixels breed of hoog) en iets minder scherp opgeslagen. Kleine details en kleine tekst kunnen daardoor onleesbaar worden. Bekijk het voorbeeld hierboven goed.'),
+      h('div', { class: 'radios' }, qBtn('normal', 'Normale kwaliteit (kleiner, past vaker)'), qBtn('high', 'Hoge kwaliteit (scherper, kost meer ruimte)')),
+      info,
+      h('div', { class: 'row' }, saveBtn, h('button', { class: 'ghost', onclick: close }, 'Annuleren'))));
+  document.body.append(dlg);
+  refresh();
+}
 
 // Blocked accounts stop here; everyone else gets a login log entry (at most one per day).
 async function checkAccess(u) {
@@ -87,7 +271,7 @@ function showLogin() {
     h('h2', {}, 'Welkom, quizmaster'),
     h('p', {}, 'Log in met je Google-account om je quizzen te beheren.'),
     h('button', { class: 'big', onclick: () => loginWithGoogle().catch(e => toast(tr('Inloggen mislukt: ') + e.message, 'err')) }, 'Inloggen met Google'),
-    h('p', { class: 'muted privacy' }, 'We bewaren je naam, e-mailadres en wanneer je inlogt, zodat de beheerder de app kan onderhouden.')));
+    h('p', { class: 'muted privacy' }, 'We bewaren je naam, e-mailadres en wanneer je inlogt, zodat de beheerder de app kan onderhouden. De beheerder kan ook je quizzen inzien.')));
 }
 
 // ---------------- Quiz list ----------------
@@ -114,6 +298,7 @@ function showList() {
             h('button', { onclick: () => showStart(id) }, '▶ Spelen')));
       })) : h('p', { class: 'muted' }, 'Je hebt nog geen quizzen. Maak er een met de knop hierboven.')),
     helpCard(!ids.length),
+    imagesCard(),
     receiveCard(),
     h('div', { class: 'card' },
       h('h3', {}, 'Back-up terugzetten'),
@@ -165,7 +350,9 @@ function receiveCard() {
         if (!snap.exists()) return toast('Deze deelcode bestaat niet. Kijk nog eens goed.', 'err');
         const quiz = cleanQuiz(snap.val().quiz || {});
         const id = 'q' + Date.now().toString(36);
+        if (!fitsMySpace(quiz)) return;
         await set(r(`hosts/${user.uid}/quizzes/${id}`), { ...quiz, updated: Date.now() });
+        addRefs(user.uid, id, quizImages(quiz)).catch(() => {});
         toast(`"${quiz.title}" staat nu bij je quizzen ✓`);
         inp.value = ''; receiveDraft = '';
       } catch (err) { toast('Ophalen mislukt: ' + err.message, 'err'); }
@@ -222,7 +409,9 @@ async function restoreBackup(e) {
     const res = parseImport(await file.text());
     if (!res.quiz) throw new Error('Dit is geen back-upbestand van een hele quiz.');
     const id = 'q' + Date.now().toString(36);
+    if (!fitsMySpace(res.quiz)) return;
     await set(r(`hosts/${user.uid}/quizzes/${id}`), { ...res.quiz, updated: Date.now() });
+    addRefs(user.uid, id, quizImages(res.quiz)).catch(() => {});
     toast('Quiz teruggezet ✓');
   } catch (err) { toast(err.message, 'err'); }
 }
@@ -238,6 +427,7 @@ function showEditor(id) {
   langOpen = false; themeOpen = false;
   editId = id;
   edit = cleanQuiz(quizzes[id] || {});
+  savedImgs = JSON.parse(JSON.stringify(edit));
   if (quizzes[id] && quizzes[id].shareCode) edit.shareCode = quizzes[id].shareCode;
   if (!edit.rounds.length) edit.rounds.push({ title: 'Ronde 1', questions: [] });
   applyTheme(resolveTheme(edit.theme));
@@ -255,6 +445,9 @@ async function saveNow() {
   clearTimeout(saveTimer);
   try {
     await set(r(`hosts/${user.uid}/quizzes/${editId}`), { ...edit, updated: Date.now() });
+    const before = savedImgs;
+    savedImgs = JSON.parse(JSON.stringify(edit));
+    syncRefs(user.uid, editId, before, savedImgs).catch(() => {});
     const status = document.getElementById('savestatus');
     if (status) status.textContent = 'Opgeslagen ✓';
   } catch (e) { toast('Opslaan mislukt: ' + e.message, 'err'); }
@@ -437,6 +630,14 @@ function questionCard(round, q, qi) {
         h('label', { class: 'inline' }, h('input', { type: 'radio', name, checked: q.answer === true, onchange: () => { q.answer = true; scheduleSave(); } }), ' Waar'),
         h('label', { class: 'inline' }, h('input', { type: 'radio', name, checked: q.answer === false, onchange: () => { q.answer = false; scheduleSave(); } }), ' Niet waar'));
     }
+    if (q.type === 'open') {
+      return h('div', {},
+        h('label', {}, 'Goede antwoord'),
+        h('input', { value: q.answer || '', maxlength: 100, placeholder: 'bijv. Parijs', oninput: e => { q.answer = e.target.value; scheduleSave(); } }),
+        h('label', {}, 'Ook goed (mag leeg, scheid met ;)'),
+        h('input', { value: q.alternatives || '', placeholder: 'bijv. Paris; Parys', oninput: e => { q.alternatives = e.target.value; scheduleSave(); } }),
+        h('p', { class: 'muted small' }, 'Hoofdletters, spaties, accenten en leestekens maken niet uit. Andere antwoorden keur je tijdens de quiz zelf goed of fout.'));
+    }
     return h('div', { class: 'row' },
       h('div', {}, h('label', {}, 'Juiste antwoord (getal)'),
         h('input', { type: 'number', step: 'any', value: q.answer, oninput: e => { q.answer = Number(e.target.value); scheduleSave(); } })),
@@ -462,6 +663,7 @@ function questionCard(round, q, qi) {
         h('button', { class: 'ghost small', title: 'Vraag verwijderen', onclick: structural(() => qs.splice(qi, 1)) }, '🗑'))),
     h('div', { class: 'muted' }, typeInfo ? typeInfo.help : ''),
     h('textarea', { rows: 2, placeholder: 'Typ hier de vraag…', oninput: e => { q.text = e.target.value; scheduleSave(); } }, q.text),
+    imageArea(q),
     answerArea(),
     h('textarea', { rows: 2, class: 'explain', placeholder: 'Uitleg of "wist je dat…" (wordt getoond na het antwoord)', oninput: e => { q.explanation = e.target.value; scheduleSave(); } }, q.explanation || ''));
 }
@@ -478,6 +680,8 @@ async function deleteQuiz() {
   if (!confirm(tr(`Quiz "${edit.title}" echt verwijderen? Dit kan niet ongedaan worden.`))) return;
   clearTimeout(saveTimer);
   await remove(r(`hosts/${user.uid}/quizzes/${editId}`));
+  // Uploaded images go too, unless another quiz (also a copy by someone else) still uses them.
+  dropRefs(user.uid, editId, quizImages(savedImgs)).catch(() => {});
   showList();
 }
 
@@ -493,7 +697,8 @@ function openSuggest(ri) {
     h('option', { value: 'mix' }, 'Mix van vraagvormen'),
     h('option', { value: 'meerkeuze' }, 'Alleen meerkeuze'),
     h('option', { value: 'waar-niet-waar' }, 'Alleen waar / niet waar'),
-    h('option', { value: 'schatting' }, 'Alleen schatvragen'));
+    h('option', { value: 'schatting' }, 'Alleen schatvragen'),
+    h('option', { value: 'open' }, 'Alleen open vragen'));
   const paste = h('textarea', { rows: 8, placeholder: 'Plak hier het antwoord van Claude (het JSON-blok)…' });
   const close = () => dlg.remove();
   const dlg = h('div', { class: 'modal', onclick: e => { if (e.target === dlg) close(); } },
@@ -571,6 +776,7 @@ function showStart(id) {
       h('details', { class: 'sound-test' }, h('summary', {}, '🎧 Geluiden testen'),
         h('div', { class: 'row wrap' }, SOUND_NAMES.map(n => h('button', { class: 'ghost small', onclick: () => preview(n) }, SOUND_LABELS[n])))),
       h('p', { class: 'muted' }, `🎨 Thema: ${themeLabel(quiz.theme, portalLang)}. Kies een ander thema in de editor.`),
+      imageEstimate(quiz),
       h('p', { class: 'muted' }, 'Hoeveel spelers een vraag goed hadden, zie je in tv-modus nooit. Dat houdt het spannend. Zonder tv-modus zie jij het wel.'),
       h('p', { class: 'muted' }, 'Aan het einde ziet iedereen altijd het podium. Jij kunt tijdens de quiz altijd stiekem de stand bekijken.'),
       h('p', { class: 'muted' }, 'Na het openen krijg je een code en een QR-code. Zet dat scherm op de tv of laat het zien, dan kunnen spelers meedoen.'),
@@ -582,6 +788,18 @@ function showStart(id) {
         h('label', { class: 'inline' }, 'Aantal testspelers: ',
           h('input', { type: 'number', min: 1, max: 20, value: 6, class: 'points', oninput: e => { testCount = Math.min(20, Math.max(1, Number(e.target.value) || 6)); } })),
         h('button', { class: 'ghost', disabled: problems.length ? true : null, onclick: () => startGame(quiz, settings, id, testCount) }, '🧪 Start proefronde'))));
+}
+
+// Uploaded images are downloaded once by every phone and by the quizmaster's screen.
+function imageEstimate(quiz) {
+  const imgs = quizImages(quiz);
+  if (!imgs.length) return null;
+  const bytes = quizImageBytes(quiz);
+  const per10 = bytes * 11;
+  const heavy = per10 > DAY_DOWNLOAD * 0.25;
+  return h('p', { class: heavy ? 'warn-inline' : 'muted', 'data-notr': '' },
+    `🖼️ ${tr('Deze quiz heeft')} ${imgs.length} ${tr('geüploade afbeelding(en)')} (${fmtBytes(bytes)}). ${tr('Elke telefoon laadt ze één keer. Met 10 spelers is dat ongeveer')} ${fmtBytes(per10)} ${tr('van de 360 MB die per dag gratis gedownload mag worden.')}`,
+    heavy ? ' ' + tr('Dat is veel: speel deze quiz liever niet meerdere keren op één dag, of gebruik normale kwaliteit of links.') : '');
 }
 
 const SOUND_LABELS = { question: '🔔 Nieuwe vraag', tick: '⏱ Laatste 5 seconden', timeUp: '⏰ Tijd om', reveal: '🥁 Antwoord', roundEnd: '🎵 Einde ronde', lantern: '🏮 Rode lantaarn', place: '🥉 Podiumplek', fanfare: '🏆 Winnaar' };
@@ -599,7 +817,7 @@ async function startGame(quiz, settings, quizId = '', test = 0) {
   await set(r(`hosts/${user.uid}/games/${code}`), playQuiz);
   const logId = test ? '' : Date.now().toString(36) + code;
   if (!test) try {
-    await set(r(`gamelog/${logId}`), { host: user.uid, hostName: user.displayName || '', quizId, title: quiz.title, code, started: Date.now(), questions: rounds.reduce((n, rd) => n + rd.questions.length, 0) });
+    await set(r(`gamelog/${logId}`), { host: user.uid, hostName: user.displayName || '', quizId, title: quiz.title, code, started: Date.now(), questions: rounds.reduce((n, rd) => n + rd.questions.length, 0), imageBytes: quizImageBytes({ rounds }) });
   } catch { /* logging is optional */ }
   await set(r(`games/${code}`), {
     host: user.uid, title: quiz.title, created: Date.now(), settings, logId, theme: resolveTheme(quiz.theme), test: test ? true : null,
@@ -660,7 +878,7 @@ const playerCount = () => Object.keys(players()).length;
 const cur = () => playQuiz.rounds[game.state.r].questions[game.state.q];
 
 function currentTotals(lastR, lastQ) {
-  return totals(playQuiz, game.answers, lastR, lastQ, players(), game.jokers || {});
+  return totals(playQuiz, game.answers, lastR, lastQ, players(), game.jokers || {}, game.judge || {});
 }
 
 function publishScores(lastR, lastQ, label) {
@@ -704,7 +922,8 @@ function syncTimers() {
     const ms = st.startedAt + st.duration * 1000 - serverNow();
     timerHandle = setTimeout(async () => {
       if (game?.state?.phase !== 'question' || game.state.key !== st.key) return;
-      if (mode === 'auto') await revealAnswer();
+      if (mode === 'auto' && cur().type !== 'open') await revealAnswer();
+      else if (mode === 'auto') await goJudge();
       else await update(r(`games/${gameCode}/state`), { phase: 'locked' });
     }, Math.max(0, ms));
   } else if (st.phase === 'reveal' && mode === 'auto') {
@@ -724,15 +943,94 @@ function syncTimers() {
 async function revealAnswer() {
   const { r: ri, q: qi } = game.state;
   const q = cur();
-  const reveal = revealData(q, (game.answers || {})[answerKey(ri, qi)]);
+  const key = answerKey(ri, qi);
+  const judged = (game.judge || {})[key];
+  const reveal = revealData(q, (game.answers || {})[key]);
   const upd = { 'state/phase': 'reveal' };
+  if (q.type === 'open') reveal.right = Object.fromEntries(Object.keys(questionPoints(q, (game.answers || {})[key], judged)).map(u => [u, true]));
   if (game.settings.scoreWhen === 'question') {
-    reveal.pts = questionPoints(q, (game.answers || {})[answerKey(ri, qi)]);
+    reveal.pts = questionPoints(q, (game.answers || {})[key], judged);
     Object.keys(reveal.pts).forEach(u => { if ((game.jokers || {})[u] === ri) reveal.pts[u] *= 2; });
     Object.assign(upd, publishScores(ri, qi, `Na ronde ${ri + 1}, vraag ${qi + 1}`));
   }
   upd.reveal = reveal;
   await update(r(`games/${gameCode}`), upd);
+}
+
+// Open questions: before the answer is shown, the quizmaster judges the typed answers.
+// Equal answers (ignoring capitals, spaces, accents) are grouped; the right answer and the "also right" ones are pre-approved.
+async function goJudge() {
+  const { r: ri, q: qi } = game.state;
+  const q = cur();
+  const key = answerKey(ri, qi);
+  const ok = new Set(openAccepted(q));
+  const prev = (game.judge || {})[key] || {};
+  const judge = {};
+  Object.values((game.answers || {})[key] || {}).forEach(v => {
+    const n = normAnswer(v);
+    if (n) judge[n] = prev[n] ?? ok.has(n);
+  });
+  ok.forEach(n => { if (judge[n] === undefined) judge[n] = true; });
+  await update(r(`games/${gameCode}`), { [`judge/${key}`]: judge, 'state/phase': 'judge' });
+}
+
+function setJudge(key, n, val) {
+  update(r(`games/${gameCode}/judge/${key}`), { [n]: val }).catch(e => toast(e.message, 'err'));
+}
+
+// Groups of typed answers: [{ n, label, uids }] sorted by most given.
+function answerGroups(answers) {
+  const groups = new Map();
+  Object.entries(answers || {}).forEach(([u, v]) => {
+    const n = normAnswer(v);
+    const key = n || '∅';
+    if (!groups.has(key)) groups.set(key, { n, label: '', forms: {}, uids: [] });
+    const g = groups.get(key);
+    g.uids.push(u);
+    const f = String(v).trim() || '…';
+    g.forms[f] = (g.forms[f] || 0) + 1;
+  });
+  // Show the spelling most players used (on a tie: the neatest one, with a capital and without "!").
+  const messy = f => (/^\p{Lu}/u.test(f) ? 0 : 1) + (f.slice(1).match(/\p{Lu}/gu) || []).length + (f.match(/[^\p{L}\p{N} ]/gu) || []).length;
+  groups.forEach(g => { g.label = Object.entries(g.forms).sort((a, b) => b[1] - a[1] || messy(a[0]) - messy(b[0]) || a[0].localeCompare(b[0]))[0][0]; });
+  return [...groups.values()].sort((a, b) => b.uids.length - a.uids.length || a.label.localeCompare(b.label));
+}
+
+// Small spelling difference (Parys vs Parijs)? Then the answer is marked as "looks like it"; you still decide.
+function editDistance(a, b) {
+  if (Math.abs(a.length - b.length) > 3) return 9;
+  let prev = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i];
+    for (let j = 1; j <= b.length; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    prev = cur;
+  }
+  return prev[b.length];
+}
+const looksLike = (n, accepted) => accepted.some(a => {
+  const x = n.replace(/ /g, '').replace(/ij/g, 'y'), y = a.replace(/ /g, '').replace(/ij/g, 'y');
+  return x === y || editDistance(x, y) <= (y.length >= 7 ? 2 : y.length >= 4 ? 1 : 0);
+});
+
+function judgeList(q, answers, editable) {
+  const key = game.state.key;
+  const judged = (game.judge || {})[key] || {};
+  const accepted = openAccepted(q);
+  const rank = g => (g.n && judged[g.n] ? 0 : g.n && looksLike(g.n, accepted) ? 1 : 2);
+  const groups = answerGroups(answers).sort((a, b) => rank(a) - rank(b));
+  if (!groups.length) return h('p', { class: 'muted' }, 'Niemand heeft een antwoord ingevuld.');
+  return h('ul', { class: 'judge-list', 'data-notr': '' }, groups.map(g => {
+    const good = !!(g.n && judged[g.n]);
+    const near = !good && rank(g) === 1;
+    return h('li', { class: good ? 'good' : near ? 'bad near' : 'bad' },
+      h('span', { class: 'judge-ans' }, g.label, g.uids.length > 1 ? h('span', { class: 'judge-count' }, ` ×${g.uids.length}`) : null,
+        near ? h('span', { class: 'near-tag host-only' }, tr('≈ lijkt op het goede antwoord')) : null),
+      h('span', { class: 'judge-names muted small host-only' }, g.uids.map(u => players()[u]?.name || '?').join(', ')),
+      editable && g.n ? h('span', { class: 'judge-btns' },
+        h('button', { class: 'judge-btn ok' + (good ? ' on' : ''), title: tr('Goed'), onclick: () => setJudge(key, g.n, true) }, '✓'),
+        h('button', { class: 'judge-btn no' + (good ? '' : ' on'), title: tr('Fout'), onclick: () => setJudge(key, g.n, false) }, '✗'))
+        : h('span', { class: 'judge-mark' }, good ? '✅' : '❌'));
+  }));
 }
 
 async function next() {
@@ -752,7 +1050,7 @@ async function nextRound() {
   await update(r(`games/${gameCode}`), {
     state: { phase: 'final', r: ri, q: 0, key: '' }, current: null, reveal: null,
     scores, scoresLabel: 'Eindstand', final: ranking(scores, players()),
-    review: buildReview(playQuiz, game.answers), podiumStep: 0,
+    review: buildReview(playQuiz, game.answers, game.judge || {}), podiumStep: 0,
   });
   if (game.logId) update(r(`gamelog/${game.logId}`), { finished: Date.now(), players: playerCount() }).catch(() => {});
 }
@@ -840,7 +1138,7 @@ function jokerLine(ri) {
 
 // Bar chart of the chosen answers. Only for the quizmaster: hidden in TV mode, so it doesn't spoil anything.
 function answerBars(q, answers) {
-  if (q.type === 'estimate') return null;
+  if (q.type === 'estimate' || q.type === 'open') return null;
   const opts = q.type === 'mc' ? list(q.options).map((o, i) => [i, `${'ABCDEF'[i]}. ${o}`]) : [[true, tr('Waar')], [false, tr('Niet waar')]];
   const counts = opts.map(([v]) => Object.values(answers).filter(a => a === v).length);
   const max = Math.max(1, ...counts);
@@ -896,7 +1194,14 @@ function runBots() {
           const n = list(q.options).length;
           v = Math.random() < skill ? q.answer : Math.floor(Math.random() * n);
         } else if (q.type === 'tf') v = Math.random() < skill ? q.answer : !q.answer;
-        else {
+        else if (q.type === 'open') {
+          const right = String(q.answer || '');
+          const wrong = ['Geen idee', 'Amsterdam', '42', 'Napoleon', 'Geen flauw idee', 'De Beatles'];
+          if (Math.random() < skill) {
+            const k = Math.random();
+            v = k < 0.5 ? right : k < 0.75 ? right.toLowerCase() : right.length > 3 ? right.slice(0, -1) : right + 'e'; // sometimes a typo
+          } else v = wrong[Math.floor(Math.random() * wrong.length)];
+        } else {
           const target = Number(q.answer) || 0;
           const spread = (1 - skill) * 0.8 + 0.05;
           v = Math.round(target * (1 + (Math.random() * 2 - 1) * spread) * 10) / 10;
@@ -979,34 +1284,44 @@ function renderGame() {
         jk.length ? h('div', { class: 'chips', 'data-notr': '' }, jk.map(([u]) => h('span', { class: 'chip joker' }, '🃏 ', players()[u].name)))
           : h('p', { class: 'muted' }, 'Nog niemand heeft zijn joker ingezet.')) : null,
       h('button', { class: 'big', 'data-primary': '', onclick: () => goQuestion(st.r, 0) }, `Start ronde ${st.r + 1}`));
-  } else if (st.phase === 'question' || st.phase === 'locked' || st.phase === 'reveal') {
+  } else if (st.phase === 'question' || st.phase === 'locked' || st.phase === 'judge' || st.phase === 'reveal') {
     const q = cur();
     const answers = (game.answers || {})[st.key] || {};
     const answered = Object.keys(answers).length;
-    const pts = st.phase === 'reveal' ? questionPoints(q, answers) : {};
+    const pts = st.phase === 'reveal' ? questionPoints(q, answers, (game.judge || {})[st.key]) : {};
     const right = Object.keys(pts).length;
     body = h('div', { class: 'card stage' },
       h('div', { class: 'row between' },
         h('span', { class: 'muted' }, `${[`Ronde ${st.r + 1}`, roundName(s[st.r]?.title)].filter(Boolean).join(': ')} · Vraag ${st.q + 1}/${s[st.r]?.count}`),
         h('span', {}, diffBadge(difficulty(q.difficulty)), ` ${q.points} pnt`)),
       h('h2', { class: 'qtext', 'data-notr': '' }, q.text),
+      imageBox(q.image, { cls: 'stage-img' }),
       jokerLine(st.r),
       q.type === 'mc' ? h('ol', { class: 'host-opts', type: 'A', 'data-notr': '' }, list(q.options).map((o, i) =>
         h('li', { class: st.phase === 'reveal' && i === q.answer ? 'correct' : '' }, o))) : null,
       q.type === 'tf' ? h('p', { class: 'muted' }, 'Waar of niet waar?') : null,
       q.type === 'estimate' && q.unit ? h('p', { class: 'unit-big', 'data-notr': '' }, `${PT().unitHint} `, h('strong', {}, q.unit)) : null,
       q.type === 'estimate' ? h('p', { class: 'muted' }, `🎯 Schatvraag${q.unit ? ` (in ${q.unit})` : ''}: exact goed = punten. Heeft niemand het exact, dan krijgt wie het dichtstbij zit de punten (bij gelijke afstand iedereen).`) : null,
-      st.phase !== 'reveal'
+      q.type === 'open' && st.phase !== 'reveal' && st.phase !== 'judge' ? h('p', { class: 'muted' }, '✍️ Open vraag: spelers typen hun antwoord.') : null,
+      st.phase === 'judge'
+        ? h('div', { class: 'judge' },
+          h('h3', {}, '🧐 Antwoorden nakijken'),
+          h('p', { class: 'muted host-only' }, 'Gelijke antwoorden staan bij elkaar. Het goede antwoord en de "ook goed"-antwoorden zijn al goedgekeurd. Klik op ✓ of ✗ om dat te veranderen.'),
+          h('p', { class: 'muted' }, `Goede antwoord: ${answerLabel(q, q.answer, playQuiz.baseLang)}${q.alternatives ? ` (ook goed: ${q.alternatives})` : ''}`),
+          judgeList(q, answers, true),
+          h('button', { class: 'big', 'data-primary': '', onclick: revealAnswer }, 'Toon het antwoord'))
+        : st.phase !== 'reveal'
         ? h('div', {},
           st.phase === 'question' && st.duration && st.startedAt ? countdown(st.startedAt + st.duration * 1000, 'sec') : null,
           st.phase === 'locked' ? h('p', { class: 'timeup' }, '⏰ De tijd is om! De antwoorden staan op slot.') : null,
           answered && answered >= playerCount() && st.phase === 'question' ? h('p', { class: 'all-answered' }, '✅ Iedereen heeft geantwoord!') : null,
           h('p', { class: 'answered' }, `${answered} van ${playerCount()} spelers hebben geantwoord`),
-          h('button', { class: 'big', 'data-primary': '', onclick: revealAnswer }, 'Toon het antwoord'))
+          h('button', { class: 'big', 'data-primary': '', onclick: q.type === 'open' ? goJudge : revealAnswer }, q.type === 'open' ? '🧐 Antwoorden nakijken' : 'Toon het antwoord'))
         : h('div', {},
           h('div', { class: 'reveal' }, h('div', { class: 'muted' }, 'Het juiste antwoord'), h('div', { class: 'big-answer', 'data-notr': '' }, answerLabel(q, q.answer, playQuiz.baseLang))),
           q.explanation ? h('p', { class: 'explanation', 'data-notr': '' }, '💡 ', q.explanation) : null,
           answerBars(q, answers),
+          q.type === 'open' ? h('div', { class: 'host-only' }, judgeList(q, answers, false)) : null,
           h('p', { class: 'muted' + (q.type === 'estimate' && game.settings.showClosest !== false ? '' : ' host-only') }, q.type === 'estimate'
             ? `${isExact(q, answers) ? 'Exact goed' : 'Dichtstbij'}: ${Object.keys(pts).map(u => `${players()[u]?.name} (${answerLabel(q, answers[u], playQuiz.baseLang)})`).join(', ') || 'niemand'}`
             : `${right} van ${answered} hadden het goed`),

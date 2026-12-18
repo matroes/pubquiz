@@ -11,6 +11,7 @@ export const TYPES = [
   { key: 'mc', label: 'Meerkeuze', short: '🔘 Meerkeuze', help: 'Spelers kiezen uit 2 tot 6 antwoorden.' },
   { key: 'tf', label: 'Waar / niet waar', short: '✔️ Waar / niet waar', help: 'Spelers kiezen waar of niet waar.' },
   { key: 'estimate', label: 'Schatvraag (dichtstbij wint)', short: '🔢 Schatvraag', help: 'Spelers typen een getal. Wie het dichtst bij het juiste antwoord zit, krijgt de punten.' },
+  { key: 'open', label: 'Open vraag (jij keurt goed of fout)', short: '✍️ Open vraag', help: 'Spelers typen zelf een antwoord. Antwoorden die gelijk zijn aan het goede antwoord of een van de andere goede antwoorden, keurt de app alvast goed. De rest keur jij goed of fout voordat het antwoord verschijnt.' },
 ];
 
 export const SCORE_WHEN = [
@@ -47,12 +48,14 @@ export function newQuestion(type = 'mc', diff = 'gemiddeld') {
   if (type === 'mc') { q.options = ['', '', '', '']; q.answer = 0; }
   if (type === 'tf') { q.answer = true; }
   if (type === 'estimate') { q.answer = 0; q.unit = ''; }
+  if (type === 'open') { q.answer = ''; q.alternatives = ''; }
   return q;
 }
 
 export function changeType(q, type) {
   const n = newQuestion(type, q.difficulty);
   n.text = q.text; n.points = q.points; n.explanation = q.explanation;
+  if (q.image) n.image = q.image;
   if (type === 'mc' && Array.isArray(q.options)) n.options = q.options;
   return n;
 }
@@ -87,6 +90,7 @@ export function validateQuiz(quiz) {
       if (!String(opts[q.answer] ?? '').trim()) problems.push(`${where}: het goede antwoord is leeg.`);
     }
     if (q.type === 'estimate' && !Number.isFinite(Number(q.answer))) problems.push(`${where}: vul een getal in als antwoord.`);
+    if (q.type === 'open' && !String(q.answer || '').trim()) problems.push(`${where}: vul het goede antwoord in.`);
   }));
   return problems;
 }
@@ -96,6 +100,7 @@ export function publicQuestion(q) {
   const p = { type: q.type, text: q.text, difficulty: q.difficulty, points: Number(q.points) || 1 };
   if (q.type === 'mc') p.options = list(q.options).map(String);
   if (q.type === 'estimate') p.unit = q.unit || '';
+  if (q.image && (q.image.url || q.image.id)) p.image = q.image.url ? { url: String(q.image.url) } : { id: q.image.id, owner: q.image.owner };
   const tr = {};
   Object.entries(validTr(q)).forEach(([lang, t]) => {
     tr[lang] = { text: t.text || '' };
@@ -114,6 +119,16 @@ export function answerLabel(q, value, lang = 'nl') {
   return String(value);
 }
 
+// Open answers: compare without capitals, spaces, accents and punctuation ("Parijs!" = "parijs").
+export function normAnswer(v) {
+  return String(v ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+}
+// Normalized answers that count as right: the main answer plus the alternatives (one per line or separated by ;).
+export function openAccepted(q) {
+  const trAnswers = Object.values(validTr(q)).map(t => t.answer);
+  return [...new Set([q.answer, ...String(q.alternatives || '').split(/[;\n]/), ...trAnswers].map(normAnswer).filter(Boolean))];
+}
+
 export function formatNumber(n) {
   const x = Number(n);
   return Number.isFinite(x) ? x.toLocaleString('nl-NL') : String(n);
@@ -125,7 +140,8 @@ export const roundName = t => (/^(ronde|round) \d+$/i.test(String(t || '').trim(
 export const answerKey = (r, q) => `${r}_${q}`;
 
 // Points per player for one question. answers = { uid: value }.
-export function questionPoints(q, answers) {
+// judged = the normalized open answers the quizmaster marked as right (open questions only).
+export function questionPoints(q, answers, judged) {
   const pts = {};
   if (!answers) return pts;
   const points = Number(q.points) || 1;
@@ -136,6 +152,9 @@ export function questionPoints(q, answers) {
     const diffs = entries.map(([u, v]) => [u, Math.abs(Number(v) - target)]).filter(([, d]) => Number.isFinite(d));
     diffs.forEach(([, d]) => { if (d < best) best = d; });
     diffs.forEach(([u, d]) => { if (d === best) pts[u] = points; });
+  } else if (q.type === 'open') {
+    const ok = new Set(judged ? Object.keys(judged).filter(k => judged[k]) : openAccepted(q));
+    entries.forEach(([u, v]) => { if (ok.has(normAnswer(v))) pts[u] = points; });
   } else {
     entries.forEach(([u, v]) => { if (v === q.answer) pts[u] = points; });
   }
@@ -145,13 +164,13 @@ export function questionPoints(q, answers) {
 // Totals for all questions up to and including (lastR, lastQ).
 // A joker (jokers[uid] = round index) doubles that player's points in that round.
 // Players who were removed by the quizmaster no longer count.
-export function totals(quiz, allAnswers, lastR, lastQ, players = {}, jokers = {}) {
+export function totals(quiz, allAnswers, lastR, lastQ, players = {}, jokers = {}, judge = {}) {
   const t = {};
   const only = Object.keys(players || {}).length ? players : null;
   Object.keys(players || {}).forEach(u => { t[u] = 0; });
   list(quiz.rounds).forEach((round, r) => list(round.questions).forEach((q, qi) => {
     if (r > lastR || (r === lastR && qi > lastQ)) return;
-    const pts = questionPoints(q, (allAnswers || {})[answerKey(r, qi)]);
+    const pts = questionPoints(q, (allAnswers || {})[answerKey(r, qi)], (judge || {})[answerKey(r, qi)]);
     Object.entries(pts).forEach(([u, p]) => {
       if (only && !only[u]) return;
       t[u] = (t[u] || 0) + p * ((jokers || {})[u] === r ? 2 : 1);
@@ -186,6 +205,7 @@ const TYPE_ALIASES = {
   mc: 'mc', meerkeuze: 'mc', multiplechoice: 'mc', 'multiple choice': 'mc',
   tf: 'tf', 'true-false': 'tf', 'true/false': 'tf', 'true or false': 'tf', 'multiple-choice': 'mc', 'waar-niet-waar': 'tf', 'waar/niet waar': 'tf', 'waar of niet waar': 'tf', waarnietwaar: 'tf', truefalse: 'tf',
   estimate: 'estimate', schatting: 'estimate', schatvraag: 'estimate', getal: 'estimate',
+  open: 'open', 'open vraag': 'open', 'open-vraag': 'open', 'open question': 'open', openvraag: 'open',
 };
 const DIFF_ALIASES = {
   makkelijk: 'makkelijk', gemakkelijk: 'makkelijk', easy: 'makkelijk',
@@ -224,11 +244,18 @@ function importQuestion(raw, i) {
       else if (['niet waar', 'onwaar', 'false', 'nee', 'onjuist', 'niet-waar', 'no', 'incorrect'].includes(s)) q.answer = false;
       else throw new Error(`${where}: antwoord moet "waar" of "niet waar" zijn.`);
     }
+  } else if (typeKey === 'open') {
+    q.answer = String(ans ?? '').trim();
+    const alt = raw.alternatieven || raw.alternatives || raw.ook_goed || [];
+    q.alternatives = Array.isArray(alt) ? alt.map(String).join('; ') : String(alt);
+    if (!q.answer) throw new Error(`${where}: vul het goede antwoord in.`);
   } else {
     q.answer = parseNumber(ans);
     if (!Number.isFinite(q.answer)) throw new Error(`${where}: het antwoord "${ans}" is geen getal.`);
     q.unit = String(raw.eenheid || raw.unit || '');
   }
+  const img = raw.afbeelding || raw.image;
+  if (img && /^https?:\/\//.test(String(img))) q.image = { url: String(img) };
   if (!q.text) throw new Error(`${where}: de vraag is leeg.`);
   return q;
 }
@@ -258,7 +285,7 @@ export function makePrompt({ topic, count, diff, types, lang = 'nl', quizLang = 
   if (lang === 'en') {
     const dEn = { makkelijk: 'easy', gemiddeld: 'medium', moeilijk: 'hard', niemand: 'nobody knows this' };
     const diffText = diff === 'mix' ? 'a mix of difficulties (easy, medium, hard and a few "nobody knows this")' : `difficulty "${dEn[diff] || 'medium'}"`;
-    const typeText = { meerkeuze: 'multiple choice only', 'waar-niet-waar': 'true/false only', schatting: 'estimates only' }[types] || 'a mix of multiple choice, true/false and estimates';
+    const typeText = { meerkeuze: 'multiple choice only', 'waar-niet-waar': 'true/false only', schatting: 'estimates only', open: 'open questions only (short answers of 1 to 3 words)' }[types] || 'a mix of multiple choice, true/false and estimates';
     return `Create ${count} pub quiz questions in ${langNameEn(quizLang)} about the topic: ${topic}.
 Use ${diffText} and ${typeText}.
 They should be fun, special or impressive facts. For "nobody knows this", almost nobody should know the answer, but the answer should amaze.
@@ -271,9 +298,11 @@ Answer ONLY with JSON in exactly this format, without any text around it:
   "questions": [
     {"type": "multiple-choice", "question": "...", "options": ["A", "B", "C", "D"], "answer": "the correct option, literally", "difficulty": "easy", "explanation": "..."},
     {"type": "true-false", "question": "...", "answer": "true", "difficulty": "medium", "explanation": "..."},
-    {"type": "estimate", "question": "...", "answer": 1234, "unit": "km", "difficulty": "nobody knows this", "explanation": "..."}
+    {"type": "estimate", "question": "...", "answer": 1234, "unit": "km", "difficulty": "nobody knows this", "explanation": "..."},
+    {"type": "open", "question": "...", "answer": "short answer", "alternatives": ["other correct spelling"], "difficulty": "medium", "explanation": "..."}
   ]
 }
+Only use "open" when open questions are asked for.
 Difficulty is one of: easy, medium, hard, nobody knows this.`;
   }
   const diffText = diff === 'mix'
@@ -281,7 +310,7 @@ Difficulty is one of: easy, medium, hard, nobody knows this.`;
     : `moeilijkheid "${difficulty(diff).label.toLowerCase()}"`;
   const typeText = {
     mix: 'een mix van meerkeuze, waar-niet-waar en schatting',
-    meerkeuze: 'alleen meerkeuze', 'waar-niet-waar': 'alleen waar-niet-waar', schatting: 'alleen schatting',
+    meerkeuze: 'alleen meerkeuze', 'waar-niet-waar': 'alleen waar-niet-waar', schatting: 'alleen schatting', open: 'alleen open vragen (korte antwoorden van 1 tot 3 woorden)',
   }[types] || 'een mix van meerkeuze, waar-niet-waar en schatting';
   return `Maak ${count} pubquizvragen in het ${langNameNl(quizLang)} over het onderwerp: ${topic}.
 Gebruik ${diffText} en ${typeText}.
@@ -295,9 +324,11 @@ Antwoord ALLEEN met JSON in precies dit formaat, zonder tekst eromheen:
   "vragen": [
     {"type": "meerkeuze", "vraag": "...", "opties": ["A", "B", "C", "D"], "antwoord": "de juiste optie, letterlijk", "moeilijkheid": "makkelijk", "uitleg": "..."},
     {"type": "waar-niet-waar", "vraag": "...", "antwoord": "waar", "moeilijkheid": "gemiddeld", "uitleg": "..."},
-    {"type": "schatting", "vraag": "...", "antwoord": 1234, "eenheid": "km", "moeilijkheid": "niemand weet dit", "uitleg": "..."}
+    {"type": "schatting", "vraag": "...", "antwoord": 1234, "eenheid": "km", "moeilijkheid": "niemand weet dit", "uitleg": "..."},
+    {"type": "open", "vraag": "...", "antwoord": "kort antwoord", "alternatieven": ["andere goede schrijfwijze"], "moeilijkheid": "gemiddeld", "uitleg": "..."}
   ]
 }
+Gebruik "open" alleen als er om open vragen wordt gevraagd.
 Moeilijkheid is een van: makkelijk, gemiddeld, moeilijk, niemand weet dit.`;
 }
 
@@ -324,7 +355,7 @@ export function validTr(q) {
 }
 
 // Text that a translation was made from; if the Dutch changed since, the translation is outdated.
-const sourceOf = q => JSON.stringify([q.text || '', q.type === 'mc' ? list(q.options) : [], q.explanation || '', q.unit || '']);
+const sourceOf = q => JSON.stringify([q.text || '', q.type === 'mc' ? list(q.options) : [], q.explanation || '', q.unit || '', ...(q.type === 'open' ? [q.answer || ''] : [])]);
 
 export function translationStatus(quiz, lang) {
   let done = 0, total = 0;
@@ -346,6 +377,7 @@ export function translationItems(quiz, langs) {
       if (q.type === 'mc') it.opties = list(q.options);
       if (q.explanation) it.uitleg = q.explanation;
       if (q.unit) it.eenheid = q.unit;
+      if (q.type === 'open') it.antwoord = q.answer;
       items[`r${ri}q${qi}`] = it;
     });
   });
@@ -364,7 +396,7 @@ Rules:
 - Translate naturally and clearly, not word for word.
 - For "opties" keep exactly the same number and order.
 - Do not change numbers, years or names.
-- Keep the field names exactly as they are (titel, vraag, opties, uitleg, eenheid) and only return the fields that exist in the original.
+- Keep the field names exactly as they are (titel, vraag, opties, uitleg, eenheid, antwoord) and only return the fields that exist in the original.
 
 Answer ONLY with JSON in this format, without any text around it:
 ${example}
@@ -377,7 +409,7 @@ Regels:
 - Vertaal natuurlijk en begrijpelijk, niet woord voor woord.
 - Houd bij "opties" precies hetzelfde aantal en dezelfde volgorde aan.
 - Verander geen getallen, jaartallen of namen.
-- Geef bij elk item alleen de velden terug die er in het origineel ook zijn (titel, vraag, opties, uitleg, eenheid).
+- Geef bij elk item alleen de velden terug die er in het origineel ook zijn (titel, vraag, opties, uitleg, eenheid, antwoord).
 
 Antwoord ALLEEN met JSON in dit formaat, zonder tekst eromheen:
 ${example}
@@ -415,6 +447,7 @@ export function applyTranslations(quiz, text) {
         tr.options = opts;
       }
       if (q.type === 'estimate') tr.unit = String(t.eenheid || t.unit || q.unit || '');
+      if (q.type === 'open') tr.answer = String(t.antwoord || t.answer || '');
       q.tr = q.tr || {};
       q.tr[lang] = tr;
       n++;
@@ -438,7 +471,7 @@ const UI = {
     join: 'Doe mee!', code: 'Code van de quiz', name: 'Jouw naam', namePh: 'Jouw naam', go: 'Meedoen', lang: 'Taal',
     leave: 'Verlaten', hi: 'Hoi', waitStart: 'Je doet mee. Wacht tot de quizmaster begint…', round: 'Ronde', pts: 'pnt',
     received: '✓ Antwoord ontvangen. Je mag het nog wijzigen tot het antwoord getoond wordt.', choose: 'Kies je antwoord',
-    true: '✔ Waar', false: '✘ Niet waar', estimatePh: 'Jouw schatting', estimateIn: 'Jouw schatting in', unitHint: '✏️ Vul alleen het getal in. Het antwoord is in:', youAnswer: 'Jouw antwoord:', send: 'Verstuur', change: 'Wijzig',
+    true: '✔ Waar', false: '✘ Niet waar', estimatePh: 'Jouw schatting', estimateIn: 'Jouw schatting in', unitHint: '✏️ Vul alleen het getal in. Het antwoord is in:', idle: '💤 Verbinding gepauzeerd na 10 minuten zonder activiteit. Tik hier om verder te gaan.', openPh: 'Typ je antwoord', judging: '🧐 De quizmaster kijkt de antwoorden na…', zoom: 'Tik op de afbeelding om te vergroten', youAnswer: 'Jouw antwoord:', send: 'Verstuur', change: 'Wijzig',
     good: 'Goed!', bad: 'Helaas…', correct: 'Het juiste antwoord', yousaid: 'Jij zei', noAnswer: '(geen antwoord)',
     roundEnd: 'Einde van ronde', secret: 'De stand blijft geheim tot het einde 🤫', waitNext: 'Wacht op de volgende ronde…',
     timeUp: '⏰ De tijd is om!', secondsLeft: 'sec', review: '📋 Alle vragen en antwoorden', rightBy: 'Goed', nobody: 'niemand', exact: 'Exact goed', closest: 'Dichtstbij', estimateRule: 'Exact goed? Dan krijg je de punten. Heeft niemand het exact, dan krijgt wie het dichtstbij zit de punten (bij gelijke afstand iedereen).', chooseLang: '🌍 Kies je taal',
@@ -460,7 +493,7 @@ const UI = {
     join: 'Join in!', code: 'Quiz code', name: 'Your name', namePh: 'Your name', go: 'Join', lang: 'Language',
     leave: 'Leave', hi: 'Hi', waitStart: "You're in. Wait for the quizmaster to start…", round: 'Round', pts: 'pts',
     received: '✓ Answer received. You can still change it until the answer is shown.', choose: 'Choose your answer',
-    true: '✔ True', false: '✘ False', estimatePh: 'Your estimate', estimateIn: 'Your estimate in', unitHint: '✏️ Only type the number. The answer is in:', youAnswer: 'Your answer:', send: 'Send', change: 'Change',
+    true: '✔ True', false: '✘ False', estimatePh: 'Your estimate', estimateIn: 'Your estimate in', unitHint: '✏️ Only type the number. The answer is in:', idle: '💤 Connection paused after 10 minutes without activity. Tap here to continue.', openPh: 'Type your answer', judging: '🧐 The quizmaster is checking the answers…', zoom: 'Tap the image to enlarge', youAnswer: 'Your answer:', send: 'Send', change: 'Change',
     good: 'Correct!', bad: 'Too bad…', correct: 'The correct answer', yousaid: 'You said', noAnswer: '(no answer)',
     roundEnd: 'End of round', secret: 'The scores stay secret until the end 🤫', waitNext: 'Waiting for the next round…',
     timeUp: "⏰ Time's up!", secondsLeft: 'sec', review: '📋 All questions and answers', rightBy: 'Correct', nobody: 'nobody', exact: 'Spot on', closest: 'Closest', estimateRule: 'Exactly right? You get the points. If nobody is exact, whoever is closest gets the points (ties all score).', chooseLang: '🌍 Choose your language',
@@ -493,18 +526,19 @@ export function revealData(q, answers, baseLang = 'nl') {
     if (q.type === 'mc') answerText = list(t.options)[q.answer] || answerText;
     if (q.type === 'tf') answerText = ui(l)[q.answer ? 'true' : 'false'].slice(2);
     if (q.type === 'estimate') answerText = formatNumber(q.answer) + ((t.unit || q.unit) ? ' ' + (t.unit || q.unit) : '');
+    if (q.type === 'open' && t.answer) answerText = t.answer;
     reveal.tr[l] = { answerText, explanation: t.explanation || reveal.explanation };
   });
   return reveal;
 }
 
 // Overview of all questions for after the quiz.
-export function buildReview(quiz, allAnswers) {
+export function buildReview(quiz, allAnswers, judge = {}) {
   const base = quiz.baseLang || 'nl';
   const items = [];
   list(quiz.rounds).forEach((round, ri) => list(round.questions).forEach((q, qi) => {
     const a = (allAnswers || {})[answerKey(ri, qi)];
-    items.push({ r: ri, q: qi, question: publicQuestion(q), reveal: revealData(q, a, base), pts: questionPoints(q, a) });
+    items.push({ r: ri, q: qi, question: publicQuestion(q), reveal: revealData(q, a, base), pts: questionPoints(q, a, (judge || {})[answerKey(ri, qi)]) });
   }));
   return items;
 }

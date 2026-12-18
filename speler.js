@@ -1,7 +1,9 @@
-import { configured, auth, r, get, set, update, onValue, onAuthStateChanged, signInAnonymously, serverNow } from './fb.js?v=20261218m';
-import { difficulty, list, ranking, formatNumber, localQuestion, langName, ui, roundName } from './logic.js?v=20261218m';
-import { h, mount, toast, notConfigured, podium, podiumAnnounce, confetti, scoreboard, countdown, startTicker, reviewList } from './ui.js?v=20261218m';
-import { applyTheme } from './themes.js?v=20261218m';
+import { configured, auth, r, get, set, update, onValue, onAuthStateChanged, signInAnonymously, serverNow } from './fb.js?v=20261218v';
+import { difficulty, list, ranking, formatNumber, localQuestion, langName, ui, roundName } from './logic.js?v=20261218v';
+import { h, mount, toast, notConfigured, podium, podiumAnnounce, confetti, scoreboard, countdown, startTicker, reviewList } from './ui.js?v=20261218v';
+import { setupIdle } from './idle.js?v=20261218v';
+import { applyTheme } from './themes.js?v=20261218v';
+import { imageBox } from './images.js?v=20261218v';
 
 const app = document.getElementById('app');
 let uid = null;
@@ -9,11 +11,22 @@ let game = null;
 let code = null;
 let unsub = null;
 let estimateDraft = '';
+let openDraft = '';
 let lastSig = '';
 let lastStep = null;
 const browserLang = (navigator.language || 'nl').slice(0, 2).toLowerCase();
 let lang = localStorage.getItem('lang') || (browserLang === 'nl' ? 'nl' : browserLang);
 const T = () => ui(lang);
+// While a quiz is being played and the screen is visible, stay connected. Otherwise disconnect after 10 idle minutes.
+setupIdle({
+  keepAlive: ({ hidden }) => {
+    if (hidden || !game) return false;
+    const st = game.state || {};
+    if (st.phase !== 'final') return true;
+    return (game.podiumStep ?? 0) < list(game.final).length;
+  },
+  text: () => T().idle,
+});
 
 // Keep the phone screen on while playing, so nobody misses a question.
 let wakeLock = null;
@@ -167,6 +180,7 @@ function answerText(q, v) {
   if (v === undefined || v === null) return t.noAnswer;
   if (q.type === 'mc') return list(q.options)[v] ?? '?';
   if (q.type === 'tf') return (v ? t.true : t.false).slice(2);
+  if (q.type === 'open') return String(v);
   return formatNumber(v) + (q.unit ? ' ' + q.unit : '');
 }
 
@@ -222,7 +236,7 @@ function render() {
             : [h('p', {}, t.jokerExplain), h('button', { class: 'big joker-btn', onclick: playJoker }, t.jokerPlay)],
         h('p', { class: 'muted small' }, jk.length ? `${t.jokersPlayed} ${jk.map(n => '🃏 ' + n).join(', ')}` : t.jokerNone)) : null,
       h('p', { class: 'muted' }, t.waitRound));
-  } else if ((st.phase === 'question' || st.phase === 'locked' || st.phase === 'reveal') && game.current) {
+  } else if ((st.phase === 'question' || st.phase === 'locked' || st.phase === 'judge' || st.phase === 'reveal') && game.current) {
     const q = localQuestion(game.current, lang);
     const mine = game.answers?.[st.key]?.[uid];
     const has = mine !== undefined && mine !== null;
@@ -237,6 +251,18 @@ function render() {
       answerUi = h('div', { class: 'answers two' },
         h('button', { class: 'ans ans-2' + (mine === true ? ' picked' : ''), disabled: locked ? true : null, onclick: () => sendAnswer(true) }, t.true),
         h('button', { class: 'ans ans-0' + (mine === false ? ' picked' : ''), disabled: locked ? true : null, onclick: () => sendAnswer(false) }, t.false));
+    } else if (q.type === 'open') {
+      const inp = h('input', { type: 'text', maxlength: 100, autocomplete: 'off', autocapitalize: 'sentences', value: has ? String(mine) : openDraft, disabled: locked ? true : null,
+        placeholder: t.openPh, oninput: e => { openDraft = e.target.value; } });
+      answerUi = h('form', { class: 'estimate-wrap', onsubmit: e => {
+        e.preventDefault();
+        const v = inp.value.trim().slice(0, 100);
+        if (!v) return toast(t.openPh, 'err');
+        sendAnswer(v);
+      } },
+      h('div', { class: 'estimate' },
+        h('div', { class: 'est-field' }, inp),
+        locked ? null : h('button', { type: 'submit' }, has ? t.change : t.send)));
     } else {
       const preview = h('div', { class: 'est-preview' });
       const showPreview = raw => {
@@ -262,7 +288,9 @@ function render() {
     if (locked && game.reveal) {
       const pts = game.reveal.pts;
       const rt = (game.reveal.tr && game.reveal.tr[lang]) || game.reveal;
+      const right = game.reveal.right;
       revealBox = h('div', { class: 'reveal' },
+        !pts && right ? h('div', { class: 'verdict ' + (right[uid] ? 'good' : 'bad') }, right[uid] ? t.good : t.bad) : null,
         pts ? h('div', { class: 'verdict ' + (pts[uid] ? 'good' : 'bad') }, pts[uid] ? `${q.type === 'estimate' ? (game.reveal.exact ? t.exact : t.closest) : t.good}! +${pts[uid]}`.replace('!!', '!') : t.bad) : null,
         h('div', { class: 'muted' }, t.correct),
         h('div', { class: 'big-answer' }, rt.answerText),
@@ -276,11 +304,13 @@ function render() {
         h('span', { class: 'muted' }, `${[`${t.round} ${st.r + 1}`, roundTitle(st.r)].filter(Boolean).join(': ')} · ${st.q + 1}/${s[st.r]?.count}`),
         h('span', {}, h('span', { class: `badge diff-${d.key}` }, t.diff[d.key]), ` ${q.points} ${t.pts}`)),
       h('h2', { class: 'qtext' }, q.text),
+      imageBox(q.image, { zoomHint: t.zoom }),
       deadline && !locked ? countdown(deadline, t.secondsLeft) : null,
       answerUi,
       q.type === 'estimate' && !locked ? h('p', { class: 'muted center rule' }, '🎯 ', t.estimateRule) : null,
       !locked ? h('p', { class: 'muted center' }, has ? t.received : t.choose) : null,
-      locked && st.phase !== 'reveal' ? h('p', { class: 'timeup center' }, t.timeUp) : null,
+      st.phase === 'judge' ? h('p', { class: 'judging center' }, t.judging) : null,
+      locked && st.phase !== 'reveal' && st.phase !== 'judge' ? h('p', { class: 'timeup center' }, t.timeUp) : null,
       revealBox);
   } else if (st.phase === 'roundEnd') {
     body = h('div', { class: 'card center' },
@@ -299,7 +329,7 @@ function render() {
   } else {
     body = h('div', { class: 'card center' }, h('p', {}, t.waiting));
   }
-  if (st.phase !== 'question') estimateDraft = '';
+  if (st.phase !== 'question') { estimateDraft = ''; openDraft = ''; }
   mount(app, head, body);
   startTicker(serverNow, () => { lastSig = ''; if (game) render(); });
 }

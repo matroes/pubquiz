@@ -160,9 +160,13 @@ Op `https://matroes.github.io/pubquiz/beheer.html` zie je wie er inlogt, welke q
 6. Laad de beheerpagina opnieuw. Klaar! Op de quizmasterpagina staat nu ook een knop **⚙️ Beheer**.
 
 **Goed om te weten:**
-* Quizmasters zien op de inlogpagina dat hun naam, e-mailadres en inlogmomenten worden bewaard.
+* Quizmasters zien op de inlogpagina dat hun naam, e-mailadres en inlogmomenten worden bewaard, en dat jij hun quizzen kunt inzien.
+* Bij **📝 Quizzen** kun je elke quiz bekijken (👁) en een kopie naar je eigen quizzen zetten (📥). De maker merkt daar niets van.
 * Een geblokkeerde quizmaster kan niet meer inloggen; de quizzen blijven bewaard. Deblokkeren kan altijd.
 * "Verwijderen" gooit de quizzen en gegevens van die persoon weg. Het Google-account zelf staat nog in Firebase onder **Authentication**; daar kun je het ook weghalen als je wilt.
+* Bij elke quizmaster staan de knoppen **📝 Quizzen** en **🎮 Spellen**: die tonen alleen de quizzen of gespeelde spellen van die persoon. Met het keuzemenu **Quizmaster** bovenaan de lijst wissel je van persoon of kies je **Iedereen**.
+* Bij **🎮 Gespeelde spellen** kun je logregels **📦 archiveren** (ze verdwijnen uit de lijst maar tellen nog mee) of **🗑️ verwijderen**. Vink er meerdere aan om ze in één keer te archiveren of te verwijderen. In **📦 Archief** zet je ze terug.
+* Met **🧹 Inloghistorie wissen** maak je de inlogbalkjes van een quizmaster leeg.
 * De opslagmeter is een schatting. Het precieze getal staat in Firebase onder **Realtime Database > Usage**.
 
 ## Thema's, geluid en de uitslag (versie 2)
@@ -189,3 +193,46 @@ Op `https://matroes.github.io/pubquiz/beheer.html` zie je wie er inlogt, welke q
 **Staafgrafiek:** bij het antwoord zie jij hoeveel spelers elk antwoord kozen. In tv-modus is hij verborgen.
 
 **Proefmodus 🧪:** op het startscherm kies je het aantal testspelers en klik je op **🧪 Start proefronde**. De testspelers (🤖) antwoorden vanzelf, sommige goed en sommige slecht, en zetten soms hun joker in. Zo zie je alles, tot en met het podium en de rode lantaarn. Je kunt ook zelf meedoen met je telefoon. Een proefronde telt niet mee in het logboek.
+
+## Verbinding na 10 minuten pauzeren
+
+Staat een pagina 10 minuten stil, of 10 minuten op de achtergrond, dan verbreekt de app zelf de verbinding met de database. De pagina blijft gewoon zichtbaar, bijvoorbeeld met de uitslag. Onderin verschijnt "💤 Verbinding gepauzeerd". Tikken of klikken verbindt meteen opnieuw.
+* Tijdens een lopende quiz blijft de quizmasterpagina altijd verbonden, ook op de achtergrond, want daar lopen de timers.
+* Spelers blijven verbonden zolang de quiz loopt en hun scherm aan staat. Staat hun browser 10 minuten op de achtergrond, dan pauzeert de verbinding. Komen ze terug, dan zijn ze meteen weer bij.
+
+## Open vragen en afbeeldingen (versie 4)
+
+**Let op:** bij deze versie horen nieuwe databaseregels. Vervang in Firebase bij **Realtime Database > Rules** de tekst door de inhoud van `database.rules.json` en klik op **Publish**. Zonder die regels kunnen spelers geen open antwoorden versturen en werkt uploaden niet.
+
+**Open vragen**
+* Kies bij een vraag **✍️ Open vraag**. Vul het goede antwoord in en eventueel andere goede antwoorden bij "Ook goed", gescheiden door een puntkomma (bijvoorbeeld `Paris; Parys`).
+* Hoofdletters, spaties, accenten en leestekens maken niet uit: "parijs!" telt als "Parijs".
+* Spelers typen hun antwoord op hun telefoon. Na de vraag klik je op **🧐 Antwoorden nakijken**. Gelijke antwoorden staan bij elkaar, met hoe vaak ze gegeven zijn. Het goede antwoord en de "ook goed"-antwoorden zijn al goedgekeurd; met ✓ en ✗ verander je dat. Daarna klik je op **Toon het antwoord**.
+* Antwoorden die bijna gelijk zijn aan het goede antwoord (een tikfout, of "y" in plaats van "ij", zoals "Parys") staan er direct onder met **≈ lijkt op het goede antwoord**. Die keurt de app niet zelf goed; dat beslis jij.
+* In tv-modus ziet iedereen de antwoorden tijdens het nakijken, maar zonder namen.
+* Claude kan ook open vragen voorstellen: kies bij Vraagvorm "Alleen open vragen".
+
+**Afbeeldingen via een link (voor iedereen)**
+* Klik bij een vraag op **🖼️ Afbeelding via link** en plak de link van een afbeelding (klik met rechts op een afbeelding op internet en kies "Adres van afbeelding kopiëren").
+* Dit kost geen opslag en telt niet mee voor de downloadlimiet. Sommige websites staan het niet toe; dan zie je geen voorbeeld en kies je een andere link. Wikimedia Commons werkt meestal goed.
+
+**Zelf afbeeldingen uploaden (met toestemming)**
+* Uploaden staat standaard op slot. Een quizmaster vraagt toegang aan op de startpagina onder **🖼️ Afbeeldingen**, eventueel met een berichtje. De quizmaster ziet alleen "de beheerder", niet wie jij bent.
+* Afbeeldingen worden verkleind tot maximaal 1200 pixels en opgeslagen in normale of hoge kwaliteit. Bekijk het voorbeeld: kleine tekst kan onleesbaar worden.
+* Iedereen heeft standaard 10 MB voor al zijn quizzen samen. Op de startpagina zie je hoeveel je gebruikt en hoeveel afbeeldingen er ongeveer nog bij passen. Met **🧹 ongebruikte afbeeldingen weggooien** ruim je afbeeldingen op die in geen quiz meer staan.
+* Jij als eigenaar hebt geen limiet. Op je startpagina zie je hoeveel ruimte alle afbeeldingen van iedereen samen gebruiken en hoeveel er nog ongeveer in de database passen.
+* Zet je iemand weer op slot, dan kan diegene later opnieuw toegang aanvragen.
+* Een geüploade afbeelding wordt nooit gekopieerd. Kopieer je als beheerder een quiz, of haalt iemand een gedeelde quiz op met een deelcode, dan gebruikt de kopie dezelfde afbeelding. De app houdt bij welke quizzen een afbeelding gebruiken.
+* Een afbeelding verdwijnt pas als geen enkele quiz hem meer gebruikt: niet die van de maker en ook geen kopie bij iemand anders. Haalt de maker de afbeelding uit zijn quiz of verwijdert hij de quiz, dan blijft hij dus bestaan zolang een kopie hem nog gebruikt.
+* De ruimte telt per persoon alle geüploade afbeeldingen in zijn of haar quizzen, ook afbeeldingen in een quiz die je van iemand anders hebt gekregen. Elke afbeelding telt één keer, ook als hij in meerdere quizzen staat.
+* Verwijdert de maker zijn quiz, dan krijgt hij die ruimte terug. De afbeelding blijft bestaan zolang iemand anders hem nog in een quiz heeft, en telt dan alleen bij die ander.
+* Past een gedeelde quiz niet meer in je ruimte, dan zegt de app dat bij het ophalen.
+* Met **🗑️ Afbeeldingen uit zijn quizzen halen** op de beheerpagina haal je de afbeeldingen uit alle quizzen van één persoon. Afbeeldingen die anderen nog gebruiken blijven bestaan.
+* Afbeeldingen worden pas geladen als de vraag op het scherm komt, en elke telefoon laadt een afbeelding maar één keer.
+
+**Voor jou als beheerder: tabblad 🖼️ Afbeeldingen**
+* **📨 Aanvragen**: toestaan of afwijzen. Het aantal open aanvragen staat als rood getal op het tabblad.
+* **👤 Ruimte per quizmaster**: per persoon een balk met gebruik, het aantal afbeeldingen en de limiet. Je kunt de limiet aanpassen, uploaden weer op slot zetten (bestaande afbeeldingen blijven werken) of de afbeeldingen uit iemands quizzen halen. Met "Toegang geven" geef je iemand toegang zonder aanvraag.
+* **📶 Downloads door afbeeldingen**: een schatting per gespeelde quiz (afbeeldingen × aantal spelers + 1) en het totaal van vandaag tegenover de 360 MB per dag. Spellen die meer dan een kwart van de dag gebruiken krijgen een ⚠️. Proefrondes tellen niet mee.
+* De beheerpagina laadt zelf nooit de afbeeldingen, zodat het openen ervan geen download kost.
+* Goed om te weten: de limiet per persoon wordt in de app gecontroleerd, niet door de database zelf. Voor vrienden en familie is dat ruim voldoende; in het tabblad zie je altijd het echte gebruik.
