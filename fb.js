@@ -1,4 +1,4 @@
-import { firebaseConfig } from './config.js?v=20261218c';
+import { firebaseConfig } from './config.js?v=20261218d';
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js';
 import {
   getAuth, onAuthStateChanged, signInAnonymously, signInWithPopup, GoogleAuthProvider, signOut,

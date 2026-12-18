@@ -1,14 +1,14 @@
 import {
   configured, auth, r, get, set, update, remove, onValue, onAuthStateChanged, loginWithGoogle, signOut, serverTimestamp, serverNow,
-} from './fb.js?v=20261218c';
+} from './fb.js?v=20261218d';
 import {
   DIFFICULTIES, TYPES, SCORE_WHEN, SCORE_WHO, difficulty, newQuestion, changeType, list, cleanQuiz,
   validateQuiz, publicQuestion, answerLabel, answerKey, questionPoints, totals, ranking, parseImport, makePrompt,
   LANGUAGES, langName, translationStatus, TIMER_MODES, questionSeconds, isExact, roundName, AUTO_NEXT_SECONDS, revealData, buildReview, validTr, makeTranslatePrompt, translationItems, applyTranslations, ui, formatNumber,
-} from './logic.js?v=20261218c';
-import { h, mount, toast, notConfigured, podium, scoreboard, diffBadge, countdown, startTicker, reviewList } from './ui.js?v=20261218c';
-import qrcode from './qrcode.js?v=20261218c';
-import { tr, portalLang, startAutoTranslate, langSwitch } from './i18n.js?v=20261218c';
+} from './logic.js?v=20261218d';
+import { h, mount, toast, notConfigured, podium, scoreboard, diffBadge, countdown, startTicker, reviewList } from './ui.js?v=20261218d';
+import qrcode from './qrcode.js?v=20261218d';
+import { tr, portalLang, startAutoTranslate, langSwitch } from './i18n.js?v=20261218d';
 
 startAutoTranslate();
 const PT = () => ui(portalLang);
