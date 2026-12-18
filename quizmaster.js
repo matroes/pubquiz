@@ -1,16 +1,16 @@
 import {
   configured, auth, r, get, set, update, remove, onValue, onAuthStateChanged, loginWithGoogle, signOut, serverTimestamp, serverNow,
-} from './fb.js?v=20261218j';
+} from './fb.js?v=20261218k';
 import {
   DIFFICULTIES, TYPES, SCORE_WHEN, SCORE_WHO, difficulty, newQuestion, changeType, list, cleanQuiz,
   validateQuiz, publicQuestion, answerLabel, answerKey, questionPoints, totals, ranking, parseImport, makePrompt,
-  LANGUAGES, langName, translationStatus, TIMER_MODES, questionSeconds, isExact, roundName, AUTO_NEXT_SECONDS, revealData, buildReview, validTr, makeTranslatePrompt, translationItems, applyTranslations, ui, formatNumber,
-} from './logic.js?v=20261218j';
-import { h, mount, toast, notConfigured, podium, podiumAnnounce, confetti, lanternUid, revealOrder, scoreboard, diffBadge, countdown, startTicker, reviewList } from './ui.js?v=20261218j';
-import { THEMES, CUSTOM, resolveTheme, applyTheme, themeLabel } from './themes.js?v=20261218j';
-import { play, preview, SOUND_NAMES, setSound, soundOn } from './sounds.js?v=20261218j';
-import qrcode from './qrcode.js?v=20261218j';
-import { tr, portalLang, startAutoTranslate, langSwitch } from './i18n.js?v=20261218j';
+  LANGUAGES, langName, translationStatus, TIMER_MODES, questionSeconds, isExact, roundName, AUTO_NEXT_SECONDS, revealData, buildReview, roundMax, roundSpread, validTr, makeTranslatePrompt, translationItems, applyTranslations, ui, formatNumber,
+} from './logic.js?v=20261218k';
+import { h, mount, toast, notConfigured, podium, podiumAnnounce, confetti, lanternUid, revealOrder, scoreboard, diffBadge, countdown, startTicker, reviewList } from './ui.js?v=20261218k';
+import { THEMES, CUSTOM, resolveTheme, applyTheme, themeLabel } from './themes.js?v=20261218k';
+import { play, preview, SOUND_NAMES, setSound, soundOn } from './sounds.js?v=20261218k';
+import qrcode from './qrcode.js?v=20261218k';
+import { tr, portalLang, startAutoTranslate, langSwitch } from './i18n.js?v=20261218k';
 
 startAutoTranslate();
 const PT = () => ui(portalLang);
@@ -76,7 +76,7 @@ const tap = text => (isPhone ? text.replace(/Klik/g, 'Tik').replace(/klikt/g, 't
 const claudeLink = () => h('a', { href: 'https://claude.ai/new', target: '_blank', rel: 'noopener' }, isPhone ? 'de Claude-app of claude.ai' : 'claude.ai');
 function header(...extra) {
   return h('header', { class: 'top' },
-    h('h1', {}, '🍻 Quizmaster'),
+    h('h1', {}, '🍻 Quizmaster', currentView === 'game' && game?.test ? h('span', { class: 'test-badge' }, '🧪 Proef') : null),
     h('div', { class: 'top-actions' }, extra, langSwitch(h, () => location.reload()),
       user ? h('button', { class: 'ghost small', onclick: () => signOut(auth) }, 'Uitloggen') : null));
 }
@@ -273,6 +273,7 @@ function renderEditor() {
       h('label', {}, 'Naam van de quiz'),
       h('input', { class: 'title-input', value: edit.title, oninput: e => { edit.title = e.target.value; scheduleSave(); } }),
       h('p', { class: 'muted summary' }, summaryText()),
+      (() => { const sp = roundSpread(edit); return sp ? h('p', { class: 'warn-inline' }, `⚠️ Je rondes verschillen veel in punten (van ${sp.min} tot ${sp.max}). Speel je met een joker, dan is een grote ronde veel meer waard.`) : null; })(),
       h('p', { class: 'muted' }, 'Alles wordt automatisch opgeslagen. Je kunt deze pagina gewoon sluiten.')),
     themeCard(),
     translationCard(),
@@ -535,7 +536,9 @@ function showStart(id) {
   const quiz = cleanQuiz(quizzes[id] || {});
   const problems = validateQuiz(quiz);
   applyTheme(resolveTheme(quiz.theme));
-  const settings = { scoreWhen: 'round', scoreWho: 'all', timer: { mode: 'off', seconds: 30 }, showClosest: true, sounds: true };
+  const settings = { scoreWhen: 'round', scoreWho: 'all', timer: { mode: 'off', seconds: 30 }, showClosest: true, sounds: true, joker: false };
+  const spread = roundSpread(quiz);
+  let testCount = 6;
   const radios = (opts, key) => h('div', { class: 'radios' }, opts.map(o => h('label', { class: 'inline block' },
     h('input', { type: 'radio', name: key, checked: settings[key] === o.key, onchange: () => { settings[key] = o.key; } }), ' ', o.label)));
   mount(app, header(),
@@ -552,6 +555,11 @@ function showStart(id) {
       h('label', { class: 'inline' }, 'Standaard aantal seconden per vraag: ',
         h('input', { type: 'number', min: 5, max: 600, class: 'points', value: 30, oninput: e => { settings.timer.seconds = Math.max(5, Number(e.target.value) || 30); } })),
       h('p', { class: 'muted' }, `Een vraag met een eigen tijd (⏱ in de editor) gebruikt die tijd. Bij "vanzelf door" blijft het antwoord ${AUTO_NEXT_SECONDS} seconden in beeld. Aan het einde van elke ronde wacht de quiz altijd op jou.`),
+      h('h3', {}, '🃏 Joker'),
+      h('label', { class: 'inline block' },
+        h('input', { type: 'checkbox', onchange: e => { settings.joker = e.target.checked; } }), ' Spelen met een joker'),
+      h('p', { class: 'muted' }, 'Elke speler krijgt één joker per quiz. Voor het begin van een ronde kiest een speler op zijn telefoon of hij hem inzet: dan tellen zijn punten in die ronde dubbel. Op het rondescherm en op de tv zie je wie zijn joker heeft ingezet.'),
+      spread ? h('p', { class: 'warn-inline' }, `⚠️ Je rondes verschillen veel in punten (van ${spread.min} tot ${spread.max}). Met een joker is een grote ronde dan veel meer waard. Spelers zien op het rondescherm hoeveel punten er te verdienen zijn.`) : null,
       h('h3', {}, '📺 Op de tv'),
       h('label', { class: 'inline block' },
         h('input', { type: 'checkbox', checked: true, onchange: e => { settings.showClosest = e.target.checked; } }),
@@ -566,12 +574,20 @@ function showStart(id) {
       h('p', { class: 'muted' }, 'Aan het einde ziet iedereen altijd het podium. Jij kunt tijdens de quiz altijd stiekem de stand bekijken.'),
       h('p', { class: 'muted' }, 'Na het openen krijg je een code en een QR-code. Zet dat scherm op de tv of laat het zien, dan kunnen spelers meedoen.'),
       h('p', { class: 'tv-hint' }, '📺 Tip: speel op de tv voor de beste sfeer. Sluit je laptop aan met een HDMI-kabel of cast het tabblad, en klik tijdens de quiz op "📺 Tv-modus".'),
-      h('button', { class: 'big', disabled: problems.length ? true : null, onclick: () => startGame(quiz, settings, id) }, 'Quiz openen voor spelers')));
+      h('button', { class: 'big', disabled: problems.length ? true : null, onclick: () => startGame(quiz, settings, id) }, 'Quiz openen voor spelers'),
+      h('div', { class: 'test-box' },
+        h('h3', {}, '🧪 Proefmodus'),
+        h('p', { class: 'muted' }, 'Speel de quiz eerst zelf door met nep-spelers die vanzelf antwoorden. Zo zie je hoe alles werkt, tot en met het podium en de rode lantaarn. Een proefronde telt niet mee in het logboek. Je kunt ook zelf meedoen met je telefoon.'),
+        h('label', { class: 'inline' }, 'Aantal testspelers: ',
+          h('input', { type: 'number', min: 1, max: 20, value: 6, class: 'points', oninput: e => { testCount = Math.min(20, Math.max(1, Number(e.target.value) || 6)); } })),
+        h('button', { class: 'ghost', disabled: problems.length ? true : null, onclick: () => startGame(quiz, settings, id, testCount) }, '🧪 Start proefronde'))));
 }
 
 const SOUND_LABELS = { question: '🔔 Nieuwe vraag', tick: '⏱ Laatste 5 seconden', timeUp: '⏰ Tijd om', reveal: '🥁 Antwoord', roundEnd: '🎵 Einde ronde', lantern: '🏮 Rode lantaarn', place: '🥉 Podiumplek', fanfare: '🏆 Winnaar' };
+const BOT_NAMES = ['🤖 Anna', '🤖 Bram', '🤖 Chantal', '🤖 Daan', '🤖 Eva', '🤖 Freek', '🤖 Gijs', '🤖 Hanna', '🤖 Ilse', '🤖 Joost',
+  '🤖 Kim', '🤖 Lars', '🤖 Mila', '🤖 Noah', '🤖 Olga', '🤖 Pim', '🤖 Quinty', '🤖 Ruben', '🤖 Saar', '🤖 Teun'];
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-async function startGame(quiz, settings, quizId = '') {
+async function startGame(quiz, settings, quizId = '', test = 0) {
   let code;
   for (let i = 0; i < 10; i++) {
     code = Array.from({ length: 4 }, () => CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)]).join('');
@@ -580,17 +596,18 @@ async function startGame(quiz, settings, quizId = '') {
   const rounds = quiz.rounds.filter(rd => rd.questions.length);
   const playQuiz = { title: quiz.title, baseLang: quiz.baseLang || 'nl', languages: quiz.languages || [], rounds };
   await set(r(`hosts/${user.uid}/games/${code}`), playQuiz);
-  const logId = Date.now().toString(36) + code;
-  try {
+  const logId = test ? '' : Date.now().toString(36) + code;
+  if (!test) try {
     await set(r(`gamelog/${logId}`), { host: user.uid, hostName: user.displayName || '', quizId, title: quiz.title, code, started: Date.now(), questions: rounds.reduce((n, rd) => n + rd.questions.length, 0) });
   } catch { /* logging is optional */ }
   await set(r(`games/${code}`), {
-    host: user.uid, title: quiz.title, created: Date.now(), settings, logId, theme: resolveTheme(quiz.theme),
+    host: user.uid, title: quiz.title, created: Date.now(), settings, logId, theme: resolveTheme(quiz.theme), test: test ? true : null,
+    players: test ? Object.fromEntries(BOT_NAMES.slice(0, test).map((n, i) => [`bot_${i + 1}`, { name: n }])) : null,
     baseLang: quiz.baseLang || 'nl', languages: quiz.languages || [],
     structure: rounds.map(rd => {
       const tr = {};
       Object.entries(rd.tr || {}).forEach(([l, t]) => { if (t && t.title && t.src === rd.title) tr[l] = t.title; });
-      return { title: rd.title || '', count: rd.questions.length, tr };
+      return { title: rd.title || '', count: rd.questions.length, max: roundMax(rd), tr };
     }),
     state: { phase: 'lobby', r: 0, q: 0, key: '' },
   });
@@ -642,11 +659,16 @@ const playerCount = () => Object.keys(players()).length;
 const cur = () => playQuiz.rounds[game.state.r].questions[game.state.q];
 
 function currentTotals(lastR, lastQ) {
-  return totals(playQuiz, game.answers, lastR, lastQ, players());
+  return totals(playQuiz, game.answers, lastR, lastQ, players(), game.jokers || {});
 }
 
 function publishScores(lastR, lastQ, label) {
   return { scores: currentTotals(lastR, lastQ), scoresLabel: label };
+}
+
+// The round screen before every round (also round 1): topic, number of questions, max points, and the joker moment.
+async function goRoundIntro(ri) {
+  await update(r(`games/${gameCode}`), { state: { phase: 'roundIntro', r: ri, q: 0, key: '' }, current: null, reveal: null });
 }
 
 async function goQuestion(ri, qi) {
@@ -705,6 +727,7 @@ async function revealAnswer() {
   const upd = { 'state/phase': 'reveal' };
   if (game.settings.scoreWhen === 'question') {
     reveal.pts = questionPoints(q, (game.answers || {})[answerKey(ri, qi)]);
+    Object.keys(reveal.pts).forEach(u => { if ((game.jokers || {})[u] === ri) reveal.pts[u] *= 2; });
     Object.assign(upd, publishScores(ri, qi, `Na ronde ${ri + 1}, vraag ${qi + 1}`));
   }
   upd.reveal = reveal;
@@ -721,7 +744,7 @@ async function next() {
 
 async function nextRound() {
   const ri = game.state.r;
-  if (ri + 1 < playQuiz.rounds.length) return goQuestion(ri + 1, 0);
+  if (ri + 1 < playQuiz.rounds.length) return goRoundIntro(ri + 1);
   const lastR = playQuiz.rounds.length - 1;
   const lastQ = playQuiz.rounds[lastR].questions.length - 1;
   const scores = currentTotals(lastR, lastQ);
@@ -765,6 +788,7 @@ document.addEventListener('keydown', e => {
 // Sound effects follow what happens in the game. The first render after (re)loading stays silent.
 let lastSoundSig = null;
 let lastPlayers = 0;
+let lastJokers = 0;
 let lastTick = null;
 let lastStep = null;
 let soundInit = false;
@@ -780,6 +804,7 @@ function gameSounds() {
     else if (st.phase === 'locked') play('timeUp');
     else if (st.phase === 'reveal') play('reveal');
     else if (st.phase === 'roundEnd') play('roundEnd');
+    else if (st.phase === 'roundIntro') play('place');
     else if (st.phase === 'final') play('drum');
   } else if (st.phase === 'final' && step !== lastStep && step > 0) {
     const rows = list(game.final);
@@ -791,6 +816,9 @@ function gameSounds() {
     else play('tick');
   }
   if (st.phase === 'lobby' && n > lastPlayers) play('join');
+  const nj = Object.keys(game.jokers || {}).length;
+  if (st.phase === 'roundIntro' && nj > lastJokers) play('join');
+  lastJokers = nj;
   if (st.phase === 'final' && step >= list(game.final).length && lastStep !== null && lastStep < step) confetti();
   lastSoundSig = sig; lastPlayers = n; lastStep = step;
 }
@@ -803,14 +831,98 @@ setInterval(() => {
   if (left > 0 && left <= 5 && k !== lastTick) { lastTick = k; play('tick', false, left); }
 }, 200);
 
+function jokerLine(ri) {
+  if (!game.settings.joker) return null;
+  const names = Object.entries(game.jokers || {}).filter(([u, r]) => r === ri && players()[u]).map(([u]) => players()[u].name);
+  return names.length ? h('p', { class: 'joker-line', 'data-notr': '' }, `🃏 ${names.join(', ')}`) : null;
+}
+
+// Bar chart of the chosen answers. Only for the quizmaster: hidden in TV mode, so it doesn't spoil anything.
+function answerBars(q, answers) {
+  if (q.type === 'estimate') return null;
+  const opts = q.type === 'mc' ? list(q.options).map((o, i) => [i, `${'ABCDEF'[i]}. ${o}`]) : [[true, tr('Waar')], [false, tr('Niet waar')]];
+  const counts = opts.map(([v]) => Object.values(answers).filter(a => a === v).length);
+  const max = Math.max(1, ...counts);
+  return h('div', { class: 'bars host-only', 'data-notr': '' },
+    h('div', { class: 'muted small' }, tr('📊 Gekozen antwoorden (alleen voor jou)')),
+    opts.map(([v, label], i) => h('div', { class: 'bar-row' + (v === q.answer ? ' correct' : '') },
+      h('span', { class: 'bar-label' }, label),
+      h('span', { class: 'bar-track' }, h('span', { class: 'bar-fill', style: `width:${Math.round(counts[i] / max * 100)}%` })),
+      h('span', { class: 'bar-count' }, String(counts[i])))));
+}
+
+function playerChip(u, p) {
+  return h('span', { class: 'chip manage' + (u.startsWith('bot_') ? ' bot' : '') }, p.name,
+    h('button', { class: 'chip-btn host-only', title: tr('Naam veranderen'), onclick: () => renamePlayer(u, p.name) }, '✏️'),
+    h('button', { class: 'chip-btn host-only', title: tr('Verwijderen'), onclick: () => removePlayer(u, p.name) }, '✕'));
+}
+
+async function renamePlayer(u, name) {
+  const n = (prompt(tr('Nieuwe naam voor') + ` ${name}:`, name) || '').trim().slice(0, 24);
+  if (!n || n === name) return;
+  await update(r(`games/${gameCode}/players/${u}`), { name: n });
+}
+
+async function removePlayer(u, name) {
+  if (!confirm(tr('Deze speler uit de quiz halen?') + ` (${name})`)) return;
+  await update(r(`games/${gameCode}`), { [`players/${u}`]: null, [`jokers/${u}`]: null, [`kicked/${u}`]: true });
+}
+
 async function setPodiumStep(step) {
   await update(r(`games/${gameCode}`), { podiumStep: step });
+}
+
+// Test players ("bots") in test mode: they answer by themselves, some better than others,
+// so you see every situation (podium, ties, red lantern). They sometimes play their joker too.
+const botPlanned = new Set();
+function runBots() {
+  if (!game.test) return;
+  const st = game.state;
+  const bots = Object.keys(players()).filter(u => u.startsWith('bot_')).sort();
+  if (st.phase === 'question') {
+    const q = cur();
+    const maxWait = st.duration ? Math.max(1, Math.min(st.duration - 1, 8)) : 6;
+    bots.forEach((u, i) => {
+      const k = st.key + u;
+      if (botPlanned.has(k) || (game.answers?.[st.key] || {})[u] !== undefined) return;
+      botPlanned.add(k);
+      const skill = 0.85 - 0.7 * (i / Math.max(1, bots.length - 1));
+      setTimeout(() => {
+        if (game?.state?.phase !== 'question' || game.state.key !== st.key || !players()[u]) return;
+        let v;
+        if (q.type === 'mc') {
+          const n = list(q.options).length;
+          v = Math.random() < skill ? q.answer : Math.floor(Math.random() * n);
+        } else if (q.type === 'tf') v = Math.random() < skill ? q.answer : !q.answer;
+        else {
+          const target = Number(q.answer) || 0;
+          const spread = (1 - skill) * 0.8 + 0.05;
+          v = Math.round(target * (1 + (Math.random() * 2 - 1) * spread) * 10) / 10;
+          if (Math.random() < skill * 0.15) v = target;
+        }
+        set(r(`games/${gameCode}/answers/${st.key}/${u}`), v).catch(() => {});
+      }, 600 + Math.random() * maxWait * 1000);
+    });
+  } else if (st.phase === 'roundIntro' && game.settings.joker) {
+    const lastRound = st.r === (game.structure || []).length - 1;
+    bots.forEach(u => {
+      const k = 'j' + st.r + u;
+      if (botPlanned.has(k) || (game.jokers || {})[u] !== undefined) return;
+      botPlanned.add(k);
+      if (Math.random() < (lastRound ? 1 : 0.35)) {
+        setTimeout(() => {
+          if (game?.state?.phase === 'roundIntro' && game.state.r === st.r && players()[u]) update(r(`games/${gameCode}/jokers`), { [u]: st.r }).catch(() => {});
+        }, 500 + Math.random() * 2500);
+      }
+    });
+  }
 }
 
 function renderGame() {
   const st = game.state;
   applyTheme(game.theme);
   gameSounds();
+  runBots();
   syncTimers();
   startTicker(serverNow);
   const s = game.structure || [];
@@ -825,7 +937,9 @@ function renderGame() {
   const whoBox = answersNow ? h('details', { class: 'card host-only who', open: whoOpen ? true : null, ontoggle: e => { whoOpen = e.target.open; } },
     h('summary', {}, h('strong', {}, '👥 Wie heeft geantwoord?'), ` ${Object.keys(answersNow).length}/${playerCount()}`),
     h('ul', { class: 'who-list', 'data-notr': '' }, Object.entries(players()).sort((a, b) => a[1].name.localeCompare(b[1].name)).map(([u, p]) =>
-      h('li', { class: answersNow[u] !== undefined ? 'yes' : 'no' }, answersNow[u] !== undefined ? '✅ ' : '⏳ ', p.name)))) : null;
+      h('li', { class: answersNow[u] !== undefined ? 'yes' : 'no' }, answersNow[u] !== undefined ? '✅ ' : '⏳ ', p.name, (game.jokers || {})[u] === st.r ? ' 🃏' : '',
+        h('button', { class: 'chip-btn', title: tr('Naam veranderen'), onclick: () => renamePlayer(u, p.name) }, '✏️'),
+        h('button', { class: 'chip-btn', title: tr('Verwijderen'), onclick: () => removePlayer(u, p.name) }, '✕'))))) : null;
   const tvBtn = [h('button', { class: 'ghost small keep-tv', title: tr('Geluid aan/uit'), onclick: () => { setSound(!soundOn()); renderGame(); } }, soundOn() ? '🔊' : '🔇'),
     h('button', { class: 'ghost small tv-toggle', onclick: toggleTv }, tvMode ? '✕ Tv-modus uit' : '📺 Tv-modus')];
   const peekBox = h('div', { class: 'card peek host-only' },
@@ -847,8 +961,22 @@ function renderGame() {
           h('p', {}, 'en vul deze code in:'),
           h('div', { class: 'code' }, gameCode))),
       h('h3', {}, `${ps.length} speler(s)`),
-      h('div', { class: 'chips', 'data-notr': '' }, ps.map(p => h('span', { class: 'chip' }, p.name))),
-      h('button', { class: 'big', 'data-primary': '', disabled: ps.length ? null : true, onclick: () => goQuestion(0, 0) }, 'Start de quiz'));
+      h('div', { class: 'chips', 'data-notr': '' }, Object.entries(players()).map(([u, p]) => playerChip(u, p))),
+      ps.length ? h('p', { class: 'muted host-only' }, 'Klik op ✏️ om een naam te veranderen of op ✕ om iemand te verwijderen.') : null,
+      game.settings.joker ? h('p', { class: 'joker-note' }, '🃏 Deze quiz heeft een joker. Voor elke ronde kiezen spelers of ze hem inzetten: dan tellen hun punten in die ronde dubbel. Eén keer per quiz.') : null,
+      h('button', { class: 'big', 'data-primary': '', disabled: ps.length ? null : true, onclick: () => goRoundIntro(0) }, 'Start de quiz'));
+  } else if (st.phase === 'roundIntro') {
+    const rs = s[st.r] || {};
+    const jk = Object.entries(game.jokers || {}).filter(([u, ri]) => ri === st.r && players()[u]);
+    body = h('div', { class: 'card center stage round-intro' },
+      h('div', { class: 'muted' }, `Ronde ${st.r + 1} van ${s.length}`),
+      h('h2', { class: 'round-title', 'data-notr': '' }, roundName(rs.title) || `Ronde ${st.r + 1}`),
+      h('p', { class: 'round-meta' }, `${rs.count} vragen · maximaal ${rs.max ?? '?'} punten`),
+      game.settings.joker ? h('div', { class: 'joker-box' },
+        h('p', {}, '🃏 Spelers kunnen nu op hun telefoon hun joker inzetten. Hun punten in deze ronde tellen dan dubbel.'),
+        jk.length ? h('div', { class: 'chips', 'data-notr': '' }, jk.map(([u]) => h('span', { class: 'chip joker' }, '🃏 ', players()[u].name)))
+          : h('p', { class: 'muted' }, 'Nog niemand heeft zijn joker ingezet.')) : null,
+      h('button', { class: 'big', 'data-primary': '', onclick: () => goQuestion(st.r, 0) }, `Start ronde ${st.r + 1}`));
   } else if (st.phase === 'question' || st.phase === 'locked' || st.phase === 'reveal') {
     const q = cur();
     const answers = (game.answers || {})[st.key] || {};
@@ -860,6 +988,7 @@ function renderGame() {
         h('span', { class: 'muted' }, `${[`Ronde ${st.r + 1}`, roundName(s[st.r]?.title)].filter(Boolean).join(': ')} · Vraag ${st.q + 1}/${s[st.r]?.count}`),
         h('span', {}, diffBadge(difficulty(q.difficulty)), ` ${q.points} pnt`)),
       h('h2', { class: 'qtext', 'data-notr': '' }, q.text),
+      jokerLine(st.r),
       q.type === 'mc' ? h('ol', { class: 'host-opts', type: 'A', 'data-notr': '' }, list(q.options).map((o, i) =>
         h('li', { class: st.phase === 'reveal' && i === q.answer ? 'correct' : '' }, o))) : null,
       q.type === 'tf' ? h('p', { class: 'muted' }, 'Waar of niet waar?') : null,
@@ -874,6 +1003,7 @@ function renderGame() {
         : h('div', {},
           h('div', { class: 'reveal' }, h('div', { class: 'muted' }, 'Het juiste antwoord'), h('div', { class: 'big-answer', 'data-notr': '' }, answerLabel(q, q.answer, playQuiz.baseLang))),
           q.explanation ? h('p', { class: 'explanation', 'data-notr': '' }, '💡 ', q.explanation) : null,
+          answerBars(q, answers),
           h('p', { class: 'muted' + (q.type === 'estimate' && game.settings.showClosest !== false ? '' : ' host-only') }, q.type === 'estimate'
             ? `${isExact(q, answers) ? 'Exact goed' : 'Dichtstbij'}: ${Object.keys(pts).map(u => `${players()[u]?.name} (${answerLabel(q, answers[u], playQuiz.baseLang)})`).join(', ') || 'niemand'}`
             : `${right} van ${answered} hadden het goed`),

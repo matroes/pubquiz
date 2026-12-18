@@ -1,7 +1,7 @@
-import { configured, auth, r, get, set, onValue, onAuthStateChanged, signInAnonymously, serverNow } from './fb.js?v=20261218j';
-import { difficulty, list, ranking, formatNumber, localQuestion, langName, ui, roundName } from './logic.js?v=20261218j';
-import { h, mount, toast, notConfigured, podium, podiumAnnounce, confetti, scoreboard, countdown, startTicker, reviewList } from './ui.js?v=20261218j';
-import { applyTheme } from './themes.js?v=20261218j';
+import { configured, auth, r, get, set, update, onValue, onAuthStateChanged, signInAnonymously, serverNow } from './fb.js?v=20261218k';
+import { difficulty, list, ranking, formatNumber, localQuestion, langName, ui, roundName } from './logic.js?v=20261218k';
+import { h, mount, toast, notConfigured, podium, podiumAnnounce, confetti, scoreboard, countdown, startTicker, reviewList } from './ui.js?v=20261218k';
+import { applyTheme } from './themes.js?v=20261218k';
 
 const app = document.getElementById('app');
 let uid = null;
@@ -84,6 +84,11 @@ async function join(c, name, rejoin) {
     if (rejoin) return showJoin(new URLSearchParams(location.search).get('code') || '');
     return toast(T().badCode, 'err');
   }
+  if ((await get(r(`games/${c}/kicked/${uid}`))).exists()) {
+    localStorage.removeItem('player_' + uid);
+    showJoin('');
+    return toast(T().kicked, 'err');
+  }
   try {
     await set(r(`games/${c}/players/${uid}`), { name });
   } catch (e) { return toast(e.message, 'err'); }
@@ -95,6 +100,7 @@ async function join(c, name, rejoin) {
   unsub = onValue(r(`games/${c}`), snap => {
     game = snap.val();
     if (!game) { localStorage.removeItem('player_' + uid); showJoin(''); toast(T().closed); return; }
+    if (game.kicked?.[uid] || !game.players?.[uid]) { localStorage.removeItem('player_' + uid); showJoin(''); toast(T().kicked, 'err'); return; }
     if (first) {
       first = false;
       const langs = [game.baseLang || 'nl', ...list(game.languages)];
@@ -102,7 +108,7 @@ async function join(c, name, rejoin) {
     }
     // Only redraw when something this player sees changed (keeps the keyboard open while others answer).
     const st = game.state || {};
-    const sig = JSON.stringify([lang, game.title, st, game.current, game.reveal, game.scores, game.final, game.review, game.podiumStep, game.theme,
+    const sig = JSON.stringify([lang, game.title, st, game.current, game.reveal, game.scores, game.final, game.review, game.podiumStep, game.theme, game.jokers, game.test,
       st.phase === 'lobby' ? game.players : game.players?.[uid], game.answers?.[st.key]?.[uid]]);
     if (sig === lastSig) return;
     lastSig = sig;
@@ -113,6 +119,13 @@ async function join(c, name, rejoin) {
     lastStep = step;
     render();
   });
+}
+
+async function playJoker() {
+  const t = T();
+  if (!confirm(t.jokerConfirm)) return;
+  if (game.state?.phase !== 'roundIntro') return toast(t.jokerTooLate, 'err');
+  try { await update(r(`games/${code}/jokers`), { [uid]: game.state.r }); } catch (e) { toast(t.jokerTooLate, 'err'); }
 }
 
 function leave() {
@@ -173,7 +186,7 @@ function render() {
   const st = game.state;
   applyTheme(game.theme);
   const s = game.structure || [];
-  const head = h('header', { class: 'top' }, h('h1', {}, '🍻 ', game.title),
+  const head = h('header', { class: 'top' }, h('h1', {}, '🍻 ', game.title, game.test ? h('span', { class: 'test-badge' }, t.test) : null),
     h('div', { class: 'top-actions' }, langSelect(), h('span', { class: 'chip' }, me()), h('button', { class: 'ghost small', onclick: leave }, t.leave)));
   let body;
   if (st.phase === 'lobby') {
@@ -181,7 +194,23 @@ function render() {
       h('h2', {}, `${t.hi} ${me()}! 👋`),
       h('p', {}, t.waitStart),
       langPills(),
+      game.settings.joker ? h('p', { class: 'joker-note' }, t.jokerLobby) : null,
       h('div', { class: 'chips' }, Object.values(game.players || {}).map(p => h('span', { class: 'chip' }, p.name))));
+  } else if (st.phase === 'roundIntro') {
+    const rs = (game.structure || [])[st.r] || {};
+    const used = (game.jokers || {})[uid];
+    const jk = Object.entries(game.jokers || {}).filter(([u, ri]) => ri === st.r && game.players?.[u]).map(([u]) => game.players[u].name);
+    body = h('div', { class: 'card center round-intro' },
+      h('div', { class: 'muted' }, `${t.round} ${st.r + 1}/${(game.structure || []).length}`),
+      h('h2', { class: 'round-title' }, roundTitle(st.r) || `${t.round} ${st.r + 1}`),
+      h('p', { class: 'round-meta' }, `${rs.count} ${t.questions} · ${t.maxPts.replace('{n}', rs.max ?? '?')}`),
+      game.settings.joker ? h('div', { class: 'joker-box' },
+        h('h3', {}, t.jokerTitle),
+        used === st.r ? h('p', { class: 'joker-active' }, t.jokerActive)
+          : used !== undefined ? h('p', { class: 'muted' }, t.jokerUsed.replace('{n}', used + 1))
+            : [h('p', {}, t.jokerExplain), h('button', { class: 'big joker-btn', onclick: playJoker }, t.jokerPlay)],
+        h('p', { class: 'muted small' }, jk.length ? `${t.jokersPlayed} ${jk.map(n => '🃏 ' + n).join(', ')}` : t.jokerNone)) : null,
+      h('p', { class: 'muted' }, t.waitRound));
   } else if ((st.phase === 'question' || st.phase === 'locked' || st.phase === 'reveal') && game.current) {
     const q = localQuestion(game.current, lang);
     const mine = game.answers?.[st.key]?.[uid];

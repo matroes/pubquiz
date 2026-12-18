@@ -172,3 +172,20 @@ Op `https://matroes.github.io/pubquiz/beheer.html` zie je wie er inlogt, welke q
 **Geluid:** op het startscherm van de quiz staat het vinkje **🔊 Geluiden**. Tijdens de quiz zet je het geluid aan of uit met de knop 🔊 bovenaan. Het geluid komt uit je laptop, of uit de tv als je laptop daarop is aangesloten. Klik één keer ergens op de pagina voordat de quiz begint, anders laat de browser nog geen geluid toe. Onder **🎧 Geluiden testen** op het startscherm kun je alle geluiden alvast beluisteren.
 
 **De uitslag onthullen:** na de laatste ronde klik je op **🏆 Naar de uitslag**. Druk daarna steeds op de **spatiebalk** (of klik op **Onthullen** / **Volgende**). Eerst verschijnt de rode lantaarn met applaus, daarna de rest van de lijst, en dan plek 3, 2 en 1 met confetti. Met **⏩ Alles tonen** sla je de spanning over. De spelers zien alles tegelijk op hun telefoon.
+
+## Rondescherm, joker, spelers beheren en proefmodus (versie 3)
+
+**Let op:** bij deze versie horen nieuwe databaseregels. Vervang in Firebase bij **Realtime Database > Rules** de tekst door de inhoud van `database.rules.json` en klik op **Publish**.
+
+**Rondescherm:** voor elke ronde, ook de eerste, zie je het onderwerp van de ronde, het aantal vragen en het maximale aantal punten. Druk op de spatiebalk of klik op **Start ronde** om te beginnen.
+
+**Joker 🃏:** zet op het startscherm het vinkje **Spelen met een joker** aan.
+* Elke speler heeft één joker per quiz. Op het rondescherm kan een speler op zijn telefoon **🃏 Zet mijn joker in** kiezen. Zijn punten in die ronde tellen dan dubbel.
+* Wie zijn joker heeft ingezet, zie je op het rondescherm en tijdens de vragen van die ronde. Spelers zien het ook.
+* Verschillen je rondes veel in punten, dan waarschuwt de editor je.
+
+**Spelers beheren:** klik in de lobby bij een naam op ✏️ om de naam te veranderen, of op ✕ om iemand te verwijderen. Tijdens de quiz kan dat in het lijstje **👥 Wie heeft geantwoord?**. Een verwijderde speler kan niet opnieuw meedoen met dezelfde telefoon.
+
+**Staafgrafiek:** bij het antwoord zie jij hoeveel spelers elk antwoord kozen. In tv-modus is hij verborgen.
+
+**Proefmodus 🧪:** op het startscherm kies je het aantal testspelers en klik je op **🧪 Start proefronde**. De testspelers (🤖) antwoorden vanzelf, sommige goed en sommige slecht, en zetten soms hun joker in. Zo zie je alles, tot en met het podium en de rode lantaarn. Je kunt ook zelf meedoen met je telefoon. Een proefronde telt niet mee in het logboek.

@@ -1,10 +1,10 @@
 import {
   configured, auth, r, get, set, update, remove, onAuthStateChanged, loginWithGoogle, signOut,
-} from './fb.js?v=20261218j';
-import { list } from './logic.js?v=20261218j';
-import { h, mount, toast, notConfigured } from './ui.js?v=20261218j';
-import { tr, startAutoTranslate, langSwitch } from './i18n.js?v=20261218j';
-import { firebaseConfig } from './config.js?v=20261218j';
+} from './fb.js?v=20261218k';
+import { list } from './logic.js?v=20261218k';
+import { h, mount, toast, notConfigured } from './ui.js?v=20261218k';
+import { tr, startAutoTranslate, langSwitch } from './i18n.js?v=20261218k';
+import { firebaseConfig } from './config.js?v=20261218k';
 
 startAutoTranslate();
 const app = document.getElementById('app');

@@ -35,7 +35,7 @@
         ".write": "auth != null && auth.provider !== 'anonymous' && ((!data.exists() && newData.child('host').val() === auth.uid && !root.child('blocked/' + auth.uid).exists()) || data.child('host').val() === auth.uid)",
         "players": {
           "$pid": {
-            ".write": "auth != null && auth.uid === $pid && data.parent().parent().child('host').exists()",
+            ".write": "auth != null && auth.uid === $pid && data.parent().parent().child('host').exists() && !data.parent().parent().child('kicked/' + $pid).exists()",
             ".validate": "newData.hasChildren(['name']) && newData.child('name').isString() && newData.child('name').val().length > 0 && newData.child('name').val().length <= 24"
           }
         },
@@ -45,6 +45,12 @@
               ".write": "auth != null && auth.uid === $pid && data.parent().parent().parent().child('players/' + $pid).exists() && data.parent().parent().parent().child('state/phase').val() === 'question' && data.parent().parent().parent().child('state/key').val() === $key",
               ".validate": "newData.isNumber() || newData.isBoolean()"
             }
+          }
+        },
+        "jokers": {
+          "$pid": {
+            ".write": "auth != null && auth.uid === $pid && !data.exists() && data.parent().parent().child('players/' + $pid).exists() && data.parent().parent().child('settings/joker').val() === true && data.parent().parent().child('state/phase').val() === 'roundIntro'",
+            ".validate": "newData.isNumber() && newData.val() === data.parent().parent().child('state/r').val()"
           }
         }
       }

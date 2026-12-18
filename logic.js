@@ -143,15 +143,31 @@ export function questionPoints(q, answers) {
 }
 
 // Totals for all questions up to and including (lastR, lastQ).
-export function totals(quiz, allAnswers, lastR, lastQ, players = {}) {
+// A joker (jokers[uid] = round index) doubles that player's points in that round.
+// Players who were removed by the quizmaster no longer count.
+export function totals(quiz, allAnswers, lastR, lastQ, players = {}, jokers = {}) {
   const t = {};
+  const only = Object.keys(players || {}).length ? players : null;
   Object.keys(players || {}).forEach(u => { t[u] = 0; });
   list(quiz.rounds).forEach((round, r) => list(round.questions).forEach((q, qi) => {
     if (r > lastR || (r === lastR && qi > lastQ)) return;
     const pts = questionPoints(q, (allAnswers || {})[answerKey(r, qi)]);
-    Object.entries(pts).forEach(([u, p]) => { t[u] = (t[u] || 0) + p; });
+    Object.entries(pts).forEach(([u, p]) => {
+      if (only && !only[u]) return;
+      t[u] = (t[u] || 0) + p * ((jokers || {})[u] === r ? 2 : 1);
+    });
   }));
   return t;
+}
+
+export const roundMax = round => list(round.questions).reduce((a, q) => a + (Number(q.points) || 0), 0);
+
+// Rounds that differ a lot in points make the joker unfair: warn when the biggest round is worth 2x the smallest.
+export function roundSpread(quiz) {
+  const maxes = list(quiz.rounds).filter(r => list(r.questions).length).map(roundMax);
+  if (maxes.length < 2) return null;
+  const min = Math.min(...maxes), max = Math.max(...maxes);
+  return max >= 2 * Math.max(1, min) ? { min, max } : null;
 }
 
 // [{uid, name, score, rank}] sorted; equal scores share a rank.
@@ -427,6 +443,14 @@ const UI = {
     roundEnd: 'Einde van ronde', secret: 'De stand blijft geheim tot het einde 🤫', waitNext: 'Wacht op de volgende ronde…',
     timeUp: '⏰ De tijd is om!', secondsLeft: 'sec', review: '📋 Alle vragen en antwoorden', rightBy: 'Goed', nobody: 'niemand', exact: 'Exact goed', closest: 'Dichtstbij', estimateRule: 'Exact goed? Dan krijg je de punten. Heeft niemand het exact, dan krijgt wie het dichtstbij zit de punten (bij gelijke afstand iedereen).', chooseLang: '🌍 Kies je taal',
     final: '🏁 Eindstand', yourScore: 'Jouw score', points: 'punten', standings: 'Stand', waiting: 'Even wachten…', lantern: 'Rode lantaarn',
+    questions: 'vragen', maxPts: 'maximaal {n} punten', jokerTitle: '🃏 Joker',
+    jokerExplain: 'Zet je joker in en je punten in deze ronde tellen dubbel. Je hebt er maar één per quiz, dus kies slim!',
+    jokerPlay: '🃏 Zet mijn joker in voor deze ronde', jokerConfirm: 'Weet je het zeker? Je kunt je joker maar één keer gebruiken.',
+    jokerActive: '🃏 Je joker is ingezet voor deze ronde: dubbele punten!', jokerUsed: 'Je joker is al gebruikt in ronde {n}.',
+    jokersPlayed: 'Joker ingezet door:', jokerNone: 'Nog niemand heeft zijn joker ingezet.',
+    jokerLobby: 'Deze quiz heeft een joker 🃏. Voor elke ronde kies je of je hem inzet: dan tellen je punten in die ronde dubbel. Je hebt er één per quiz.',
+    jokerTooLate: 'De ronde is al begonnen.', waitRound: 'Wacht tot de quizmaster de ronde start…',
+    kicked: 'De quizmaster heeft je uit de quiz gehaald.', test: '🧪 Proef',
     revealIntro: '🥁 En dan nu… de uitslag!', lanternCheer: '🏮 Een groot applaus voor onze rode lantaarn: {name}! 👏 Volgende keer beter!', place: 'Plaats', winner: '🏆 De winnaar is… {name}!', watchScreen: 'Kijk naar het scherm! 👀',
     badCode: 'Deze code bestaat niet (meer). Kijk nog eens goed.', fillCode: 'Vul de code van 4 tekens in.', fillName: 'Vul je naam in.', fillNumber: 'Vul een getal in.',
     closed: 'De quizmaster heeft de quiz afgesloten.', sendFail: 'Antwoord kwam niet aan. Probeer opnieuw.',
@@ -441,6 +465,14 @@ const UI = {
     roundEnd: 'End of round', secret: 'The scores stay secret until the end 🤫', waitNext: 'Waiting for the next round…',
     timeUp: "⏰ Time's up!", secondsLeft: 'sec', review: '📋 All questions and answers', rightBy: 'Correct', nobody: 'nobody', exact: 'Spot on', closest: 'Closest', estimateRule: 'Exactly right? You get the points. If nobody is exact, whoever is closest gets the points (ties all score).', chooseLang: '🌍 Choose your language',
     final: '🏁 Final standings', yourScore: 'Your score', points: 'points', standings: 'Standings', waiting: 'Please wait…', lantern: 'Red lantern',
+    questions: 'questions', maxPts: 'up to {n} points', jokerTitle: '🃏 Joker',
+    jokerExplain: 'Play your joker and your points in this round count double. You only have one per quiz, so choose wisely!',
+    jokerPlay: '🃏 Play my joker for this round', jokerConfirm: 'Are you sure? You can only use your joker once.',
+    jokerActive: '🃏 Your joker is played for this round: double points!', jokerUsed: 'You already used your joker in round {n}.',
+    jokersPlayed: 'Joker played by:', jokerNone: 'Nobody has played their joker yet.',
+    jokerLobby: 'This quiz has a joker 🃏. Before each round you choose whether to play it: your points in that round then count double. You have one per quiz.',
+    jokerTooLate: 'The round has already started.', waitRound: 'Waiting for the quizmaster to start the round…',
+    kicked: 'The quizmaster removed you from the quiz.', test: '🧪 Test',
     revealIntro: '🥁 And now… the results!', lanternCheer: '🏮 A big round of applause for our red lantern: {name}! 👏 Better luck next time!', place: 'Place', winner: '🏆 And the winner is… {name}!', watchScreen: 'Watch the screen! 👀',
     badCode: "This code doesn't exist (anymore). Please check it.", fillCode: 'Enter the 4-character code.', fillName: 'Enter your name.', fillNumber: 'Enter a number.',
     closed: 'The quizmaster has closed the quiz.', sendFail: "Your answer didn't arrive. Please try again.",

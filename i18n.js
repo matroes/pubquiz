@@ -27,6 +27,18 @@ const EN = {
   '🥁 Onthullen': '🥁 Reveal', 'Volgende ▶': 'Next ▶', '⏩ Alles tonen': '⏩ Show all', 'Geluid aan/uit': 'Sound on/off',
   '🎧 Geluiden testen': '🎧 Test sounds', '🔔 Nieuwe vraag': '🔔 New question', '⏱ Laatste 5 seconden': '⏱ Last 5 seconds', '⏰ Tijd om': "⏰ Time's up",
   '🥁 Antwoord': '🥁 Answer', '🎵 Einde ronde': '🎵 End of round', '🏮 Rode lantaarn': '🏮 Red lantern', '🥉 Podiumplek': '🥉 Podium place', '🏆 Winnaar': '🏆 Winner',
+  // v3
+  'Klik op ✏️ om een naam te veranderen of op ✕ om iemand te verwijderen.': 'Click ✏️ to change a name or ✕ to remove someone.',
+  '🃏 Deze quiz heeft een joker. Voor elke ronde kiezen spelers of ze hem inzetten: dan tellen hun punten in die ronde dubbel. Eén keer per quiz.': '🃏 This quiz has a joker. Before each round, players choose whether to play it: their points in that round then count double. Once per quiz.',
+  '🃏 Spelers kunnen nu op hun telefoon hun joker inzetten. Hun punten in deze ronde tellen dan dubbel.': '🃏 Players can now play their joker on their phone. Their points in this round then count double.',
+  'Nog niemand heeft zijn joker ingezet.': 'Nobody has played their joker yet.',
+  'Naam veranderen': 'Change name', 'Verwijderen': 'Remove', 'Waar': 'True', 'Niet waar': 'False',
+  '📊 Gekozen antwoorden (alleen voor jou)': '📊 Answers chosen (only for you)', 'Nieuwe naam voor': 'New name for', 'Deze speler uit de quiz halen?': 'Remove this player from the quiz?',
+  '🃏 Joker': '🃏 Joker', ' Spelen met een joker': ' Play with a joker',
+  'Elke speler krijgt één joker per quiz. Voor het begin van een ronde kiest een speler op zijn telefoon of hij hem inzet: dan tellen zijn punten in die ronde dubbel. Op het rondescherm en op de tv zie je wie zijn joker heeft ingezet.': 'Every player gets one joker per quiz. Before a round starts, a player chooses on their phone whether to play it: their points in that round then count double. The round screen and the TV show who played their joker.',
+  '🧪 Proefmodus': '🧪 Test mode',
+  'Speel de quiz eerst zelf door met nep-spelers die vanzelf antwoorden. Zo zie je hoe alles werkt, tot en met het podium en de rode lantaarn. Een proefronde telt niet mee in het logboek. Je kunt ook zelf meedoen met je telefoon.': "Play through the quiz yourself first with fake players who answer by themselves. You'll see how everything works, right up to the podium and the red lantern. A test run doesn't count in the log. You can also join with your own phone.",
+  'Aantal testspelers: ': 'Number of test players: ', '🧪 Start proefronde': '🧪 Start test run', '🧪 Proef': '🧪 Test',
   // admin page
   '⚙️ Beheer': '⚙️ Admin', 'Beheerpagina': 'Admin page', 'Alleen voor de eigenaar van de app.': 'Only for the owner of the app.',
   'Geen toegang': 'No access', 'Deze pagina is alleen voor de beheerder. Ben jij de eigenaar? Maak jezelf dan één keer beheerder:': 'This page is only for the administrator. Are you the owner? Then make yourself administrator once:',
@@ -182,6 +194,10 @@ const EN = {
 };
 
 const PATTERNS = [
+  [/^Ronde (\d+) van (\d+)$/, 'Round $1 of $2'],
+  [/^(\d+) vragen · maximaal (\S+) punten$/, '$1 questions · up to $2 points'],
+  [/^⚠️ Je rondes verschillen veel in punten \(van (\d+) tot (\d+)\)\. Speel je met een joker, dan is een grote ronde veel meer waard\.$/, '⚠️ Your rounds differ a lot in points (from $1 to $2). If you play with a joker, a big round is worth much more.'],
+  [/^⚠️ Je rondes verschillen veel in punten \(van (\d+) tot (\d+)\)\. Met een joker is een grote ronde dan veel meer waard\. Spelers zien op het rondescherm hoeveel punten er te verdienen zijn\.$/, '⚠️ Your rounds differ a lot in points (from $1 to $2). With a joker, a big round is worth much more. Players see on the round screen how many points can be earned.'],
   [/^🎨 Thema: (.*)\. Kies een ander thema in de editor\.$/s, '🎨 Theme: $1. Choose another theme in the editor.'],
   [/^Ronde (\d+)$/, 'Round $1'], [/^Vraag (\d+)$/, 'Question $1'], [/^Optie ([A-F])$/, 'Option $1'],
   [/^Ronde (\d+): (.*)$/s, 'Round $1: $2'], [/^Ronde (\d+) · (.*)$/s, 'Round $1 · $2'],

@@ -273,3 +273,34 @@ body.tv .announce.winner { font-size: clamp(36px, 4.2vw, 72px); }
 @keyframes fall { to { transform: translate(var(--drift), 110vh) rotate(var(--spin)); } }
 .lantern-tag { white-space: nowrap; }
 .sound-test { margin: 6px 0 10px; } .sound-test summary { cursor: pointer; font-weight: 600; } .sound-test .row { gap: 6px; margin-top: 8px; }
+
+/* ---------- v3 ---------- */
+.round-intro { padding: 30px 18px; }
+.round-title { font-size: 34px; margin: 6px 0; }
+.round-meta { font-size: 20px; font-weight: 700; color: var(--muted); }
+body.tv .round-title { font-size: clamp(44px, 5vw, 84px); }
+body.tv .round-meta { font-size: clamp(24px, 2.4vw, 40px); }
+.joker-box { background: #fff7e0; border: 2px dashed #e7b416; border-radius: 14px; padding: 12px 14px; margin: 14px auto; max-width: 620px; }
+.joker-box h3 { margin: 0 0 6px; }
+.joker-btn { background: #1b1b1f !important; color: #fff !important; }
+.joker-active { font-size: 20px; font-weight: 800; color: #b7791f; }
+.joker-note { background: #fff7e0; border-radius: 10px; padding: 8px 12px; font-size: 15px; }
+.joker-line { font-weight: 700; color: #b7791f; margin: 4px 0 0; }
+body.tv .joker-line { font-size: clamp(18px, 1.8vw, 30px); }
+.chip.joker { background: #fff0b3; }
+.chip.manage { display: inline-flex; align-items: center; gap: 2px; }
+.chip-btn { background: transparent !important; color: var(--muted) !important; padding: 0 4px !important; font-size: 13px; line-height: 1; }
+.chip-btn:hover { color: var(--bad) !important; }
+.who-list li { display: inline-flex; align-items: center; gap: 2px; }
+.bars { margin: 14px 0; text-align: left; }
+.bar-row { display: grid; grid-template-columns: minmax(80px, 30%) 1fr 34px; gap: 8px; align-items: center; margin: 4px 0; font-size: 15px; }
+.bar-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bar-track { background: #eef0f4; border-radius: 6px; height: 18px; overflow: hidden; }
+.bar-fill { display: block; height: 100%; background: #9aa5b8; border-radius: 6px; }
+.bar-row.correct .bar-fill { background: var(--good); }
+.bar-row.correct .bar-label { font-weight: 700; color: var(--good); }
+.bar-count { text-align: right; font-weight: 700; }
+.small { font-size: 13px; }
+.warn-inline { background: #fff4e5; border-left: 4px solid #f59e0b; padding: 8px 12px; border-radius: 6px; font-size: 14px; }
+.test-box { margin-top: 22px; padding-top: 12px; border-top: 1px dashed var(--line); }
+.test-badge { display: inline-block; margin-left: 10px; font-size: 13px; background: #7c3aed; color: #fff; padding: 3px 10px; border-radius: 999px; vertical-align: middle; }
