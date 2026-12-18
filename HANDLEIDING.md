@@ -246,3 +246,9 @@ Staat een pagina 10 minuten stil, of 10 minuten op de achtergrond, dan verbreekt
 * Bij **🧹 Opruimen** kies je hoe lang het maandoverzicht bewaard blijft: altijd, of 1 tot 10 jaar. Ouder dan dat wordt vanzelf opgeruimd.
 * Met **🧹 Inloghistorie wissen** bij een quizmaster gaan alle inlogs én het maandoverzicht van die persoon weg.
 * De privacyzin op de inlogpagina luidt nu: "We bewaren je naam, e-mailadres, je quizzen en wanneer en met welk soort apparaat je inlogt, zodat de beheerder de app kan onderhouden en verbeteren."
+
+## Favorieten en volgorde van je quizzen
+
+* **Mijn quizzen** staan op alfabetische volgorde.
+* Klik op het sterretje ☆ vóór de naam van een quiz om hem favoriet te maken; het wordt dan een gevuld sterretje ★. Favorieten staan bovenaan onder **⭐ Favorieten**, ook weer alfabetisch. De rest staat daaronder bij **Overige quizzen**. Heb je geen favorieten, dan zie je die kopjes niet.
+* Favorieten zijn per quizmaster en blijven bewaard als je op een ander apparaat inlogt.

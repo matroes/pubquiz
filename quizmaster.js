@@ -1,21 +1,21 @@
 import {
   configured, auth, r, get, set, update, remove, onValue, onAuthStateChanged, loginWithGoogle, signOut, serverTimestamp, serverNow,
-} from './fb.js?v=20261218x';
+} from './fb.js?v=20261218y';
 import {
   DIFFICULTIES, TYPES, SCORE_WHEN, SCORE_WHO, difficulty, newQuestion, changeType, list, cleanQuiz,
   validateQuiz, publicQuestion, answerLabel, answerKey, questionPoints, totals, ranking, parseImport, makePrompt, openAccepted, normAnswer,
   LANGUAGES, langName, translationStatus, TIMER_MODES, questionSeconds, isExact, roundName, AUTO_NEXT_SECONDS, revealData, buildReview, roundMax, roundSpread, validTr, makeTranslatePrompt, translationItems, applyTranslations, ui, formatNumber,
-} from './logic.js?v=20261218x';
-import { h, mount, toast, notConfigured, podium, podiumAnnounce, confetti, lanternUid, revealOrder, scoreboard, diffBadge, countdown, startTicker, reviewList } from './ui.js?v=20261218x';
-import { THEMES, CUSTOM, resolveTheme, applyTheme, themeLabel } from './themes.js?v=20261218x';
-import { play, preview, SOUND_NAMES, setSound, soundOn } from './sounds.js?v=20261218x';
-import { setupIdle } from './idle.js?v=20261218x';
-import { deviceInfo } from './device.js?v=20261218x';
+} from './logic.js?v=20261218y';
+import { h, mount, toast, notConfigured, podium, podiumAnnounce, confetti, lanternUid, revealOrder, scoreboard, diffBadge, countdown, startTicker, reviewList } from './ui.js?v=20261218y';
+import { THEMES, CUSTOM, resolveTheme, applyTheme, themeLabel } from './themes.js?v=20261218y';
+import { play, preview, SOUND_NAMES, setSound, soundOn } from './sounds.js?v=20261218y';
+import { setupIdle } from './idle.js?v=20261218y';
+import { deviceInfo } from './device.js?v=20261218y';
 import {
   MB, imageBox, compress, readImage, saveUpload, deleteImages, orphanImages, quizzesUsage, addRefs, dropRefs, syncRefs, usedBytes, quizImages, quizImageBytes, fmtBytes, DEFAULT_LIMIT, AVG, DAY_DOWNLOAD,
-} from './images.js?v=20261218x';
-import qrcode from './qrcode.js?v=20261218x';
-import { tr, portalLang, startAutoTranslate, langSwitch } from './i18n.js?v=20261218x';
+} from './images.js?v=20261218y';
+import qrcode from './qrcode.js?v=20261218y';
+import { tr, portalLang, startAutoTranslate, langSwitch } from './i18n.js?v=20261218y';
 
 startAutoTranslate();
 // A running quiz always stays connected (timers and test players run here). Otherwise: disconnect after 10 idle minutes.
@@ -64,10 +64,12 @@ function watchUploads(uid) {
   watch(`imagesMeta/${uid}`, v => { myImages = v || {}; });
   watch(`imageRefs/${uid}`, v => { myRefs = v || {}; });
   watch(`uploadRequests/${uid}`, v => { myRequest = v; });
+  watch(`users/${uid}/favorites`, v => { favorites = v || {}; });
   // The owner has no limit, but sees how much of the 1 GB database all images together use.
   if (isAdmin) watch('imagesMeta', v => { allImagesBytes = Object.values(v || {}).reduce((n, m) => n + usedBytes(m), 0); });
 }
 let allImagesBytes = 0;
+let favorites = {}; // { quizId: true }
 let savedImgs = null; // the quiz as last saved, to see which images were added or removed
 let myRefs = {}; // which quizzes (of anyone) use my images
 const DB_LIMIT = 1024 * MB;
@@ -293,24 +295,34 @@ function showLogin() {
 function showList() {
   currentView = 'list';
   applyTheme(null);
-  const ids = Object.keys(quizzes).sort((a, b) => (quizzes[b].updated || 0) - (quizzes[a].updated || 0));
+  const byName = (a, b) => String(quizzes[a].title || '').localeCompare(String(quizzes[b].title || ''), undefined, { sensitivity: 'base', numeric: true });
+  const ids = Object.keys(quizzes).sort(byName);
+  const favIds = ids.filter(id => favorites[id]);
+  const otherIds = ids.filter(id => !favorites[id]);
+  const quizItem = id => {
+    const q = quizzes[id];
+    const rounds = list(q.rounds);
+    const n = rounds.reduce((s, rd) => s + list(rd.questions).length, 0);
+    const fav = !!favorites[id];
+    return h('li', {},
+      h('div', { class: 'quiz-name' },
+        h('button', { class: 'fav-btn' + (fav ? ' on' : ''), title: tr(fav ? 'Uit favorieten halen' : 'Favoriet maken'), 'aria-pressed': fav ? 'true' : 'false', onclick: () => toggleFavorite(id) }, fav ? '★' : '☆'),
+        h('div', {}, h('strong', { 'data-notr': '' }, q.title || tr('Naamloze quiz')),
+          h('div', { class: 'muted' }, `${rounds.length} ronde(s), ${n} vragen`))),
+      h('div', { class: 'row' },
+        h('button', { class: 'ghost', onclick: () => showEditor(id) }, '✏️ Bewerken'),
+        h('button', { class: 'ghost', onclick: () => shareQuiz(id) }, '🔗 Delen'),
+        h('button', { onclick: () => showStart(id) }, '▶ Spelen')));
+  };
   mount(app, header(isAdmin ? h('a', { class: 'btn ghost small', href: './beheer.html' }, '⚙️ Beheer') : null),
     h('div', { class: 'card' },
       h('div', { class: 'row between' },
         h('h2', {}, 'Mijn quizzen'),
         h('button', { onclick: createQuiz }, '+ Nieuwe quiz')),
-      ids.length ? h('ul', { class: 'quiz-list' }, ids.map(id => {
-        const q = quizzes[id];
-        const rounds = list(q.rounds);
-        const n = rounds.reduce((s, rd) => s + list(rd.questions).length, 0);
-        return h('li', {},
-          h('div', {}, h('strong', { 'data-notr': '' }, q.title || tr('Naamloze quiz')),
-            h('div', { class: 'muted' }, `${rounds.length} ronde(s), ${n} vragen`)),
-          h('div', { class: 'row' },
-            h('button', { class: 'ghost', onclick: () => showEditor(id) }, '✏️ Bewerken'),
-            h('button', { class: 'ghost', onclick: () => shareQuiz(id) }, '🔗 Delen'),
-            h('button', { onclick: () => showStart(id) }, '▶ Spelen')));
-      })) : h('p', { class: 'muted' }, 'Je hebt nog geen quizzen. Maak er een met de knop hierboven.')),
+      favIds.length ? [h('h3', { class: 'list-head' }, '⭐ Favorieten'), h('ul', { class: 'quiz-list' }, favIds.map(quizItem)),
+        otherIds.length ? h('h3', { class: 'list-head' }, 'Overige quizzen') : null] : null,
+      otherIds.length ? h('ul', { class: 'quiz-list' }, otherIds.map(quizItem))
+        : ids.length ? null : h('p', { class: 'muted' }, 'Je hebt nog geen quizzen. Maak er een met de knop hierboven.')),
     helpCard(!ids.length),
     imagesCard(),
     receiveCard(),
@@ -318,6 +330,13 @@ function showList() {
       h('h3', {}, 'Back-up terugzetten'),
       h('p', { class: 'muted' }, 'Heb je eerder een quiz als back-up opgeslagen? Kies het bestand om hem terug te zetten.'),
       h('input', { type: 'file', accept: '.json,application/json', onchange: restoreBackup })));
+}
+
+async function toggleFavorite(id) {
+  const on = !favorites[id];
+  favorites = { ...favorites, [id]: on || undefined };
+  showList();
+  try { await update(r(`users/${user.uid}/favorites`), { [id]: on ? true : null }); } catch (e) { toast(e.message, 'err'); }
 }
 
 function helpCard(open) {
@@ -443,7 +462,7 @@ function showEditor(id) {
   edit = cleanQuiz(quizzes[id] || {});
   savedImgs = JSON.parse(JSON.stringify(edit));
   if (quizzes[id] && quizzes[id].shareCode) edit.shareCode = quizzes[id].shareCode;
-  if (!edit.rounds.length) edit.rounds.push({ title: 'Ronde 1', questions: [] });
+  if (!edit.rounds.length) edit.rounds.push({ title: tr('Ronde 1'), questions: [] });
   applyTheme(resolveTheme(edit.theme));
   renderEditor();
 }
@@ -485,7 +504,7 @@ function renderEditor() {
     themeCard(),
     translationCard(),
     edit.rounds.map((round, ri) => roundCard(round, ri)),
-    h('button', { class: 'wide', onclick: structural(() => edit.rounds.push({ title: `Ronde ${edit.rounds.length + 1}`, questions: [] })) }, '+ Ronde toevoegen'),
+    h('button', { class: 'wide', onclick: structural(() => edit.rounds.push({ title: tr(`Ronde ${edit.rounds.length + 1}`), questions: [] })) }, '+ Ronde toevoegen'),
     h('div', { class: 'card danger-zone' },
       h('button', { class: 'ghost', onclick: downloadBackup }, '💾 Back-up downloaden'),
       h('button', { class: 'danger', onclick: deleteQuiz }, '🗑 Quiz verwijderen')));
@@ -694,6 +713,7 @@ async function deleteQuiz() {
   if (!confirm(tr(`Quiz "${edit.title}" echt verwijderen? Dit kan niet ongedaan worden.`))) return;
   clearTimeout(saveTimer);
   await remove(r(`hosts/${user.uid}/quizzes/${editId}`));
+  if (favorites[editId]) update(r(`users/${user.uid}/favorites`), { [editId]: null }).catch(() => {});
   // Uploaded images go too, unless another quiz (also a copy by someone else) still uses them.
   dropRefs(user.uid, editId, quizImages(savedImgs)).catch(() => {});
   showList();
@@ -882,7 +902,7 @@ function qrImage(text) {
     const qr = qrcode(0, 'M');
     qr.addData(text);
     qr.make();
-    return h('img', { class: 'qr', src: qr.createDataURL(8, 2), alt: 'QR-code om mee te doen' });
+    return h('img', { class: 'qr', src: qr.createDataURL(8, 2), alt: tr('QR-code om mee te doen') });
   } catch { return null; }
 }
 

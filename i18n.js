@@ -28,6 +28,15 @@ const EN = {
   '🎧 Geluiden testen': '🎧 Test sounds', '🔔 Nieuwe vraag': '🔔 New question', '⏱ Laatste 5 seconden': '⏱ Last 5 seconds', '⏰ Tijd om': "⏰ Time's up",
   '🥁 Antwoord': '🥁 Answer', '🎵 Einde ronde': '🎵 End of round', '🏮 Rode lantaarn': '🏮 Red lantern', '🥉 Podiumplek': '🥉 Podium place', '🏆 Winnaar': '🏆 Winner',
   // v4: open questions and images
+  "⭐ Favorieten": "⭐ Favourites",
+  "Overige quizzen": "Other quizzes",
+  "Favoriet maken": "Add to favourites",
+  "Uit favorieten halen": "Remove from favourites",
+  "bijv. km, jaar, miljoen": "e.g. km, years, million",
+  "QR-code om mee te doen": "QR code to join",
+  "Klik in deze app op \"📋 Kopieer opdracht\" (bij ✨ Vragen laten voorstellen) of \"📋 Kopieer vertaalopdracht\" (bij 🌍 Andere talen).": "Click \"📋 Copy request\" in this app (under ✨ Suggest questions) or \"📋 Copy translation request\" (under 🌍 Other languages).",
+  "Tik in deze app op \"📋 Kopieer opdracht\" (bij ✨ Vragen laten voorstellen) of \"📋 Kopieer vertaalopdracht\" (bij 🌍 Andere talen).": "Tap \"📋 Copy request\" in this app (under ✨ Suggest questions) or \"📋 Copy translation request\" (under 🌍 Other languages).",
+  "Elke telefoon en het scherm van de quizmaster laden een geüploade afbeelding één keer. Schatting = afbeeldingen van de quiz × (spelers + 1). Bij een spel dat nog loopt of zonder bekend aantal spelers reken ik met 10. Afbeeldingen via een link tellen niet mee, en de rest van een quiz is klein. Het echte getal zie je in de ": "Every phone and the quizmaster's screen load an uploaded image once. Estimate = the quiz's images × (players + 1). For a game still running or without a known number of players, 10 is used. Images via a link don't count, and the rest of a quiz is small. You see the real number in the ",
   "🔑 Inlogs": "🔑 Logins",
   "Inlogs": "Logins",
   "📚 Oude inlogs en spellen": "📚 Old logins and games",
@@ -339,6 +348,10 @@ const EN = {
 };
 
 const PATTERNS = [
+  [/^Ophalen mislukt: (.*)$/s, 'Fetching failed: $1'], [/^Delen mislukt: (.*)$/s, 'Sharing failed: $1'],
+  [/^Opslaan mislukt: (.*)$/s, 'Saving failed: $1'], [/^Automatisch vertalen lukte niet: (.*)$/s, 'Automatic translation failed: $1'],
+  [/^(Klik|Tik)( .+)$/s, (m, v, rest) => (tr(rest) !== rest ? (v === 'Klik' ? 'Click' : 'Tap') + tr(rest) : m)],
+  [/^\+ (\S.*)$/s, (m, x) => (tr(x) !== x ? '+ ' + tr(x) : m)],
   [/^🗑️ Afbeeldingen uit zijn quizzen halen \((\d+)\)$/, '🗑️ Remove images from their quizzes ($1)'],
   [/^In de database passen nog ongeveer (\d+) afbeeldingen in normale kwaliteit of (\d+) in hoge kwaliteit bij\.$/, 'About $1 more images in normal quality or $2 in high quality fit in the database.'],
   [/^📤 Geüploade afbeelding \((.*)\)$/, '📤 Uploaded image ($1)'],
