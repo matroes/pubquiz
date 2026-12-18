@@ -25,6 +25,8 @@ const EN = {
   'Achtergrond ': 'Background ', 'Knoppen ': 'Buttons ', 'Emoji ': 'Emoji ', 'Tip: in Windows open je emoji met de Windows-toets + punt (.).': 'Tip: on Windows, open emoji with the Windows key + period (.).',
   ' 🔊 Geluiden (via de laptop of tv; tijdens de quiz zet je ze aan of uit met 🔊)': ' 🔊 Sounds (through the laptop or TV; during the quiz, turn them on or off with 🔊)',
   '🥁 Onthullen': '🥁 Reveal', 'Volgende ▶': 'Next ▶', '⏩ Alles tonen': '⏩ Show all', 'Geluid aan/uit': 'Sound on/off',
+  '🎧 Geluiden testen': '🎧 Test sounds', '🔔 Nieuwe vraag': '🔔 New question', '⏱ Laatste 5 seconden': '⏱ Last 5 seconds', '⏰ Tijd om': "⏰ Time's up",
+  '🥁 Antwoord': '🥁 Answer', '🎵 Einde ronde': '🎵 End of round', '🏮 Rode lantaarn': '🏮 Red lantern', '🥉 Podiumplek': '🥉 Podium place', '🏆 Winnaar': '🏆 Winner',
   // admin page
   '⚙️ Beheer': '⚙️ Admin', 'Beheerpagina': 'Admin page', 'Alleen voor de eigenaar van de app.': 'Only for the owner of the app.',
   'Geen toegang': 'No access', 'Deze pagina is alleen voor de beheerder. Ben jij de eigenaar? Maak jezelf dan één keer beheerder:': 'This page is only for the administrator. Are you the owner? Then make yourself administrator once:',

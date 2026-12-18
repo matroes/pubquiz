@@ -1,16 +1,16 @@
 import {
   configured, auth, r, get, set, update, remove, onValue, onAuthStateChanged, loginWithGoogle, signOut, serverTimestamp, serverNow,
-} from './fb.js?v=20261218h';
+} from './fb.js?v=20261218i';
 import {
   DIFFICULTIES, TYPES, SCORE_WHEN, SCORE_WHO, difficulty, newQuestion, changeType, list, cleanQuiz,
   validateQuiz, publicQuestion, answerLabel, answerKey, questionPoints, totals, ranking, parseImport, makePrompt,
   LANGUAGES, langName, translationStatus, TIMER_MODES, questionSeconds, isExact, roundName, AUTO_NEXT_SECONDS, revealData, buildReview, validTr, makeTranslatePrompt, translationItems, applyTranslations, ui, formatNumber,
-} from './logic.js?v=20261218h';
-import { h, mount, toast, notConfigured, podium, podiumAnnounce, confetti, lanternUid, revealOrder, scoreboard, diffBadge, countdown, startTicker, reviewList } from './ui.js?v=20261218h';
-import { THEMES, CUSTOM, resolveTheme, applyTheme, themeLabel } from './themes.js?v=20261218h';
-import { play, setSound, soundOn } from './sounds.js?v=20261218h';
-import qrcode from './qrcode.js?v=20261218h';
-import { tr, portalLang, startAutoTranslate, langSwitch } from './i18n.js?v=20261218h';
+} from './logic.js?v=20261218i';
+import { h, mount, toast, notConfigured, podium, podiumAnnounce, confetti, lanternUid, revealOrder, scoreboard, diffBadge, countdown, startTicker, reviewList } from './ui.js?v=20261218i';
+import { THEMES, CUSTOM, resolveTheme, applyTheme, themeLabel } from './themes.js?v=20261218i';
+import { play, preview, SOUND_NAMES, setSound, soundOn } from './sounds.js?v=20261218i';
+import qrcode from './qrcode.js?v=20261218i';
+import { tr, portalLang, startAutoTranslate, langSwitch } from './i18n.js?v=20261218i';
 
 startAutoTranslate();
 const PT = () => ui(portalLang);
@@ -559,6 +559,8 @@ function showStart(id) {
       h('label', { class: 'inline block' },
         h('input', { type: 'checkbox', checked: true, onchange: e => { settings.sounds = e.target.checked; } }),
         ' 🔊 Geluiden (via de laptop of tv; tijdens de quiz zet je ze aan of uit met 🔊)'),
+      h('details', { class: 'sound-test' }, h('summary', {}, '🎧 Geluiden testen'),
+        h('div', { class: 'row wrap' }, SOUND_NAMES.map(n => h('button', { class: 'ghost small', onclick: () => preview(n) }, SOUND_LABELS[n])))),
       h('p', { class: 'muted' }, `🎨 Thema: ${themeLabel(quiz.theme, portalLang)}. Kies een ander thema in de editor.`),
       h('p', { class: 'muted' }, 'Hoeveel spelers een vraag goed hadden, zie je in tv-modus nooit. Dat houdt het spannend. Zonder tv-modus zie jij het wel.'),
       h('p', { class: 'muted' }, 'Aan het einde ziet iedereen altijd het podium. Jij kunt tijdens de quiz altijd stiekem de stand bekijken.'),
@@ -567,6 +569,7 @@ function showStart(id) {
       h('button', { class: 'big', disabled: problems.length ? true : null, onclick: () => startGame(quiz, settings, id) }, 'Quiz openen voor spelers')));
 }
 
+const SOUND_LABELS = { question: '🔔 Nieuwe vraag', tick: '⏱ Laatste 5 seconden', timeUp: '⏰ Tijd om', reveal: '🥁 Antwoord', roundEnd: '🎵 Einde ronde', lantern: '🏮 Rode lantaarn', place: '🥉 Podiumplek', fanfare: '🏆 Winnaar' };
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 async function startGame(quiz, settings, quizId = '') {
   let code;
@@ -797,7 +800,7 @@ setInterval(() => {
   if (currentView !== 'game' || !st || st.phase !== 'question' || !st.duration || !st.startedAt) return;
   const left = Math.ceil((st.startedAt + st.duration * 1000 - serverNow()) / 1000);
   const k = st.key + ':' + left;
-  if (left > 0 && left <= 5 && k !== lastTick) { lastTick = k; play('tick'); }
+  if (left > 0 && left <= 5 && k !== lastTick) { lastTick = k; play('tick', false, left); }
 }, 200);
 
 async function setPodiumStep(step) {

@@ -272,3 +272,4 @@ body.tv .announce.winner { font-size: clamp(36px, 4.2vw, 72px); }
 .confetti i { position: absolute; top: -20px; width: 10px; height: 16px; animation-name: fall; animation-timing-function: linear; animation-fill-mode: forwards; }
 @keyframes fall { to { transform: translate(var(--drift), 110vh) rotate(var(--spin)); } }
 .lantern-tag { white-space: nowrap; }
+.sound-test { margin: 6px 0 10px; } .sound-test summary { cursor: pointer; font-weight: 600; } .sound-test .row { gap: 6px; margin-top: 8px; }
