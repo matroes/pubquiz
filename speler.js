@@ -1,7 +1,7 @@
-import { configured, auth, r, get, set, update, onValue, onAuthStateChanged, signInAnonymously, serverNow } from './fb.js?v=20261218l';
-import { difficulty, list, ranking, formatNumber, localQuestion, langName, ui, roundName } from './logic.js?v=20261218l';
-import { h, mount, toast, notConfigured, podium, podiumAnnounce, confetti, scoreboard, countdown, startTicker, reviewList } from './ui.js?v=20261218l';
-import { applyTheme } from './themes.js?v=20261218l';
+import { configured, auth, r, get, set, update, onValue, onAuthStateChanged, signInAnonymously, serverNow } from './fb.js?v=20261218m';
+import { difficulty, list, ranking, formatNumber, localQuestion, langName, ui, roundName } from './logic.js?v=20261218m';
+import { h, mount, toast, notConfigured, podium, podiumAnnounce, confetti, scoreboard, countdown, startTicker, reviewList } from './ui.js?v=20261218m';
+import { applyTheme } from './themes.js?v=20261218m';
 
 const app = document.getElementById('app');
 let uid = null;
@@ -128,6 +128,17 @@ async function playJoker() {
   try { await update(r(`games/${code}/jokers`), { [uid]: game.state.r }); } catch (e) { toast(t.jokerTooLate, 'err'); }
 }
 
+// Understands 49,6 and 49.6 and 1.000.000 and 1 000 000; ignores words such as "miljoen" typed after the number.
+function parseEstimate(raw) {
+  let x = String(raw || '').trim().replace(/[^0-9.,-]/g, '');
+  if (!x) return NaN;
+  if (x.includes('.') && x.includes(',')) x = x.replace(/\./g, '').replace(',', '.');
+  else if (x.includes(',')) x = /^-?\d{1,3}(,\d{3}){2,}$/.test(x) ? x.replace(/,/g, '') : x.replace(',', '.');
+  else if (/^-?\d{1,3}(\.\d{3})+$/.test(x)) x = x.replace(/\./g, '');
+  const v = Number(x);
+  return Number.isFinite(v) ? v : NaN;
+}
+
 function leave() {
   if (game && game.state?.phase !== 'final' && !confirm(lang === 'nl' ? 'Weet je zeker dat je de quiz wilt verlaten?' : 'Are you sure you want to leave the quiz?')) return;
   localStorage.removeItem('player_' + uid);
@@ -227,14 +238,25 @@ function render() {
         h('button', { class: 'ans ans-2' + (mine === true ? ' picked' : ''), disabled: locked ? true : null, onclick: () => sendAnswer(true) }, t.true),
         h('button', { class: 'ans ans-0' + (mine === false ? ' picked' : ''), disabled: locked ? true : null, onclick: () => sendAnswer(false) }, t.false));
     } else {
-      const inp = h('input', { type: 'number', inputmode: 'decimal', step: 'any', value: has ? mine : estimateDraft, disabled: locked ? true : null,
-        placeholder: q.unit ? `${t.estimateIn} ${q.unit}` : t.estimatePh, oninput: e => { estimateDraft = e.target.value; } });
-      answerUi = h('form', { class: 'estimate', onsubmit: e => {
+      const preview = h('div', { class: 'est-preview' });
+      const showPreview = raw => {
+        const v = parseEstimate(raw);
+        preview.textContent = raw.trim() === '' ? '' : Number.isFinite(v) ? `${t.youAnswer} ${formatNumber(v)}${q.unit ? ' ' + q.unit : ''}` : t.fillNumber;
+      };
+      const inp = h('input', { type: 'text', inputmode: 'decimal', autocomplete: 'off', value: has ? formatNumber(mine) : estimateDraft, disabled: locked ? true : null,
+        placeholder: t.estimatePh, oninput: e => { estimateDraft = e.target.value; showPreview(e.target.value); } });
+      answerUi = h('form', { class: 'estimate-wrap', onsubmit: e => {
         e.preventDefault();
-        const v = Number(String(inp.value).replace(',', '.'));
-        if (!Number.isFinite(v) || inp.value === '') return toast(t.fillNumber, 'err');
+        const v = parseEstimate(inp.value);
+        if (!Number.isFinite(v)) return toast(t.fillNumber, 'err');
         sendAnswer(v);
-      } }, inp, locked ? null : h('button', { type: 'submit' }, has ? t.change : t.send));
+      } },
+      q.unit ? h('p', { class: 'unit-hint' }, t.unitHint, ' ', h('strong', {}, q.unit)) : null,
+      h('div', { class: 'estimate' },
+        h('div', { class: 'est-field' }, inp, q.unit ? h('span', { class: 'est-unit' }, q.unit) : null),
+        locked ? null : h('button', { type: 'submit' }, has ? t.change : t.send)),
+      preview);
+      if (!has && estimateDraft) showPreview(estimateDraft);
     }
     let revealBox = null;
     if (locked && game.reveal) {

@@ -1,16 +1,16 @@
 import {
   configured, auth, r, get, set, update, remove, onValue, onAuthStateChanged, loginWithGoogle, signOut, serverTimestamp, serverNow,
-} from './fb.js?v=20261218l';
+} from './fb.js?v=20261218m';
 import {
   DIFFICULTIES, TYPES, SCORE_WHEN, SCORE_WHO, difficulty, newQuestion, changeType, list, cleanQuiz,
   validateQuiz, publicQuestion, answerLabel, answerKey, questionPoints, totals, ranking, parseImport, makePrompt,
   LANGUAGES, langName, translationStatus, TIMER_MODES, questionSeconds, isExact, roundName, AUTO_NEXT_SECONDS, revealData, buildReview, roundMax, roundSpread, validTr, makeTranslatePrompt, translationItems, applyTranslations, ui, formatNumber,
-} from './logic.js?v=20261218l';
-import { h, mount, toast, notConfigured, podium, podiumAnnounce, confetti, lanternUid, revealOrder, scoreboard, diffBadge, countdown, startTicker, reviewList } from './ui.js?v=20261218l';
-import { THEMES, CUSTOM, resolveTheme, applyTheme, themeLabel } from './themes.js?v=20261218l';
-import { play, preview, SOUND_NAMES, setSound, soundOn } from './sounds.js?v=20261218l';
-import qrcode from './qrcode.js?v=20261218l';
-import { tr, portalLang, startAutoTranslate, langSwitch } from './i18n.js?v=20261218l';
+} from './logic.js?v=20261218m';
+import { h, mount, toast, notConfigured, podium, podiumAnnounce, confetti, lanternUid, revealOrder, scoreboard, diffBadge, countdown, startTicker, reviewList } from './ui.js?v=20261218m';
+import { THEMES, CUSTOM, resolveTheme, applyTheme, themeLabel } from './themes.js?v=20261218m';
+import { play, preview, SOUND_NAMES, setSound, soundOn } from './sounds.js?v=20261218m';
+import qrcode from './qrcode.js?v=20261218m';
+import { tr, portalLang, startAutoTranslate, langSwitch } from './i18n.js?v=20261218m';
 
 startAutoTranslate();
 const PT = () => ui(portalLang);
@@ -441,7 +441,8 @@ function questionCard(round, q, qi) {
       h('div', {}, h('label', {}, 'Juiste antwoord (getal)'),
         h('input', { type: 'number', step: 'any', value: q.answer, oninput: e => { q.answer = Number(e.target.value); scheduleSave(); } })),
       h('div', {}, h('label', {}, 'Eenheid (mag leeg)'),
-        h('input', { value: q.unit || '', placeholder: 'bijv. km, jaar, kg', oninput: e => { q.unit = e.target.value; scheduleSave(); } })));
+        h('input', { value: q.unit || '', placeholder: 'bijv. km, jaar, miljoen', oninput: e => { q.unit = e.target.value; scheduleSave(); } }),
+        h('p', { class: 'muted small' }, 'Spelers zien de eenheid naast het invulvak. Bij "miljoen" vullen ze dus 49,6 in, niet 49600000.')));
   };
   const typeInfo = TYPES.find(t => t.key === q.type);
   return h('div', { class: `question diff-border-${q.difficulty}` },
@@ -993,6 +994,7 @@ function renderGame() {
       q.type === 'mc' ? h('ol', { class: 'host-opts', type: 'A', 'data-notr': '' }, list(q.options).map((o, i) =>
         h('li', { class: st.phase === 'reveal' && i === q.answer ? 'correct' : '' }, o))) : null,
       q.type === 'tf' ? h('p', { class: 'muted' }, 'Waar of niet waar?') : null,
+      q.type === 'estimate' && q.unit ? h('p', { class: 'unit-big', 'data-notr': '' }, `${PT().unitHint} `, h('strong', {}, q.unit)) : null,
       q.type === 'estimate' ? h('p', { class: 'muted' }, `🎯 Schatvraag${q.unit ? ` (in ${q.unit})` : ''}: exact goed = punten. Heeft niemand het exact, dan krijgt wie het dichtstbij zit de punten (bij gelijke afstand iedereen).`) : null,
       st.phase !== 'reveal'
         ? h('div', {},

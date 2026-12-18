@@ -39,6 +39,7 @@ const EN = {
   '🧪 Proefmodus': '🧪 Test mode',
   'Speel de quiz eerst zelf door met nep-spelers die vanzelf antwoorden. Zo zie je hoe alles werkt, tot en met het podium en de rode lantaarn. Een proefronde telt niet mee in het logboek. Je kunt ook zelf meedoen met je telefoon.': "Play through the quiz yourself first with fake players who answer by themselves. You'll see how everything works, right up to the podium and the red lantern. A test run doesn't count in the log. You can also join with your own phone.",
   'Aantal testspelers: ': 'Number of test players: ', '🧪 Start proefronde': '🧪 Start test run', '🧪 Proef': '🧪 Test',
+  'Spelers zien de eenheid naast het invulvak. Bij "miljoen" vullen ze dus 49,6 in, niet 49600000.': 'Players see the unit next to the input box. With "million" they type 49.6, not 49600000.',
   // admin page
   '⚙️ Beheer': '⚙️ Admin', 'Beheerpagina': 'Admin page', 'Alleen voor de eigenaar van de app.': 'Only for the owner of the app.',
   'Geen toegang': 'No access', 'Deze pagina is alleen voor de beheerder. Ben jij de eigenaar? Maak jezelf dan één keer beheerder:': 'This page is only for the administrator. Are you the owner? Then make yourself administrator once:',
