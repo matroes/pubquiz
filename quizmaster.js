@@ -1,16 +1,16 @@
 import {
   configured, auth, r, get, set, update, remove, onValue, onAuthStateChanged, loginWithGoogle, signOut, serverTimestamp, serverNow,
-} from './fb.js?v=20261218k';
+} from './fb.js?v=20261218l';
 import {
   DIFFICULTIES, TYPES, SCORE_WHEN, SCORE_WHO, difficulty, newQuestion, changeType, list, cleanQuiz,
   validateQuiz, publicQuestion, answerLabel, answerKey, questionPoints, totals, ranking, parseImport, makePrompt,
   LANGUAGES, langName, translationStatus, TIMER_MODES, questionSeconds, isExact, roundName, AUTO_NEXT_SECONDS, revealData, buildReview, roundMax, roundSpread, validTr, makeTranslatePrompt, translationItems, applyTranslations, ui, formatNumber,
-} from './logic.js?v=20261218k';
-import { h, mount, toast, notConfigured, podium, podiumAnnounce, confetti, lanternUid, revealOrder, scoreboard, diffBadge, countdown, startTicker, reviewList } from './ui.js?v=20261218k';
-import { THEMES, CUSTOM, resolveTheme, applyTheme, themeLabel } from './themes.js?v=20261218k';
-import { play, preview, SOUND_NAMES, setSound, soundOn } from './sounds.js?v=20261218k';
-import qrcode from './qrcode.js?v=20261218k';
-import { tr, portalLang, startAutoTranslate, langSwitch } from './i18n.js?v=20261218k';
+} from './logic.js?v=20261218l';
+import { h, mount, toast, notConfigured, podium, podiumAnnounce, confetti, lanternUid, revealOrder, scoreboard, diffBadge, countdown, startTicker, reviewList } from './ui.js?v=20261218l';
+import { THEMES, CUSTOM, resolveTheme, applyTheme, themeLabel } from './themes.js?v=20261218l';
+import { play, preview, SOUND_NAMES, setSound, soundOn } from './sounds.js?v=20261218l';
+import qrcode from './qrcode.js?v=20261218l';
+import { tr, portalLang, startAutoTranslate, langSwitch } from './i18n.js?v=20261218l';
 
 startAutoTranslate();
 const PT = () => ui(portalLang);
@@ -883,10 +883,11 @@ function runBots() {
     const q = cur();
     const maxWait = st.duration ? Math.max(1, Math.min(st.duration - 1, 8)) : 6;
     bots.forEach((u, i) => {
-      const k = st.key + u;
+      const k = gameCode + st.key + u;
       if (botPlanned.has(k) || (game.answers?.[st.key] || {})[u] !== undefined) return;
       botPlanned.add(k);
       const skill = 0.85 - 0.7 * (i / Math.max(1, bots.length - 1));
+      if (Math.random() < 0.04) return; // now and then a bot forgets to answer, like in real life
       setTimeout(() => {
         if (game?.state?.phase !== 'question' || game.state.key !== st.key || !players()[u]) return;
         let v;
@@ -906,7 +907,7 @@ function runBots() {
   } else if (st.phase === 'roundIntro' && game.settings.joker) {
     const lastRound = st.r === (game.structure || []).length - 1;
     bots.forEach(u => {
-      const k = 'j' + st.r + u;
+      const k = gameCode + 'j' + st.r + u;
       if (botPlanned.has(k) || (game.jokers || {})[u] !== undefined) return;
       botPlanned.add(k);
       if (Math.random() < (lastRound ? 1 : 0.35)) {
