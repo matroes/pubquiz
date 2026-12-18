@@ -18,6 +18,8 @@ const EN = {
   'Inloggen met Google': 'Log in with Google', 'Inloggen mislukt: ': 'Login failed: ',
   'We bewaren je naam, e-mailadres en wanneer je inlogt, zodat de beheerder de app kan onderhouden.': 'We store your name, email address and when you log in, so the administrator can maintain the app.',
   'Je account is geblokkeerd door de beheerder.': 'Your account has been blocked by the administrator.',
+  '📺 Op de tv': '📺 On the TV', ' Bij schattingsvragen op de tv laten zien wie het dichtst bij zat': ' For estimate questions, show on the TV who was closest',
+  'Hoeveel spelers een vraag goed hadden, zie je in tv-modus nooit. Dat houdt het spannend. Zonder tv-modus zie jij het wel.': "How many players got a question right is never shown in TV mode. That keeps it exciting. Outside TV mode you can still see it.",
   // admin page
   '⚙️ Beheer': '⚙️ Admin', 'Beheerpagina': 'Admin page', 'Alleen voor de eigenaar van de app.': 'Only for the owner of the app.',
   'Geen toegang': 'No access', 'Deze pagina is alleen voor de beheerder. Ben jij de eigenaar? Maak jezelf dan één keer beheerder:': 'This page is only for the administrator. Are you the owner? Then make yourself administrator once:',

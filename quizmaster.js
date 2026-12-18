@@ -1,14 +1,14 @@
 import {
   configured, auth, r, get, set, update, remove, onValue, onAuthStateChanged, loginWithGoogle, signOut, serverTimestamp, serverNow,
-} from './fb.js?v=20261218d';
+} from './fb.js?v=20261218f';
 import {
   DIFFICULTIES, TYPES, SCORE_WHEN, SCORE_WHO, difficulty, newQuestion, changeType, list, cleanQuiz,
   validateQuiz, publicQuestion, answerLabel, answerKey, questionPoints, totals, ranking, parseImport, makePrompt,
   LANGUAGES, langName, translationStatus, TIMER_MODES, questionSeconds, isExact, roundName, AUTO_NEXT_SECONDS, revealData, buildReview, validTr, makeTranslatePrompt, translationItems, applyTranslations, ui, formatNumber,
-} from './logic.js?v=20261218d';
-import { h, mount, toast, notConfigured, podium, scoreboard, diffBadge, countdown, startTicker, reviewList } from './ui.js?v=20261218d';
-import qrcode from './qrcode.js?v=20261218d';
-import { tr, portalLang, startAutoTranslate, langSwitch } from './i18n.js?v=20261218d';
+} from './logic.js?v=20261218f';
+import { h, mount, toast, notConfigured, podium, scoreboard, diffBadge, countdown, startTicker, reviewList } from './ui.js?v=20261218f';
+import qrcode from './qrcode.js?v=20261218f';
+import { tr, portalLang, startAutoTranslate, langSwitch } from './i18n.js?v=20261218f';
 
 startAutoTranslate();
 const PT = () => ui(portalLang);
@@ -504,7 +504,7 @@ function showStart(id) {
   currentView = 'start';
   const quiz = cleanQuiz(quizzes[id] || {});
   const problems = validateQuiz(quiz);
-  const settings = { scoreWhen: 'round', scoreWho: 'all', timer: { mode: 'off', seconds: 30 } };
+  const settings = { scoreWhen: 'round', scoreWho: 'all', timer: { mode: 'off', seconds: 30 }, showClosest: true };
   const radios = (opts, key) => h('div', { class: 'radios' }, opts.map(o => h('label', { class: 'inline block' },
     h('input', { type: 'radio', name: key, checked: settings[key] === o.key, onchange: () => { settings[key] = o.key; } }), ' ', o.label)));
   mount(app, header(),
@@ -521,6 +521,11 @@ function showStart(id) {
       h('label', { class: 'inline' }, 'Standaard aantal seconden per vraag: ',
         h('input', { type: 'number', min: 5, max: 600, class: 'points', value: 30, oninput: e => { settings.timer.seconds = Math.max(5, Number(e.target.value) || 30); } })),
       h('p', { class: 'muted' }, `Een vraag met een eigen tijd (⏱ in de editor) gebruikt die tijd. Bij "vanzelf door" blijft het antwoord ${AUTO_NEXT_SECONDS} seconden in beeld. Aan het einde van elke ronde wacht de quiz altijd op jou.`),
+      h('h3', {}, '📺 Op de tv'),
+      h('label', { class: 'inline block' },
+        h('input', { type: 'checkbox', checked: true, onchange: e => { settings.showClosest = e.target.checked; } }),
+        ' Bij schattingsvragen op de tv laten zien wie het dichtst bij zat'),
+      h('p', { class: 'muted' }, 'Hoeveel spelers een vraag goed hadden, zie je in tv-modus nooit. Dat houdt het spannend. Zonder tv-modus zie jij het wel.'),
       h('p', { class: 'muted' }, 'Aan het einde ziet iedereen altijd het podium. Jij kunt tijdens de quiz altijd stiekem de stand bekijken.'),
       h('p', { class: 'muted' }, 'Na het openen krijg je een code en een QR-code. Zet dat scherm op de tv of laat het zien, dan kunnen spelers meedoen.'),
       h('p', { class: 'tv-hint' }, '📺 Tip: speel op de tv voor de beste sfeer. Sluit je laptop aan met een HDMI-kabel of cast het tabblad, en klik tijdens de quiz op "📺 Tv-modus".'),
@@ -783,7 +788,7 @@ function renderGame() {
         : h('div', {},
           h('div', { class: 'reveal' }, h('div', { class: 'muted' }, 'Het juiste antwoord'), h('div', { class: 'big-answer', 'data-notr': '' }, answerLabel(q, q.answer, playQuiz.baseLang))),
           q.explanation ? h('p', { class: 'explanation', 'data-notr': '' }, '💡 ', q.explanation) : null,
-          h('p', { class: 'muted' }, q.type === 'estimate'
+          h('p', { class: 'muted' + (q.type === 'estimate' && game.settings.showClosest !== false ? '' : ' host-only') }, q.type === 'estimate'
             ? `${isExact(q, answers) ? 'Exact goed' : 'Dichtstbij'}: ${Object.keys(pts).map(u => `${players()[u]?.name} (${answerLabel(q, answers[u], playQuiz.baseLang)})`).join(', ') || 'niemand'}`
             : `${right} van ${answered} hadden het goed`),
           showPublicBoard ? h('div', {}, h('h3', {}, 'Tussenstand'), scoreboard(ranking(game.scores, players()), null, PT())) : null,

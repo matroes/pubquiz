@@ -1,6 +1,6 @@
-import { configured, auth, r, get, set, onValue, onAuthStateChanged, signInAnonymously, serverNow } from './fb.js?v=20261218d';
-import { difficulty, list, ranking, formatNumber, localQuestion, langName, ui, roundName } from './logic.js?v=20261218d';
-import { h, mount, toast, notConfigured, podium, scoreboard, countdown, startTicker, reviewList } from './ui.js?v=20261218d';
+import { configured, auth, r, get, set, onValue, onAuthStateChanged, signInAnonymously, serverNow } from './fb.js?v=20261218f';
+import { difficulty, list, ranking, formatNumber, localQuestion, langName, ui, roundName } from './logic.js?v=20261218f';
+import { h, mount, toast, notConfigured, podium, scoreboard, countdown, startTicker, reviewList } from './ui.js?v=20261218f';
 
 const app = document.getElementById('app');
 let uid = null;
