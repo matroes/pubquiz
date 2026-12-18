@@ -1,14 +1,16 @@
 import {
   configured, auth, r, get, set, update, remove, onValue, onAuthStateChanged, loginWithGoogle, signOut, serverTimestamp, serverNow,
-} from './fb.js?v=20261218f';
+} from './fb.js?v=20261218g';
 import {
   DIFFICULTIES, TYPES, SCORE_WHEN, SCORE_WHO, difficulty, newQuestion, changeType, list, cleanQuiz,
   validateQuiz, publicQuestion, answerLabel, answerKey, questionPoints, totals, ranking, parseImport, makePrompt,
   LANGUAGES, langName, translationStatus, TIMER_MODES, questionSeconds, isExact, roundName, AUTO_NEXT_SECONDS, revealData, buildReview, validTr, makeTranslatePrompt, translationItems, applyTranslations, ui, formatNumber,
-} from './logic.js?v=20261218f';
-import { h, mount, toast, notConfigured, podium, scoreboard, diffBadge, countdown, startTicker, reviewList } from './ui.js?v=20261218f';
-import qrcode from './qrcode.js?v=20261218f';
-import { tr, portalLang, startAutoTranslate, langSwitch } from './i18n.js?v=20261218f';
+} from './logic.js?v=20261218g';
+import { h, mount, toast, notConfigured, podium, podiumAnnounce, confetti, lanternUid, revealOrder, scoreboard, diffBadge, countdown, startTicker, reviewList } from './ui.js?v=20261218g';
+import { THEMES, CUSTOM, resolveTheme, applyTheme, themeLabel } from './themes.js?v=20261218g';
+import { play, setSound, soundOn } from './sounds.js?v=20261218g';
+import qrcode from './qrcode.js?v=20261218g';
+import { tr, portalLang, startAutoTranslate, langSwitch } from './i18n.js?v=20261218g';
 
 startAutoTranslate();
 const PT = () => ui(portalLang);
@@ -92,6 +94,7 @@ function showLogin() {
 
 function showList() {
   currentView = 'list';
+  applyTheme(null);
   const ids = Object.keys(quizzes).sort((a, b) => (quizzes[b].updated || 0) - (quizzes[a].updated || 0));
   mount(app, header(isAdmin ? h('a', { class: 'btn ghost small', href: './beheer.html' }, '⚙️ Beheer') : null),
     h('div', { class: 'card' },
@@ -236,6 +239,7 @@ function showEditor(id) {
   edit = cleanQuiz(quizzes[id] || {});
   if (quizzes[id] && quizzes[id].shareCode) edit.shareCode = quizzes[id].shareCode;
   if (!edit.rounds.length) edit.rounds.push({ title: 'Ronde 1', questions: [] });
+  applyTheme(resolveTheme(edit.theme));
   renderEditor();
 }
 
@@ -269,6 +273,7 @@ function renderEditor() {
       h('input', { class: 'title-input', value: edit.title, oninput: e => { edit.title = e.target.value; scheduleSave(); } }),
       h('p', { class: 'muted summary' }, summaryText()),
       h('p', { class: 'muted' }, 'Alles wordt automatisch opgeslagen. Je kunt deze pagina gewoon sluiten.')),
+    themeCard(),
     translationCard(),
     edit.rounds.map((round, ri) => roundCard(round, ri)),
     h('button', { class: 'wide', onclick: structural(() => edit.rounds.push({ title: `Ronde ${edit.rounds.length + 1}`, questions: [] })) }, '+ Ronde toevoegen'),
@@ -276,6 +281,29 @@ function renderEditor() {
       h('button', { class: 'ghost', onclick: downloadBackup }, '💾 Back-up downloaden'),
       h('button', { class: 'danger', onclick: deleteQuiz }, '🗑 Quiz verwijderen')));
   window.scrollTo(0, scrollY);
+}
+
+let themeOpen = false;
+function themeCard() {
+  const cur = edit.theme || { key: 'standaard' };
+  const pick = spec => { edit.theme = spec; applyTheme(resolveTheme(spec)); renderEditor(); scheduleSave(); };
+  const custom = cur.key === CUSTOM ? cur : { key: CUSTOM, bg: '#14213d', accent: '#fca311', emoji: '🎉' };
+  const setCustom = (k, v) => { const next = { ...custom, [k]: v }; edit.theme = next; applyTheme(resolveTheme(next)); scheduleSave(); };
+  return h('details', { class: 'card', open: themeOpen ? true : null, ontoggle: e => { themeOpen = e.target.open; } },
+    h('summary', {}, h('strong', {}, '🎨 Thema'), h('span', { class: 'muted', 'data-notr': '' }, ` · ${themeLabel(cur, portalLang)}`)),
+    h('p', { class: 'muted' }, 'Het thema kleurt de tv en de telefoons van de spelers. Je ziet het hier meteen.'),
+    h('div', { class: 'theme-grid', 'data-notr': '' }, THEMES.map(t => {
+      const r = resolveTheme({ key: t.key });
+      return h('button', { class: 'theme-swatch' + (cur.key === t.key ? ' active' : ''), style: `background: linear-gradient(135deg, ${r.bg}, ${r.bg2}); --sw-accent: ${r.accent}`,
+        onclick: () => pick({ key: t.key }) }, h('span', { class: 'sw-emoji' }, t.emoji), h('span', { class: 'sw-name' }, portalLang === 'nl' ? t.nl : t.en));
+    }),
+    h('button', { class: 'theme-swatch custom' + (cur.key === CUSTOM ? ' active' : ''), onclick: () => pick(custom) },
+      h('span', { class: 'sw-emoji' }, '🎨'), h('span', { class: 'sw-name' }, portalLang === 'nl' ? 'Eigen thema' : 'Custom theme'))),
+    cur.key === CUSTOM ? h('div', { class: 'row wrap custom-theme' },
+      h('label', { class: 'inline' }, 'Achtergrond ', h('input', { type: 'color', value: custom.bg, oninput: e => setCustom('bg', e.target.value) })),
+      h('label', { class: 'inline' }, 'Knoppen ', h('input', { type: 'color', value: custom.accent, oninput: e => setCustom('accent', e.target.value) })),
+      h('label', { class: 'inline' }, 'Emoji ', h('input', { class: 'emoji-input', value: custom.emoji || '', maxlength: 8, placeholder: '🎉', oninput: e => setCustom('emoji', e.target.value) })),
+      h('p', { class: 'muted' }, 'Tip: in Windows open je emoji met de Windows-toets + punt (.).')) : null);
 }
 
 function summaryText() {
@@ -504,7 +532,8 @@ function showStart(id) {
   currentView = 'start';
   const quiz = cleanQuiz(quizzes[id] || {});
   const problems = validateQuiz(quiz);
-  const settings = { scoreWhen: 'round', scoreWho: 'all', timer: { mode: 'off', seconds: 30 }, showClosest: true };
+  applyTheme(resolveTheme(quiz.theme));
+  const settings = { scoreWhen: 'round', scoreWho: 'all', timer: { mode: 'off', seconds: 30 }, showClosest: true, sounds: true };
   const radios = (opts, key) => h('div', { class: 'radios' }, opts.map(o => h('label', { class: 'inline block' },
     h('input', { type: 'radio', name: key, checked: settings[key] === o.key, onchange: () => { settings[key] = o.key; } }), ' ', o.label)));
   mount(app, header(),
@@ -525,6 +554,10 @@ function showStart(id) {
       h('label', { class: 'inline block' },
         h('input', { type: 'checkbox', checked: true, onchange: e => { settings.showClosest = e.target.checked; } }),
         ' Bij schattingsvragen op de tv laten zien wie het dichtst bij zat'),
+      h('label', { class: 'inline block' },
+        h('input', { type: 'checkbox', checked: true, onchange: e => { settings.sounds = e.target.checked; } }),
+        ' 🔊 Geluiden (via de laptop of tv; tijdens de quiz zet je ze aan of uit met 🔊)'),
+      h('p', { class: 'muted' }, `🎨 Thema: ${themeLabel(quiz.theme, portalLang)}. Kies een ander thema in de editor.`),
       h('p', { class: 'muted' }, 'Hoeveel spelers een vraag goed hadden, zie je in tv-modus nooit. Dat houdt het spannend. Zonder tv-modus zie jij het wel.'),
       h('p', { class: 'muted' }, 'Aan het einde ziet iedereen altijd het podium. Jij kunt tijdens de quiz altijd stiekem de stand bekijken.'),
       h('p', { class: 'muted' }, 'Na het openen krijg je een code en een QR-code. Zet dat scherm op de tv of laat het zien, dan kunnen spelers meedoen.'),
@@ -547,7 +580,7 @@ async function startGame(quiz, settings, quizId = '') {
     await set(r(`gamelog/${logId}`), { host: user.uid, hostName: user.displayName || '', quizId, title: quiz.title, code, started: Date.now(), questions: rounds.reduce((n, rd) => n + rd.questions.length, 0) });
   } catch { /* logging is optional */ }
   await set(r(`games/${code}`), {
-    host: user.uid, title: quiz.title, created: Date.now(), settings, logId,
+    host: user.uid, title: quiz.title, created: Date.now(), settings, logId, theme: resolveTheme(quiz.theme),
     baseLang: quiz.baseLang || 'nl', languages: quiz.languages || [],
     structure: rounds.map(rd => {
       const tr = {};
@@ -690,7 +723,7 @@ async function nextRound() {
   await update(r(`games/${gameCode}`), {
     state: { phase: 'final', r: ri, q: 0, key: '' }, current: null, reveal: null,
     scores, scoresLabel: 'Eindstand', final: ranking(scores, players()),
-    review: buildReview(playQuiz, game.answers),
+    review: buildReview(playQuiz, game.answers), podiumStep: 0,
   });
   if (game.logId) update(r(`gamelog/${game.logId}`), { finished: Date.now(), players: playerCount() }).catch(() => {});
 }
@@ -724,8 +757,55 @@ document.addEventListener('keydown', e => {
   if (btn) { e.preventDefault(); btn.click(); }
 });
 
+// Sound effects follow what happens in the game. The first render after (re)loading stays silent.
+let lastSoundSig = null;
+let lastPlayers = 0;
+let lastTick = null;
+let lastStep = null;
+let soundInit = false;
+function gameSounds() {
+  const st = game.state;
+  if (!soundInit) { setSound(game.settings.sounds !== false); soundInit = true; }
+  const sig = st.phase + '|' + st.key;
+  const step = game.podiumStep ?? null;
+  const n = playerCount();
+  if (lastSoundSig === null) { lastSoundSig = sig; lastPlayers = n; lastStep = step; return; }
+  if (sig !== lastSoundSig) {
+    if (st.phase === 'question') play('question');
+    else if (st.phase === 'locked') play('timeUp');
+    else if (st.phase === 'reveal') play('reveal');
+    else if (st.phase === 'roundEnd') play('roundEnd');
+    else if (st.phase === 'final') play('drum');
+  } else if (st.phase === 'final' && step !== lastStep && step > 0) {
+    const rows = list(game.final);
+    const i = rows.findIndex((_, k) => revealOrder(k, rows.length) === Math.min(step, rows.length) - 1);
+    const row = rows[i];
+    if (row && i === 0) play('fanfare');
+    else if (row && row.uid === lanternUid(rows)) play('lantern');
+    else if (i < 3) play('place');
+    else play('tick');
+  }
+  if (st.phase === 'lobby' && n > lastPlayers) play('join');
+  if (st.phase === 'final' && step >= list(game.final).length && lastStep !== null && lastStep < step) confetti();
+  lastSoundSig = sig; lastPlayers = n; lastStep = step;
+}
+// Ticking clock in the last 5 seconds of a timed question.
+setInterval(() => {
+  const st = game?.state;
+  if (currentView !== 'game' || !st || st.phase !== 'question' || !st.duration || !st.startedAt) return;
+  const left = Math.ceil((st.startedAt + st.duration * 1000 - serverNow()) / 1000);
+  const k = st.key + ':' + left;
+  if (left > 0 && left <= 5 && k !== lastTick) { lastTick = k; play('tick'); }
+}, 200);
+
+async function setPodiumStep(step) {
+  await update(r(`games/${gameCode}`), { podiumStep: step });
+}
+
 function renderGame() {
   const st = game.state;
+  applyTheme(game.theme);
+  gameSounds();
   syncTimers();
   startTicker(serverNow);
   const s = game.structure || [];
@@ -741,7 +821,8 @@ function renderGame() {
     h('summary', {}, h('strong', {}, '👥 Wie heeft geantwoord?'), ` ${Object.keys(answersNow).length}/${playerCount()}`),
     h('ul', { class: 'who-list', 'data-notr': '' }, Object.entries(players()).sort((a, b) => a[1].name.localeCompare(b[1].name)).map(([u, p]) =>
       h('li', { class: answersNow[u] !== undefined ? 'yes' : 'no' }, answersNow[u] !== undefined ? '✅ ' : '⏳ ', p.name)))) : null;
-  const tvBtn = h('button', { class: 'ghost small tv-toggle', onclick: toggleTv }, tvMode ? '✕ Tv-modus uit' : '📺 Tv-modus');
+  const tvBtn = [h('button', { class: 'ghost small keep-tv', title: tr('Geluid aan/uit'), onclick: () => { setSound(!soundOn()); renderGame(); } }, soundOn() ? '🔊' : '🔇'),
+    h('button', { class: 'ghost small tv-toggle', onclick: toggleTv }, tvMode ? '✕ Tv-modus uit' : '📺 Tv-modus')];
   const peekBox = h('div', { class: 'card peek host-only' },
     h('button', { class: 'ghost small', onclick: () => { peek = !peek; renderGame(); } }, peek ? 'Verberg stand' : '👀 Stand bekijken (alleen voor jou)'),
     peek ? scoreboard(hostStandings(), null, PT()) : null);
@@ -807,10 +888,18 @@ function renderGame() {
         h('p', {}, game.settings.scoreWhen === 'end' ? 'De stand blijft geheim tot het einde 🤫' : 'Spelers zien nu hun eigen score op hun telefoon.'),
       h('button', { class: 'big', 'data-primary': '', onclick: nextRound }, last ? '🏆 Naar de uitslag' : `Start ronde ${st.r + 2}: ${s[st.r + 1]?.title || ''}`));
   } else if (st.phase === 'final') {
+    const rows = list(game.final);
+    const shown = game.podiumStep ?? rows.length;
+    const done = shown >= rows.length;
     body = h('div', { class: 'card center stage' },
       h('h2', {}, '🏁 Eindstand'),
-      podium(list(game.final), null, PT()),
-      game.review ? reviewList(game.review, { lang: playQuiz.baseLang, t: PT(), players: players(), showNames: game.settings.scoreWho === 'all', structure: s }) : null);
+      done && rows.length ? null : podiumAnnounce(rows, shown, PT()),
+      done && rows[0] ? h('div', { class: 'announce winner', 'data-notr': '' }, PT().winner.replace('{name}', rows.filter(x => x.rank === 1).map(x => x.name).join(' & '))) : null,
+      podium(rows, null, PT(), shown),
+      !done ? h('div', { class: 'row center-row' },
+        h('button', { class: 'big', 'data-primary': '', onclick: () => setPodiumStep(shown + 1) }, shown === 0 ? '🥁 Onthullen' : 'Volgende ▶'),
+        h('button', { class: 'ghost small host-only', onclick: () => setPodiumStep(rows.length) }, '⏩ Alles tonen')) : null,
+      done && game.review ? reviewList(game.review, { lang: playQuiz.baseLang, t: PT(), players: players(), showNames: game.settings.scoreWho === 'all', structure: s }) : null);
   }
   mount(app, header(tvBtn, endBtn), body, whoBox, st.phase !== 'lobby' && st.phase !== 'final' ? peekBox : null,
     !tvMode && st.phase !== 'final' ? h('p', { class: 'muted center kbd-tip' }, 'Tip: druk op de spatiebalk om door te gaan.') : null);

@@ -1,4 +1,4 @@
-import { list, localQuestion, ui, roundName } from './logic.js?v=20261218f';
+import { list, localQuestion, ui, roundName } from './logic.js?v=20261218g';
 // Small DOM helpers. All user text goes in via text nodes, never as HTML.
 export function h(tag, attrs = {}, ...children) {
   const el = document.createElement(tag);
@@ -38,23 +38,71 @@ export function notConfigured() {
 }
 
 // F1-style podium: 2 left, 1 middle (highest), 3 right. Rest in a list, last one is the "rode lantaarn".
-export function podium(rows, myUid, t = { pts: 'pnt', lantern: 'Rode lantaarn' }) {
-  const top = rows.slice(0, 3);
-  const lastUid = rows.length >= 3 ? rows[rows.length - 1].uid : null;
-  const place = (row, pos) => row ? h('div', { class: `step step-${pos}` + (row.uid === myUid ? ' me' : '') },
-    h('div', { class: 'step-name' }, row.name, row.uid === lastUid ? ' 🏮' : ''),
-    h('div', { class: 'step-score' }, `${row.score} ${t.pts}`),
-    h('div', { class: 'step-block' }, h('span', {}, String(row.rank)))) : h('div', { class: `step step-${pos} empty` });
-  const rest = rows.slice(3);
+// shown = how many players are revealed, counting from the bottom (last place first, the winner last).
+export const revealOrder = (i, n) => (i >= 3 ? n - 1 - i : Math.max(0, n - 3) + (Math.min(n, 3) - 1 - i));
+export const lanternUid = rows => (rows.length >= 3 ? rows[rows.length - 1].uid : null);
+
+export function podium(rows, myUid, t = { pts: 'pnt', lantern: 'Rode lantaarn' }, shown = Infinity) {
+  const n = rows.length;
+  const lastUid = lanternUid(rows);
+  const visible = i => revealOrder(i, n) < shown;
+  const place = (row, pos) => {
+    const i = pos - 1;
+    if (!row) return h('div', { class: `step step-${pos} empty` });
+    if (!visible(i)) return h('div', { class: `step step-${pos} hidden` },
+      h('div', { class: 'step-name' }, '❓'), h('div', { class: 'step-score' }, '\u00a0'),
+      h('div', { class: 'step-block' }, h('span', {}, String(pos))));
+    return h('div', { class: `step step-${pos} shown` + (row.uid === myUid ? ' me' : '') },
+      h('div', { class: 'step-name' }, row.name, row.uid === lastUid ? ' 🏮' : ''),
+      h('div', { class: 'step-score' }, `${row.score} ${t.pts}`),
+      h('div', { class: 'step-block' }, h('span', {}, String(row.rank))));
+  };
+  const rest = rows.slice(3).map((row, k) => ({ row, i: k + 3 })).filter(x => visible(x.i));
   return h('div', { class: 'podium-wrap', 'data-notr': '' },
-    h('div', { class: 'podium' }, place(top[1], 2), place(top[0], 1), place(top[2], 3)),
-    rest.length ? h('ol', { class: 'rest', start: 4 }, rest.map(row =>
-      h('li', { class: (row.uid === lastUid ? 'lantern' : '') + (row.uid === myUid ? ' me' : '') },
+    h('div', { class: 'podium' }, place(rows[1], 2), place(rows[0], 1), place(rows[2], 3)),
+    rest.length ? h('ol', { class: 'rest' }, rest.map(({ row }) =>
+      h('li', { class: 'shown ' + (row.uid === lastUid ? 'lantern' : '') + (row.uid === myUid ? ' me' : '') },
         h('span', { class: 'rank' }, `${row.rank}.`),
         h('span', { class: 'nm' }, row.name),
         h('span', { class: 'sc' }, `${row.score} ${t.pts}`),
         row.uid === lastUid ? h('span', { class: 'lantern-tag' }, `🏮 ${t.lantern}`) : null))) : null,
-    rows.length >= 3 && rows.length <= 3 ? h('p', { class: 'muted center' }, `🏮 ${t.lantern}: ${rows[2].name}`) : null);
+    n === 3 && visible(2) ? h('p', { class: 'muted center' }, `🏮 ${t.lantern}: ${rows[2].name}`) : null);
+}
+
+// The big line above the podium during the reveal: who was just revealed.
+export function podiumAnnounce(rows, shown, t) {
+  const n = rows.length;
+  if (shown <= 0) return h('div', { class: 'announce intro' }, t.revealIntro);
+  const i = rows.findIndex((_, k) => revealOrder(k, n) === Math.min(shown, n) - 1);
+  const row = rows[i];
+  if (!row) return null;
+  const fill = s => s.replace('{name}', row.name);
+  let text;
+  if (row.rank === 1 && i === 0) text = t.winner.replace('{name}', rows.filter(x => x.rank === 1).map(x => x.name).join(' & '));
+  else if (row.rank === 1) text = `🏆 ${t.place} 1: ${row.name}`;
+  else if (row.uid === lanternUid(rows)) text = fill(t.lanternCheer);
+  else if (i < 3) text = `${i === 1 ? '🥈' : '🥉'} ${t.place} ${row.rank}: ${row.name}`;
+  else text = `${t.place} ${row.rank}: ${row.name}`;
+  return h('div', { class: 'announce' + (row.rank === 1 && i === 0 ? ' winner' : row.uid === lanternUid(rows) ? ' lantern' : ''), 'data-notr': '' }, text);
+}
+
+// Confetti rain for the winner.
+export function confetti(duration = 5000) {
+  const box = h('div', { class: 'confetti', 'aria-hidden': 'true' });
+  const colors = ['#f94144', '#f3722c', '#f9c74f', '#90be6d', '#43aa8b', '#577590', '#ff6fb5', '#ffffff'];
+  for (let i = 0; i < 160; i++) {
+    const p = document.createElement('i');
+    p.style.left = Math.random() * 100 + 'vw';
+    p.style.background = colors[i % colors.length];
+    p.style.animationDelay = Math.random() * 1.6 + 's';
+    p.style.animationDuration = 2.6 + Math.random() * 2.4 + 's';
+    p.style.setProperty('--drift', (Math.random() * 30 - 15) + 'vw');
+    p.style.setProperty('--spin', (Math.random() * 1440 - 720) + 'deg');
+    if (i % 3 === 0) p.style.borderRadius = '50%';
+    box.append(p);
+  }
+  document.body.append(box);
+  setTimeout(() => box.remove(), duration + 2500);
 }
 
 export function scoreboard(rows, myUid, t = { pts: 'pnt' }) {

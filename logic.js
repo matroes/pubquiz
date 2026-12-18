@@ -71,7 +71,7 @@ export function cleanQuiz(quiz) {
     questions: list(r.questions).map(q => ({ ...q, tr: q.tr || {}, options: q.type === 'mc' ? list(q.options) : undefined })),
   }));
   rounds.forEach(r => r.questions.forEach(q => { if (q.options === undefined) delete q.options; }));
-  return { title: quiz.title || 'Naamloze quiz', baseLang: quiz.baseLang || 'nl', languages: list(quiz.languages).filter(l => l !== (quiz.baseLang || 'nl')), rounds };
+  return { title: quiz.title || 'Naamloze quiz', theme: quiz.theme && quiz.theme.key ? quiz.theme : null, baseLang: quiz.baseLang || 'nl', languages: list(quiz.languages).filter(l => l !== (quiz.baseLang || 'nl')), rounds };
 }
 
 export function validateQuiz(quiz) {
@@ -427,6 +427,7 @@ const UI = {
     roundEnd: 'Einde van ronde', secret: 'De stand blijft geheim tot het einde 🤫', waitNext: 'Wacht op de volgende ronde…',
     timeUp: '⏰ De tijd is om!', secondsLeft: 'sec', review: '📋 Alle vragen en antwoorden', rightBy: 'Goed', nobody: 'niemand', exact: 'Exact goed', closest: 'Dichtstbij', estimateRule: 'Exact goed? Dan krijg je de punten. Heeft niemand het exact, dan krijgt wie het dichtstbij zit de punten (bij gelijke afstand iedereen).', chooseLang: '🌍 Kies je taal',
     final: '🏁 Eindstand', yourScore: 'Jouw score', points: 'punten', standings: 'Stand', waiting: 'Even wachten…', lantern: 'Rode lantaarn',
+    revealIntro: '🥁 En dan nu… de uitslag!', lanternCheer: '🏮 Een groot applaus voor onze rode lantaarn: {name}! 👏 Volgende keer beter!', place: 'Plaats', winner: '🏆 De winnaar is… {name}!', watchScreen: 'Kijk naar het scherm! 👀',
     badCode: 'Deze code bestaat niet (meer). Kijk nog eens goed.', fillCode: 'Vul de code van 4 tekens in.', fillName: 'Vul je naam in.', fillNumber: 'Vul een getal in.',
     closed: 'De quizmaster heeft de quiz afgesloten.', sendFail: 'Antwoord kwam niet aan. Probeer opnieuw.',
     diff: { makkelijk: 'Makkelijk', gemiddeld: 'Gemiddeld', moeilijk: 'Moeilijk', niemand: 'Niemand weet dit' },
@@ -440,6 +441,7 @@ const UI = {
     roundEnd: 'End of round', secret: 'The scores stay secret until the end 🤫', waitNext: 'Waiting for the next round…',
     timeUp: "⏰ Time's up!", secondsLeft: 'sec', review: '📋 All questions and answers', rightBy: 'Correct', nobody: 'nobody', exact: 'Spot on', closest: 'Closest', estimateRule: 'Exactly right? You get the points. If nobody is exact, whoever is closest gets the points (ties all score).', chooseLang: '🌍 Choose your language',
     final: '🏁 Final standings', yourScore: 'Your score', points: 'points', standings: 'Standings', waiting: 'Please wait…', lantern: 'Red lantern',
+    revealIntro: '🥁 And now… the results!', lanternCheer: '🏮 A big round of applause for our red lantern: {name}! 👏 Better luck next time!', place: 'Place', winner: '🏆 And the winner is… {name}!', watchScreen: 'Watch the screen! 👀',
     badCode: "This code doesn't exist (anymore). Please check it.", fillCode: 'Enter the 4-character code.', fillName: 'Enter your name.', fillNumber: 'Enter a number.',
     closed: 'The quizmaster has closed the quiz.', sendFail: "Your answer didn't arrive. Please try again.",
     diff: { makkelijk: 'Easy', gemiddeld: 'Medium', moeilijk: 'Hard', niemand: 'Nobody knows this' },

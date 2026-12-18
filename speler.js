@@ -1,6 +1,7 @@
-import { configured, auth, r, get, set, onValue, onAuthStateChanged, signInAnonymously, serverNow } from './fb.js?v=20261218f';
-import { difficulty, list, ranking, formatNumber, localQuestion, langName, ui, roundName } from './logic.js?v=20261218f';
-import { h, mount, toast, notConfigured, podium, scoreboard, countdown, startTicker, reviewList } from './ui.js?v=20261218f';
+import { configured, auth, r, get, set, onValue, onAuthStateChanged, signInAnonymously, serverNow } from './fb.js?v=20261218g';
+import { difficulty, list, ranking, formatNumber, localQuestion, langName, ui, roundName } from './logic.js?v=20261218g';
+import { h, mount, toast, notConfigured, podium, podiumAnnounce, confetti, scoreboard, countdown, startTicker, reviewList } from './ui.js?v=20261218g';
+import { applyTheme } from './themes.js?v=20261218g';
 
 const app = document.getElementById('app');
 let uid = null;
@@ -9,6 +10,7 @@ let code = null;
 let unsub = null;
 let estimateDraft = '';
 let lastSig = '';
+let lastStep = null;
 const browserLang = (navigator.language || 'nl').slice(0, 2).toLowerCase();
 let lang = localStorage.getItem('lang') || (browserLang === 'nl' ? 'nl' : browserLang);
 const T = () => ui(lang);
@@ -50,6 +52,7 @@ else {
 }
 
 function showJoin(prefill, name = '') {
+  applyTheme(null);
   if (unsub) { unsub(); unsub = null; }
   game = null;
   const t = T();
@@ -99,12 +102,15 @@ async function join(c, name, rejoin) {
     }
     // Only redraw when something this player sees changed (keeps the keyboard open while others answer).
     const st = game.state || {};
-    const sig = JSON.stringify([lang, game.title, st, game.current, game.reveal, game.scores, game.final, game.review,
+    const sig = JSON.stringify([lang, game.title, st, game.current, game.reveal, game.scores, game.final, game.review, game.podiumStep, game.theme,
       st.phase === 'lobby' ? game.players : game.players?.[uid], game.answers?.[st.key]?.[uid]]);
     if (sig === lastSig) return;
     lastSig = sig;
     keepAwake();
     if (st.phase === 'question') onNewQuestion(st.key);
+    const step = game.podiumStep ?? null;
+    if (st.phase === 'final' && lastStep !== null && step !== null && lastStep < step && step >= list(game.final).length) confetti();
+    lastStep = step;
     render();
   });
 }
@@ -165,6 +171,7 @@ function langPills() {
 function render() {
   const t = T();
   const st = game.state;
+  applyTheme(game.theme);
   const s = game.structure || [];
   const head = h('header', { class: 'top' }, h('h1', {}, '🍻 ', game.title),
     h('div', { class: 'top-actions' }, langSelect(), h('span', { class: 'chip' }, me()), h('button', { class: 'ghost small', onclick: leave }, t.leave)));
@@ -230,8 +237,14 @@ function render() {
       game.settings.scoreWhen === 'end' ? h('p', {}, t.secret) : myScoreBox(),
       h('p', { class: 'muted' }, t.waitNext));
   } else if (st.phase === 'final') {
-    body = h('div', { class: 'card center' }, h('h2', {}, t.final), podium(list(game.final), uid, t),
-      game.review ? reviewList(game.review, { lang, myUid: uid, answers: game.answers, players: game.players, showNames: game.settings.scoreWho === 'all', t, structure: game.structure }) : null);
+    const rows = list(game.final);
+    const shown = game.podiumStep ?? rows.length;
+    const done = shown >= rows.length;
+    body = h('div', { class: 'card center' }, h('h2', {}, t.final),
+      done ? null : h('p', { class: 'muted' }, t.watchScreen),
+      done ? null : podiumAnnounce(rows, shown, t),
+      podium(rows, uid, t, shown),
+      done && game.review ? reviewList(game.review, { lang, myUid: uid, answers: game.answers, players: game.players, showNames: game.settings.scoreWho === 'all', t, structure: game.structure }) : null);
   } else {
     body = h('div', { class: 'card center' }, h('p', {}, t.waiting));
   }

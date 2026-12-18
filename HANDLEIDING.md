@@ -164,3 +164,11 @@ Op `https://matroes.github.io/pubquiz/beheer.html` zie je wie er inlogt, welke q
 * Een geblokkeerde quizmaster kan niet meer inloggen; de quizzen blijven bewaard. Deblokkeren kan altijd.
 * "Verwijderen" gooit de quizzen en gegevens van die persoon weg. Het Google-account zelf staat nog in Firebase onder **Authentication**; daar kun je het ook weghalen als je wilt.
 * De opslagmeter is een schatting. Het precieze getal staat in Firebase onder **Realtime Database > Usage**.
+
+## Thema's, geluid en de uitslag (versie 2)
+
+**Thema kiezen:** open je quiz in de editor en klap **🎨 Thema** open. Kies bijvoorbeeld Kerst, Halloween of Bruin café. Je ziet het meteen. Bij **Eigen thema** kies je zelf een achtergrondkleur, een knopkleur en een emoji (in Windows: Windows-toets + punt). Het thema verschijnt op de tv en op de telefoons van de spelers.
+
+**Geluid:** op het startscherm van de quiz staat het vinkje **🔊 Geluiden**. Tijdens de quiz zet je het geluid aan of uit met de knop 🔊 bovenaan. Het geluid komt uit je laptop, of uit de tv als je laptop daarop is aangesloten. Klik één keer ergens op de pagina voordat de quiz begint, anders laat de browser nog geen geluid toe.
+
+**De uitslag onthullen:** na de laatste ronde klik je op **🏆 Naar de uitslag**. Druk daarna steeds op de **spatiebalk** (of klik op **Onthullen** / **Volgende**). Eerst verschijnt de rode lantaarn met applaus, daarna de rest van de lijst, en dan plek 3, 2 en 1 met confetti. Met **⏩ Alles tonen** sla je de spanning over. De spelers zien alles tegelijk op hun telefoon.

@@ -20,6 +20,11 @@ const EN = {
   'Je account is geblokkeerd door de beheerder.': 'Your account has been blocked by the administrator.',
   '📺 Op de tv': '📺 On the TV', ' Bij schattingsvragen op de tv laten zien wie het dichtst bij zat': ' For estimate questions, show on the TV who was closest',
   'Hoeveel spelers een vraag goed hadden, zie je in tv-modus nooit. Dat houdt het spannend. Zonder tv-modus zie jij het wel.': "How many players got a question right is never shown in TV mode. That keeps it exciting. Outside TV mode you can still see it.",
+  // v2: themes, sounds, podium
+  '🎨 Thema': '🎨 Theme', 'Het thema kleurt de tv en de telefoons van de spelers. Je ziet het hier meteen.': "The theme colours the TV and the players' phones. You can see it here right away.",
+  'Achtergrond ': 'Background ', 'Knoppen ': 'Buttons ', 'Emoji ': 'Emoji ', 'Tip: in Windows open je emoji met de Windows-toets + punt (.).': 'Tip: on Windows, open emoji with the Windows key + period (.).',
+  ' 🔊 Geluiden (via de laptop of tv; tijdens de quiz zet je ze aan of uit met 🔊)': ' 🔊 Sounds (through the laptop or TV; during the quiz, turn them on or off with 🔊)',
+  '🥁 Onthullen': '🥁 Reveal', 'Volgende ▶': 'Next ▶', '⏩ Alles tonen': '⏩ Show all', 'Geluid aan/uit': 'Sound on/off',
   // admin page
   '⚙️ Beheer': '⚙️ Admin', 'Beheerpagina': 'Admin page', 'Alleen voor de eigenaar van de app.': 'Only for the owner of the app.',
   'Geen toegang': 'No access', 'Deze pagina is alleen voor de beheerder. Ben jij de eigenaar? Maak jezelf dan één keer beheerder:': 'This page is only for the administrator. Are you the owner? Then make yourself administrator once:',
@@ -175,6 +180,7 @@ const EN = {
 };
 
 const PATTERNS = [
+  [/^🎨 Thema: (.*)\. Kies een ander thema in de editor\.$/s, '🎨 Theme: $1. Choose another theme in the editor.'],
   [/^Ronde (\d+)$/, 'Round $1'], [/^Vraag (\d+)$/, 'Question $1'], [/^Optie ([A-F])$/, 'Option $1'],
   [/^Ronde (\d+): (.*)$/s, 'Round $1: $2'], [/^Ronde (\d+) · (.*)$/s, 'Round $1 · $2'],
   [/^(.*) · Vraag (\d+)\/(\d+)$/s, '$1 · Question $2/$3'], [/^Einde van ronde (\d+)$/, 'End of round $1'],
