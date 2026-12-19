@@ -252,3 +252,13 @@ Staat een pagina 10 minuten stil, of 10 minuten op de achtergrond, dan verbreekt
 * **Mijn quizzen** staan op alfabetische volgorde.
 * Klik op het sterretje ☆ vóór de naam van een quiz om hem favoriet te maken; het wordt dan een gevuld sterretje ★. Favorieten staan bovenaan onder **⭐ Favorieten**, ook weer alfabetisch. De rest staat daaronder bij **Overige quizzen**. Heb je geen favorieten, dan zie je die kopjes niet.
 * Favorieten zijn per quizmaster en blijven bewaard als je op een ander apparaat inlogt.
+
+## Voorbereiden: voorbeeld, verslepen, speelduur en quizcheck (versie 6)
+
+**👁️ Voorbeeld.** In de editor (en op het startscherm, naast de proefmodus) staat de knop "👁️ Voorbeeld". Je ziet het tv-scherm en de telefoon van een speler naast elkaar en bladert met ◀ en ▶ (of de pijltjestoetsen) door rondescherm, vraag en antwoord. Bij "Begin bij" kies je de ronde of vraag waar je wilt beginnen, en met de taalknoppen zie je de vertaling op de telefoon. Je kunt op de nagebootste telefoon antwoorden om te zien wat een speler ziet; er wordt niets opgeslagen en er start geen spel. Verschil met de proefmodus: die speelt een echt spel met testspelers, tot en met het podium.
+
+**Vragen verslepen.** Pak een vraag of ronde bij het handvat ⠿ en sleep hem naar een nieuwe plek; een gekleurde streep laat zien waar hij komt. Een vraag kun je ook naar een andere ronde slepen (laat hem los op een vraag of op de ronde zelf). Dat werkt met de muis en op een telefoon. De pijltjes ↑↓ naast het handvat werken ook nog, handig op een klein scherm.
+
+**Speelduur.** In Mijn quizzen, bovenaan de editor en bij elke ronde staat een schatting, bijvoorbeeld "⏱️ ± 75 min". Gerekend wordt per vraag de tijd om te antwoorden (de timer van de vraag, anders ongeveer 30 seconden) plus ongeveer 30 seconden voor het antwoord, een minuut extra bij open vragen en een minuut per rondescherm. Spelers zien dit niet.
+
+**🔍 Quizcheck.** Klik in de editor op "🔍 Quizcheck" en dan op "📋 Kopieer checkopdracht". Plak die in Claude en plak het antwoord terug. Je krijgt een nieuwe kopie met "(gecheckt)" achter de naam; je originele quiz blijft onveranderd. Bovenaan de kopie staat een lijstje van alle wijzigingen en opmerkingen. Elke aangepaste vraag heeft een oranje label "✏️ Aangepast door Claude" met wat er veranderd is en hoe de vraag eerst was; vragen met alleen een opmerking krijgen "💬 Opmerking van Claude". Klik op "✓ Gezien, label weghalen" als je het hebt bekeken. Let op: is een vraag aangepast, dan moet de vertaling ervan opnieuw.

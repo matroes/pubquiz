@@ -542,3 +542,121 @@ export function buildReview(quiz, allAnswers, judge = {}) {
   }));
   return items;
 }
+
+// ---------- v6: playing time estimate ----------
+// Per question: the timer (or about 30 s to answer) plus about 30 s for the answer; open questions 1 min extra for judging;
+// every round 1 min for its round screen. Returns minutes.
+export const PER_ANSWER = 30;
+export function questionMinutes(q) {
+  const ask = Number(q.seconds) > 0 ? Number(q.seconds) : 30;
+  return (ask + PER_ANSWER + (q.type === 'open' ? 60 : 0)) / 60;
+}
+export function roundMinutes(round) {
+  const qs = list(round.questions);
+  return qs.length ? 1 + qs.reduce((a, q) => a + questionMinutes(q), 0) : 0;
+}
+export function quizMinutes(quiz) {
+  return list(quiz.rounds).reduce((a, rd) => a + roundMinutes(rd), 0);
+}
+// "± 75 min": rounded to 5 minutes from 15 minutes on, to whole minutes below that.
+export function fmtMinutes(m, lang = 'nl') {
+  if (m <= 0) return '';
+  const v = m >= 15 ? Math.round(m / 5) * 5 : Math.max(1, Math.round(m));
+  if (v < 60) return `± ${v} min`;
+  const hh = Math.floor(v / 60), mm = v % 60;
+  return `± ${hh} ${lang === 'nl' ? 'u' : 'h'}${mm ? ' ' + mm + ' min' : ''}`;
+}
+
+// ---------- v6: quiz check by Claude ----------
+function checkItem(q) {
+  const t = { mc: 'meerkeuze', tf: 'waar-niet-waar', estimate: 'schatting', open: 'open' }[q.type];
+  const o = { type: t, vraag: q.text || '', moeilijkheid: difficulty(q.difficulty).label.toLowerCase() };
+  if (q.type === 'mc') { o.opties = list(q.options); o.antwoord = list(q.options)[q.answer] ?? ''; }
+  if (q.type === 'tf') o.antwoord = q.answer ? 'waar' : 'niet waar';
+  if (q.type === 'estimate') { o.antwoord = Number(q.answer); if (q.unit) o.eenheid = q.unit; }
+  if (q.type === 'open') { o.antwoord = q.answer || ''; if (q.alternatives) o.alternatieven = String(q.alternatives).split(/[;\n]/).map(s => s.trim()).filter(Boolean); }
+  if (q.explanation) o.uitleg = q.explanation;
+  return o;
+}
+
+export function makeCheckPrompt(quiz, lang = 'nl') {
+  const rounds = list(quiz.rounds).map((rd, ri) => ({ ronde: ri + 1, naam: rd.title || '', vragen: list(rd.questions).map((q, qi) => ({ nr: qi + 1, ...checkItem(q) })) }));
+  const data = JSON.stringify({ quiz: quiz.title || '', rondes: rounds }, null, 1);
+  const ql = quiz.baseLang || 'nl';
+  if (lang === 'en') {
+    return `Check this pub quiz (in ${langNameEn(ql)}) carefully, like a critical quiz editor. Per question, look at:
+- facts that are wrong or outdated (also the explanation);
+- questions that can be read in two ways, or with more than one correct answer;
+- multiple choice options that make the answer too easy to guess;
+- whether the difficulty (makkelijk = easy, gemiddeld = medium, moeilijk = hard, niemand weet dit = nobody knows this) fits;
+- for open questions: missing alternative correct spellings.
+Only mention real problems. A good question gets no remark.
+
+Answer ONLY with JSON in exactly this format, without any text around it:
+{
+  "opmerkingen": [ { "ronde": 1, "vraag": 2, "opmerking": "short explanation of the problem" } ],
+  "verbeteringen": [ { "ronde": 1, "vraag": 2, "wijziging": "what you changed, in one short sentence", "nieuw": { the complete improved question, in the same format as below } } ]
+}
+Keep the field names (ronde, vraag, opmerking, wijziging, nieuw, type, vraag, opties, antwoord, alternatieven, eenheid, uitleg, moeilijkheid) exactly in Dutch. Write all texts in ${langNameEn(ql)}.
+"verbeteringen" only contains questions you actually changed. "antwoord" for multiple choice is the correct option, literally. Do not change the type of a question.
+
+The quiz:
+${data}`;
+  }
+  return `Controleer deze pubquiz (in het ${langNameNl(ql)}) zorgvuldig, als een kritische quizredacteur. Kijk per vraag naar:
+- feiten die niet kloppen of verouderd zijn (ook in de uitleg);
+- vragen die je op twee manieren kunt lezen, of met meer dan één goed antwoord;
+- meerkeuze-opties waardoor het antwoord te makkelijk te raden is;
+- of de moeilijkheid (makkelijk, gemiddeld, moeilijk, niemand weet dit) klopt;
+- bij open vragen: ontbrekende andere goede schrijfwijzen.
+Noem alleen echte problemen. Een goede vraag krijgt geen opmerking.
+
+Antwoord ALLEEN met JSON in precies dit formaat, zonder tekst eromheen:
+{
+  "opmerkingen": [ { "ronde": 1, "vraag": 2, "opmerking": "korte uitleg van het probleem" } ],
+  "verbeteringen": [ { "ronde": 1, "vraag": 2, "wijziging": "wat je hebt veranderd, in één korte zin", "nieuw": { de complete verbeterde vraag, in hetzelfde formaat als hieronder } } ]
+}
+In "verbeteringen" staan alleen vragen die je echt hebt veranderd. "antwoord" bij meerkeuze is de juiste optie, letterlijk. Verander het type van een vraag niet.
+
+De quiz:
+${data}`;
+}
+
+// Reads Claude's answer and returns a checked copy of the quiz (the original is not touched).
+// Every question with a remark or change gets q.check = { remark?, change?, before? }.
+export function applyCheck(quiz, text, lang = 'nl') {
+  let s = String(text || '').trim().replace(/^```(?:json)?/i, '').replace(/```$/, '').trim();
+  const start = s.indexOf('{');
+  if (start < 0) throw new Error('Ik vind geen JSON in de geplakte tekst.');
+  let data;
+  try { data = JSON.parse(s.slice(start, s.lastIndexOf('}') + 1)); } catch { throw new Error('De tekst is geen geldige JSON. Plak het hele blok, van de eerste { tot de laatste }.'); }
+  if (!data || (!Array.isArray(data.opmerkingen) && !Array.isArray(data.verbeteringen))) throw new Error('Dit is geen antwoord op de quizcheck. Verwacht: { "opmerkingen": [...], "verbeteringen": [...] }');
+  const copy = cleanQuiz(JSON.parse(JSON.stringify(quiz)));
+  const find = (ri, qi) => copy.rounds[Number(ri) - 1]?.questions[Number(qi) - 1];
+  let changes = 0, remarks = 0, skipped = 0;
+  list(data.verbeteringen).forEach(v => {
+    const q = find(v.ronde, v.vraag);
+    if (!q || !v.nieuw) { skipped++; return; }
+    let nq;
+    try { nq = parseImport(JSON.stringify({ vragen: [{ type: checkItem(q).type, ...v.nieuw }] })).rounds[0].questions[0]; } catch { skipped++; return; }
+    if (nq.type !== q.type) { skipped++; return; }
+    const ci = checkItem(q);
+    const before = `${ci.vraag} (antwoord: ${ci.antwoord}${ci.eenheid ? ' ' + ci.eenheid : ''})`;
+    const keep = { image: q.image, seconds: q.seconds, tr: q.tr || {} };
+    const pts = nq.difficulty === q.difficulty ? q.points : difficulty(nq.difficulty).points;
+    Object.keys(q).forEach(k => delete q[k]);
+    Object.assign(q, nq, { points: pts, tr: keep.tr });
+    if (keep.image) q.image = keep.image;
+    if (keep.seconds) q.seconds = keep.seconds;
+    q.check = { change: String(v.wijziging || 'Aangepast'), before };
+    changes++;
+  });
+  list(data.opmerkingen).forEach(o => {
+    const q = find(o.ronde, o.vraag);
+    if (!q || !o.opmerking) return;
+    q.check = { ...(q.check || {}), remark: String(o.opmerking) };
+    remarks++;
+  });
+  copy.title = `${quiz.title || 'Quiz'} ${lang === 'en' ? '(checked)' : '(gecheckt)'}`;
+  return { quiz: copy, changes, remarks, skipped };
+}
