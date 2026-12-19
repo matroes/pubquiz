@@ -1,26 +1,26 @@
 import {
   configured, auth, r, get, set, update, remove, onValue, onAuthStateChanged, loginWithGoogle, signOut, serverTimestamp, serverNow,
-} from './fb.js?v=20261219d';
+} from './fb.js?v=20261219e';
 import {
   DIFFICULTIES, TYPES, SCORE_WHEN, SCORE_WHO, difficulty, newQuestion, changeType, list, cleanQuiz,
   validateQuiz, publicQuestion, answerLabel, answerKey, questionPoints, totals, ranking, parseImport, makePrompt, openAccepted, normAnswer,
   LANGUAGES, langName, translationStatus, TIMER_MODES, questionSeconds, isExact, roundName, AUTO_NEXT_SECONDS, revealData, buildReview, roundMax, roundSpread, validTr, makeTranslatePrompt, translationItems, applyTranslations, ui, formatNumber,
   quizMinutes, roundMinutes, fmtMinutes, makeCheckPrompt, applyCheck,
-} from './logic.js?v=20261219d';
-import { openPreview } from './preview.js?v=20261219d';
-import { h, mount, toast, notConfigured, podium, podiumAnnounce, confetti, lanternUid, revealOrder, scoreboard, diffBadge, countdown, startTicker, reviewList } from './ui.js?v=20261219d';
-import { THEMES, CUSTOM, resolveTheme, applyTheme, themeLabel } from './themes.js?v=20261219d';
-import { play, preview, SOUND_NAMES, setSound, soundOn } from './sounds.js?v=20261219d';
-import { setupIdle } from './idle.js?v=20261219d';
-import { deviceInfo } from './device.js?v=20261219d';
+} from './logic.js?v=20261219e';
+import { openPreview } from './preview.js?v=20261219e';
+import { h, mount, toast, notConfigured, podium, podiumAnnounce, confetti, lanternUid, revealOrder, scoreboard, diffBadge, countdown, startTicker, reviewList } from './ui.js?v=20261219e';
+import { THEMES, CUSTOM, resolveTheme, applyTheme, themeLabel } from './themes.js?v=20261219e';
+import { play, preview, SOUND_NAMES, setSound, soundOn } from './sounds.js?v=20261219e';
+import { setupIdle } from './idle.js?v=20261219e';
+import { deviceInfo } from './device.js?v=20261219e';
 import {
   MB, imageBox, compress, readImage, saveUpload, deleteImages, orphanImages, quizzesUsage, addRefs, dropRefs, syncRefs, usedBytes, quizImages, quizImageBytes, fmtBytes, DEFAULT_LIMIT, AVG, DAY_DOWNLOAD,
-} from './images.js?v=20261219d';
-import qrcode from './qrcode.js?v=20261219d';
-import { tr, portalLang, startAutoTranslate, langSwitch } from './i18n.js?v=20261219d';
-import { aaButton } from './a11y.js?v=20261219d';
-import { installSlot } from './pwa.js?v=20261219d';
-import { setupUpdate, maybeUpdate, quietFor } from './update.js?v=20261219d';
+} from './images.js?v=20261219e';
+import qrcode from './qrcode.js?v=20261219e';
+import { tr, portalLang, startAutoTranslate, langSwitch } from './i18n.js?v=20261219e';
+import { aaButton } from './a11y.js?v=20261219e';
+import { installSlot } from './pwa.js?v=20261219e';
+import { setupUpdate, maybeUpdate, quietFor } from './update.js?v=20261219e';
 
 startAutoTranslate();
 // A running quiz always stays connected (timers and test players run here). Otherwise: disconnect after 10 idle minutes.

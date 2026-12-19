@@ -1,12 +1,12 @@
-import { configured, auth, r, get, set, update, onValue, onAuthStateChanged, signInAnonymously, serverNow } from './fb.js?v=20261219d';
-import { difficulty, list, ranking, formatNumber, localQuestion, langName, ui, roundName } from './logic.js?v=20261219d';
-import { h, mount, toast, notConfigured, podium, podiumAnnounce, confetti, scoreboard, countdown, startTicker, reviewList } from './ui.js?v=20261219d';
-import { setupIdle } from './idle.js?v=20261219d';
-import { applyTheme } from './themes.js?v=20261219d';
-import { imageBox } from './images.js?v=20261219d';
-import { aaButton } from './a11y.js?v=20261219d';
-import { installSlot } from './pwa.js?v=20261219d';
-import { setupUpdate, maybeUpdate } from './update.js?v=20261219d';
+import { configured, auth, r, get, set, update, onValue, onAuthStateChanged, signInAnonymously, serverNow } from './fb.js?v=20261219e';
+import { difficulty, list, ranking, formatNumber, localQuestion, langName, ui, roundName } from './logic.js?v=20261219e';
+import { h, mount, toast, notConfigured, podium, podiumAnnounce, confetti, scoreboard, countdown, startTicker, reviewList } from './ui.js?v=20261219e';
+import { setupIdle } from './idle.js?v=20261219e';
+import { applyTheme } from './themes.js?v=20261219e';
+import { imageBox } from './images.js?v=20261219e';
+import { aaButton } from './a11y.js?v=20261219e';
+import { installSlot } from './pwa.js?v=20261219e';
+import { setupUpdate, maybeUpdate } from './update.js?v=20261219e';
 
 const app = document.getElementById('app');
 let uid = null;
@@ -107,7 +107,7 @@ function showJoin(prefill, name = '') {
     h('div', { class: 'qm-entry' },
       h('a', { class: 'qm-btn', href: 'quizmaster.html', 'data-notr': '' },
         h('img', { src: 'icons/quizmaster-128.png', width: 40, height: 40, alt: '' }),
-        h('span', {}, h('strong', {}, 'QuizMstR'), h('small', {}, uiLang === 'nl' ? 'Zelf een quiz maken of spelen' : 'Make or host your own quiz')))));
+        h('span', {}, h('strong', {}, 'QuizMstR'), h('small', {}, uiLang === 'nl' ? 'Zelf een quiz maken en beheren' : 'Make and manage your own quiz')))));
   maybeUpdate();
 }
 
