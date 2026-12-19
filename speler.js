@@ -1,9 +1,9 @@
-import { configured, auth, r, get, set, update, onValue, onAuthStateChanged, signInAnonymously, serverNow } from './fb.js?v=20261219b';
-import { difficulty, list, ranking, formatNumber, localQuestion, langName, ui, roundName } from './logic.js?v=20261219b';
-import { h, mount, toast, notConfigured, podium, podiumAnnounce, confetti, scoreboard, countdown, startTicker, reviewList } from './ui.js?v=20261219b';
-import { setupIdle } from './idle.js?v=20261219b';
-import { applyTheme } from './themes.js?v=20261219b';
-import { imageBox } from './images.js?v=20261219b';
+import { configured, auth, r, get, set, update, onValue, onAuthStateChanged, signInAnonymously, serverNow } from './fb.js?v=20261219c';
+import { difficulty, list, ranking, formatNumber, localQuestion, langName, ui, roundName } from './logic.js?v=20261219c';
+import { h, mount, toast, notConfigured, podium, podiumAnnounce, confetti, scoreboard, countdown, startTicker, reviewList } from './ui.js?v=20261219c';
+import { setupIdle } from './idle.js?v=20261219c';
+import { applyTheme } from './themes.js?v=20261219c';
+import { imageBox } from './images.js?v=20261219c';
 
 const app = document.getElementById('app');
 let uid = null;
@@ -304,7 +304,7 @@ function render() {
         h('span', { class: 'muted' }, `${[`${t.round} ${st.r + 1}`, roundTitle(st.r)].filter(Boolean).join(': ')} · ${st.q + 1}/${s[st.r]?.count}`),
         h('span', {}, h('span', { class: `badge diff-${d.key}` }, t.diff[d.key]), ` ${q.points} ${t.pts}`)),
       h('h2', { class: 'qtext' }, q.text),
-      imageBox(q.image, { zoomHint: t.zoom }),
+      imageBox(locked && game.reveal?.image ? game.reveal.image : q.image, { zoomHint: t.zoom }),
       deadline && !locked ? countdown(deadline, t.secondsLeft) : null,
       answerUi,
       q.type === 'estimate' && !locked ? h('p', { class: 'muted center rule' }, '🎯 ', t.estimateRule) : null,

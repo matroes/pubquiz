@@ -1,13 +1,13 @@
 import {
   configured, auth, r, get, set, update, remove, onAuthStateChanged, loginWithGoogle, signOut,
-} from './fb.js?v=20261219b';
-import { list, cleanQuiz, answerLabel, difficulty, roundName } from './logic.js?v=20261219b';
-import { h, mount, toast, notConfigured } from './ui.js?v=20261219b';
-import { tr, startAutoTranslate, langSwitch } from './i18n.js?v=20261219b';
-import { setupIdle } from './idle.js?v=20261219b';
-import { TYPE_ICON, TYPE_NAME } from './device.js?v=20261219b';
-import { firebaseConfig } from './config.js?v=20261219b';
-import { usedBytes, DEFAULT_LIMIT, DAY_DOWNLOAD, MB, AVG, quizImages, refKey, quizzesUsage } from './images.js?v=20261219b';
+} from './fb.js?v=20261219c';
+import { list, cleanQuiz, answerLabel, difficulty, roundName } from './logic.js?v=20261219c';
+import { h, mount, toast, notConfigured } from './ui.js?v=20261219c';
+import { tr, startAutoTranslate, langSwitch } from './i18n.js?v=20261219c';
+import { setupIdle } from './idle.js?v=20261219c';
+import { TYPE_ICON, TYPE_NAME } from './device.js?v=20261219c';
+import { firebaseConfig } from './config.js?v=20261219c';
+import { usedBytes, DEFAULT_LIMIT, DAY_DOWNLOAD, MB, AVG, quizImages, refKey, quizzesUsage } from './images.js?v=20261219c';
 
 startAutoTranslate();
 setupIdle({ text: () => tr('💤 Verbinding gepauzeerd na 10 minuten zonder activiteit. Klik hier om verder te gaan.') });
@@ -310,9 +310,10 @@ function viewQuiz(uid, id) {
       h('div', { class: 'row between' }, h('h2', { 'data-notr': '' }, q.title), h('button', { class: 'ghost small', onclick: close }, 'Sluiten')),
       h('p', { class: 'muted', 'data-notr': '' }, `${tr('Maker')}: ${nameOf(uid)}`),
       q.rounds.map((rd, ri) => h('div', { class: 'view-round' },
-        h('h3', { 'data-notr': '' }, `${ri + 1}. ${roundName(rd.title) || ''}`),
+        roundName(rd.title) ? h('h3', { 'data-notr': '' }, `${ri + 1}. ${rd.title}`) : h('h3', {}, `Ronde ${ri + 1}`),
         h('ol', { class: 'view-questions', 'data-notr': '' }, rd.questions.map(qq => h('li', {},
-          h('div', {}, qq.text || '–', qq.image ? h('span', { class: 'muted small' }, qq.image.url ? ' 🔗🖼️' : ' 📤🖼️') : null),
+          h('div', {}, qq.text || '–', qq.image ? h('span', { class: 'muted small' }, qq.image.url ? ' 🔗🖼️' : ' 📤🖼️') : null,
+            qq.answerImage ? h('span', { class: 'muted small', title: tr('Afbeelding bij het antwoord') }, qq.answerImage.url ? ' · ✅🔗🖼️' : ' · ✅📤🖼️') : null),
           qq.type === 'mc' ? h('div', { class: 'muted small' }, list(qq.options).map((o, i) => `${'ABCDEF'[i]}. ${o}`).join(' · ')) : null,
           h('div', { class: 'small' }, '✔ ', h('strong', {}, answerLabel(qq, qq.answer, q.baseLang)), ` · ${difficulty(qq.difficulty).label} · ${qq.points} pnt`),
           qq.explanation ? h('div', { class: 'muted small' }, '💡 ', qq.explanation) : null))))),
@@ -483,6 +484,7 @@ async function deleteAllImages(uid, n) {
     for (const [ri, rd] of Object.entries(q.rounds || {})) {
       for (const [qi, qq] of Object.entries(rd?.questions || {})) {
         if (qq?.image?.id) upd[`hosts/${uid}/quizzes/${qid}/rounds/${ri}/questions/${qi}/image`] = null;
+        if (qq?.answerImage?.id) upd[`hosts/${uid}/quizzes/${qid}/rounds/${ri}/questions/${qi}/answerImage`] = null;
       }
     }
   }

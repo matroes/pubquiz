@@ -1,9 +1,9 @@
 // v6: preview mode. Walk through a quiz as the tv and a player's phone show it, without starting a game.
 // Nothing is saved or logged: answers on the phone only live in this window.
-import { h } from './ui.js?v=20261219b';
-import { list, difficulty, publicQuestion, localQuestion, revealData, answerLabel, ui, langName, roundName, roundMax, normAnswer, openAccepted, formatNumber } from './logic.js?v=20261219b';
-import { imageBox } from './images.js?v=20261219b';
-import { tr } from './i18n.js?v=20261219b';
+import { h } from './ui.js?v=20261219c';
+import { list, difficulty, publicQuestion, localQuestion, revealData, answerLabel, ui, langName, roundName, roundMax, normAnswer, openAccepted, formatNumber } from './logic.js?v=20261219c';
+import { imageBox } from './images.js?v=20261219c';
+import { tr } from './i18n.js?v=20261219c';
 
 function parseNum(raw) {
   let x = String(raw || '').trim().replace(/[^0-9.,-]/g, '');
@@ -71,7 +71,7 @@ export function openPreview(quiz, start = { r: 0, q: null }) {
         h('span', { class: 'muted' }, `Vraag ${st.q + 1}/${list(rd.questions).length}`),
         h('span', {}, h('span', {}, difficulty(q.difficulty).label), ` · ${q.points} pnt`)),
       h('h2', { class: 'qtext', 'data-notr': '' }, q.text || '…'),
-      imageBox(q.image, { cls: 'stage-img' }),
+      imageBox(reveal && q.answerImage && (q.answerImage.url || q.answerImage.id) ? q.answerImage : q.image, { cls: 'stage-img' }),
       q.type === 'mc' ? h('ol', { class: 'host-opts', type: 'A', 'data-notr': '' }, list(q.options).map((o, i) =>
         h('li', { class: reveal && i === q.answer ? 'correct' : '' }, o))) : null,
       q.type === 'tf' ? h('p', { class: 'muted' }, 'Waar of niet waar?') : null,
@@ -148,7 +148,7 @@ export function openPreview(quiz, start = { r: 0, q: null }) {
         h('span', { class: 'muted' }, `${t.round} ${usedRounds.indexOf(st.r) + 1} · ${st.q + 1}/${list(rd.questions).length}`),
         h('span', {}, h('span', { class: `badge diff-${d.key}` }, t.diff[d.key]), ` ${q.points} ${t.pts}`)),
       h('h2', { class: 'qtext' }, q.text || '…'),
-      imageBox(q.image, { zoomHint: t.zoom }),
+      imageBox(locked && full.answerImage && (full.answerImage.url || full.answerImage.id) ? full.answerImage : q.image, { zoomHint: t.zoom }),
       answerUi,
       !locked ? h('p', { class: 'muted center' }, has ? t.received : t.choose) : null,
       revealBox);

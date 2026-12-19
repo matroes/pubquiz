@@ -56,6 +56,7 @@ export function changeType(q, type) {
   const n = newQuestion(type, q.difficulty);
   n.text = q.text; n.points = q.points; n.explanation = q.explanation;
   if (q.image) n.image = q.image;
+  if (q.answerImage) n.answerImage = q.answerImage;
   if (type === 'mc' && Array.isArray(q.options)) n.options = q.options;
   return n;
 }
@@ -521,6 +522,8 @@ export function isExact(q, answers) {
 
 export function revealData(q, answers, baseLang = 'nl') {
   const reveal = { answerText: answerLabel(q, q.answer, baseLang), explanation: q.explanation || '', tr: {}, exact: isExact(q, answers) };
+  const ai = q.answerImage;
+  if (ai && (ai.url || ai.id)) reveal.image = ai.url ? { url: String(ai.url) } : { id: ai.id, owner: ai.owner };
   Object.entries(validTr(q)).forEach(([l, t]) => {
     let answerText = reveal.answerText;
     if (q.type === 'mc') answerText = list(t.options)[q.answer] || answerText;
@@ -642,11 +645,12 @@ export function applyCheck(quiz, text, lang = 'nl') {
     if (nq.type !== q.type) { skipped++; return; }
     const ci = checkItem(q);
     const before = `${ci.vraag} (antwoord: ${ci.antwoord}${ci.eenheid ? ' ' + ci.eenheid : ''})`;
-    const keep = { image: q.image, seconds: q.seconds, tr: q.tr || {} };
+    const keep = { image: q.image, answerImage: q.answerImage, seconds: q.seconds, tr: q.tr || {} };
     const pts = nq.difficulty === q.difficulty ? q.points : difficulty(nq.difficulty).points;
     Object.keys(q).forEach(k => delete q[k]);
     Object.assign(q, nq, { points: pts, tr: keep.tr });
     if (keep.image) q.image = keep.image;
+    if (keep.answerImage) q.answerImage = keep.answerImage;
     if (keep.seconds) q.seconds = keep.seconds;
     q.check = { change: String(v.wijziging || 'Aangepast'), before };
     changes++;

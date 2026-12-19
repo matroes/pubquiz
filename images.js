@@ -1,9 +1,9 @@
 // Images in questions: via a link (free for everyone) or uploaded (only with permission from the owner).
 // Uploaded images live in images/{owner}/{id}, separate from the quiz, and are only fetched when the
 // question appears. A device keeps an image it has already loaded, so it is downloaded once per device.
-import { r, get, update } from './fb.js?v=20261219b';
-import { h } from './ui.js?v=20261219b';
-import { list } from './logic.js?v=20261219b';
+import { r, get, update } from './fb.js?v=20261219c';
+import { h } from './ui.js?v=20261219c';
+import { list } from './logic.js?v=20261219c';
 
 export const MB = 1024 * 1024;
 export const DEFAULT_LIMIT = 10 * MB;
@@ -98,7 +98,7 @@ export const newImageId = () => 'i' + Date.now().toString(36) + Math.random().to
 export function quizImages(quiz) {
   const seen = new Map();
   list(quiz?.rounds).forEach(rd => list(rd.questions).forEach(q => {
-    if (q.image && q.image.id) seen.set(q.image.owner + '/' + q.image.id, q.image);
+    [q.image, q.answerImage].forEach(i => { if (i && i.id) seen.set(i.owner + '/' + i.id, i); });
   }));
   return [...seen.values()];
 }

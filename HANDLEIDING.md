@@ -262,3 +262,9 @@ Staat een pagina 10 minuten stil, of 10 minuten op de achtergrond, dan verbreekt
 **Speelduur.** In Mijn quizzen, bovenaan de editor en bij elke ronde staat een schatting, bijvoorbeeld "⏱️ ± 75 min". Gerekend wordt per vraag de tijd om te antwoorden (de timer van de vraag, anders ongeveer 30 seconden) plus ongeveer 30 seconden voor het antwoord, een minuut extra bij open vragen en een minuut per rondescherm. Spelers zien dit niet.
 
 **🔍 Quizcheck.** Klik in de editor op "🔍 Quizcheck" en dan op "📋 Kopieer checkopdracht". Plak die in Claude en plak het antwoord terug. Je krijgt een nieuwe kopie met "(gecheckt)" achter de naam; je originele quiz blijft onveranderd. Bovenaan de kopie staat een lijstje van alle wijzigingen en opmerkingen. Elke aangepaste vraag heeft een oranje label "✏️ Aangepast door Claude" met wat er veranderd is en hoe de vraag eerst was; vragen met alleen een opmerking krijgen "💬 Opmerking van Claude". Klik op "✓ Gezien, label weghalen" als je het hebt bekeken. Let op: is een vraag aangepast, dan moet de vertaling ervan opnieuw.
+
+## Kleine verbeteringen (versie 6.5)
+
+- **Naam van de ronde is optioneel.** Laat je het vak leeg, dan heet de ronde gewoon "Ronde 1", "Ronde 2" enzovoort. Vul je wel iets in (bijvoorbeeld "Muziek"), dan zie je overal "Ronde 2: Muziek".
+- **Afbeelding bij het antwoord.** Onder de antwoorden van een vraag staat het linkje "+ Afbeelding bij het antwoord (optioneel)". Een afbeelding die je daar toevoegt (via link of upload) verschijnt pas als je het antwoord laat zien, in plaats van de afbeelding bij de vraag. Handig voor bijvoorbeeld een uitvergrote foto bij de vraag en de originele foto bij het antwoord. In het voorbeeld zie je het ook.
+- **Pijltjes in de editor.** De pijltjes omhoog en omlaag zijn duidelijker. Een pijltje dat niet kan (omhoog bij de eerste, omlaag bij de laatste) is verborgen. Na het verplaatsen licht de ronde of vraag even op op zijn nieuwe plek.

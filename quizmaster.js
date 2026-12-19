@@ -1,23 +1,23 @@
 import {
   configured, auth, r, get, set, update, remove, onValue, onAuthStateChanged, loginWithGoogle, signOut, serverTimestamp, serverNow,
-} from './fb.js?v=20261219b';
+} from './fb.js?v=20261219c';
 import {
   DIFFICULTIES, TYPES, SCORE_WHEN, SCORE_WHO, difficulty, newQuestion, changeType, list, cleanQuiz,
   validateQuiz, publicQuestion, answerLabel, answerKey, questionPoints, totals, ranking, parseImport, makePrompt, openAccepted, normAnswer,
   LANGUAGES, langName, translationStatus, TIMER_MODES, questionSeconds, isExact, roundName, AUTO_NEXT_SECONDS, revealData, buildReview, roundMax, roundSpread, validTr, makeTranslatePrompt, translationItems, applyTranslations, ui, formatNumber,
   quizMinutes, roundMinutes, fmtMinutes, makeCheckPrompt, applyCheck,
-} from './logic.js?v=20261219b';
-import { openPreview } from './preview.js?v=20261219b';
-import { h, mount, toast, notConfigured, podium, podiumAnnounce, confetti, lanternUid, revealOrder, scoreboard, diffBadge, countdown, startTicker, reviewList } from './ui.js?v=20261219b';
-import { THEMES, CUSTOM, resolveTheme, applyTheme, themeLabel } from './themes.js?v=20261219b';
-import { play, preview, SOUND_NAMES, setSound, soundOn } from './sounds.js?v=20261219b';
-import { setupIdle } from './idle.js?v=20261219b';
-import { deviceInfo } from './device.js?v=20261219b';
+} from './logic.js?v=20261219c';
+import { openPreview } from './preview.js?v=20261219c';
+import { h, mount, toast, notConfigured, podium, podiumAnnounce, confetti, lanternUid, revealOrder, scoreboard, diffBadge, countdown, startTicker, reviewList } from './ui.js?v=20261219c';
+import { THEMES, CUSTOM, resolveTheme, applyTheme, themeLabel } from './themes.js?v=20261219c';
+import { play, preview, SOUND_NAMES, setSound, soundOn } from './sounds.js?v=20261219c';
+import { setupIdle } from './idle.js?v=20261219c';
+import { deviceInfo } from './device.js?v=20261219c';
 import {
   MB, imageBox, compress, readImage, saveUpload, deleteImages, orphanImages, quizzesUsage, addRefs, dropRefs, syncRefs, usedBytes, quizImages, quizImageBytes, fmtBytes, DEFAULT_LIMIT, AVG, DAY_DOWNLOAD,
-} from './images.js?v=20261219b';
-import qrcode from './qrcode.js?v=20261219b';
-import { tr, portalLang, startAutoTranslate, langSwitch } from './i18n.js?v=20261219b';
+} from './images.js?v=20261219c';
+import qrcode from './qrcode.js?v=20261219c';
+import { tr, portalLang, startAutoTranslate, langSwitch } from './i18n.js?v=20261219c';
 
 startAutoTranslate();
 // A running quiz always stays connected (timers and test players run here). Otherwise: disconnect after 10 idle minutes.
@@ -152,42 +152,58 @@ function imagesCard() {
 }
 
 // ---------- images in the editor ----------
-function imageArea(q) {
-  if (q.image && (q.image.url || q.image.id)) {
+// key = 'image' (shown with the question) or 'answerImage' (shown when the answer is revealed).
+const hasImg = i => !!(i && (i.url || i.id));
+function imageArea(q, key = 'image') {
+  const img = q[key];
+  if (hasImg(img)) {
     return h('div', { class: 'img-edit' },
-      imageBox(q.image, { cls: 'small' }),
+      imageBox(img, { cls: 'small' }),
       h('div', { class: 'row wrap' },
-        h('span', { class: 'muted small' }, q.image.url ? '🔗 Afbeelding via link' : `📤 Geüploade afbeelding (${fmtBytes(q.image.size)})`),
-        h('button', { class: 'ghost small', onclick: () => removeImage(q) }, '🗑 Afbeelding weghalen')),
-      q.image.url ? h('p', { class: 'muted small' }, 'Zie je hierboven geen afbeelding? Dan staat die website het niet toe. Kies dan een andere link, of zoek de afbeelding op bijvoorbeeld Wikimedia Commons.') : null);
+        h('span', { class: 'muted small' }, img.url ? '🔗 Afbeelding via link' : `📤 Geüploade afbeelding (${fmtBytes(img.size)})`),
+        h('button', { class: 'ghost small', onclick: () => removeImage(q, key) }, '🗑 Afbeelding weghalen')),
+      img.url ? h('p', { class: 'muted small' }, 'Zie je hierboven geen afbeelding? Dan staat die website het niet toe. Kies dan een andere link, of zoek de afbeelding op bijvoorbeeld Wikimedia Commons.') : null);
   }
   return h('div', { class: 'row wrap img-add' },
-    h('button', { class: 'ghost small', onclick: () => addImageLink(q) }, '🖼️ Afbeelding via link'),
-    h('button', { class: 'ghost small', onclick: () => (uploadAllowed() ? pickUpload(q) : toast(tr('Uploaden staat op slot. Vraag toegang aan onder 🖼️ Afbeeldingen op je startpagina. Een afbeelding via een link kan altijd.'))) },
+    h('button', { class: 'ghost small', onclick: () => addImageLink(q, key) }, '🖼️ Afbeelding via link'),
+    h('button', { class: 'ghost small', onclick: () => (uploadAllowed() ? pickUpload(q, key) : toast(tr('Uploaden staat op slot. Vraag toegang aan onder 🖼️ Afbeeldingen op je startpagina. Een afbeelding via een link kan altijd.'))) },
       uploadAllowed() ? '📤 Afbeelding uploaden' : '🔒 Afbeelding uploaden'));
 }
 
-function addImageLink(q) {
+// Optional second picture, shown instead of the question picture once the answer is revealed.
+const answerImgOpen = new WeakSet();
+function answerImageArea(q) {
+  if (!hasImg(q.answerImage) && !answerImgOpen.has(q)) {
+    return h('button', { class: 'link-btn', onclick: () => { answerImgOpen.add(q); renderEditor(); } }, '+ Afbeelding bij het antwoord (optioneel)');
+  }
+  return h('div', { class: 'answer-img' },
+    h('div', { class: 'row between' }, h('strong', { class: 'small' }, '🖼️ Afbeelding bij het antwoord'),
+      hasImg(q.answerImage) ? null : h('button', { class: 'ghost small', onclick: () => { answerImgOpen.delete(q); renderEditor(); } }, '✕')),
+    h('p', { class: 'muted small' }, 'Verschijnt pas als je het antwoord laat zien, in plaats van de afbeelding bij de vraag. Bijvoorbeeld de originele foto.'),
+    imageArea(q, 'answerImage'));
+}
+
+function addImageLink(q, key = 'image') {
   const url = (prompt(tr('Plak de link van de afbeelding (begint met https://). Tip: klik met rechts op een afbeelding en kies "Adres van afbeelding kopiëren".')) || '').trim();
   if (!url) return;
   if (!/^https?:\/\/\S+$/i.test(url)) return toast(tr('Dat is geen geldige link. Hij moet beginnen met https://'), 'err');
-  q.image = { url: url.slice(0, 1000) };
+  q[key] = { url: url.slice(0, 1000) };
   renderEditor(); scheduleSave();
 }
 
-async function removeImage(q) {
-  delete q.image;
+async function removeImage(q, key = 'image') {
+  delete q[key];
   renderEditor();
   await saveNow(); // the image itself is removed once no quiz uses it any more
 }
 
-function pickUpload(q) {
-  const inp = h('input', { type: 'file', accept: 'image/*', style: 'display:none', onchange: () => { const f = inp.files[0]; inp.remove(); if (f) uploadDialog(q, f); } });
+function pickUpload(q, key = 'image') {
+  const inp = h('input', { type: 'file', accept: 'image/*', style: 'display:none', onchange: () => { const f = inp.files[0]; inp.remove(); if (f) uploadDialog(q, f, key); } });
   document.body.append(inp);
   inp.click();
 }
 
-async function uploadDialog(q, file) {
+async function uploadDialog(q, file, key = 'image') {
   let img;
   try { img = await readImage(file); } catch (e) { return toast(tr(e.message), 'err'); }
   let quality = 'normal';
@@ -213,7 +229,7 @@ async function uploadDialog(q, file) {
     if (!result) return;
     saveBtn.disabled = true; saveBtn.textContent = tr('Bezig…');
     try {
-      q.image = await saveUpload(user.uid, editId, result);
+      q[key] = await saveUpload(user.uid, editId, result);
       close(); renderEditor(); scheduleSave(); toast(tr('Afbeelding opgeslagen ✓'));
     } catch (e) { toast(tr('Opslaan mislukt:') + ' ' + e.message, 'err'); saveBtn.disabled = false; saveBtn.textContent = tr('Opslaan'); }
   };
@@ -433,7 +449,7 @@ async function shareQuiz(id) {
 
 async function createQuiz() {
   const id = 'q' + Date.now().toString(36);
-  const quiz = { title: tr('Nieuwe quiz'), baseLang: portalLang, created: Date.now(), updated: Date.now(), rounds: [{ title: tr('Ronde 1'), questions: [] }] };
+  const quiz = { title: tr('Nieuwe quiz'), baseLang: portalLang, created: Date.now(), updated: Date.now(), rounds: [{ title: '', questions: [] }] };
   await set(r(`hosts/${user.uid}/quizzes/${id}`), quiz);
   showEditor(id);
 }
@@ -465,7 +481,9 @@ function showEditor(id) {
   edit = cleanQuiz(quizzes[id] || {});
   savedImgs = JSON.parse(JSON.stringify(edit));
   if (quizzes[id] && quizzes[id].shareCode) edit.shareCode = quizzes[id].shareCode;
-  if (!edit.rounds.length) edit.rounds.push({ title: tr('Ronde 1'), questions: [] });
+  if (!edit.rounds.length) edit.rounds.push({ title: '', questions: [] });
+  // A round without its own name is simply "Ronde N" (N follows its place), so a default name is stored empty.
+  edit.rounds.forEach(rd => { if (!roundName(rd.title)) rd.title = ''; });
   applyTheme(resolveTheme(edit.theme));
   renderEditor();
 }
@@ -494,7 +512,7 @@ function structural(fn) { return () => { fn(); renderEditor(); scheduleSave(); }
 function renderEditor() {
   const scrollY = window.scrollY;
   mount(app, header(h('span', { id: 'savestatus', class: 'muted' }, 'Opgeslagen ✓')),
-    h('div', { class: 'row' },
+    h('div', { class: 'row wrap' },
       h('button', { class: 'ghost', onclick: async () => { await saveNow(); showList(); } }, '← Terug naar mijn quizzen'),
       h('button', { class: 'ghost', onclick: () => shareQuiz(editId) }, '🔗 Deel quiz'),
       h('button', { class: 'ghost', title: tr('De quiz bekijken zoals de tv en een speler hem zien, zonder spel'), onclick: () => previewQuiz() }, '👁️ Voorbeeld'),
@@ -511,11 +529,12 @@ function renderEditor() {
     themeCard(),
     translationCard(),
     edit.rounds.map((round, ri) => roundCard(round, ri)),
-    h('button', { class: 'wide', onclick: structural(() => edit.rounds.push({ title: tr(`Ronde ${edit.rounds.length + 1}`), questions: [] })) }, '+ Ronde toevoegen'),
+    h('button', { class: 'wide', onclick: structural(() => edit.rounds.push({ title: '', questions: [] })) }, '+ Ronde toevoegen'),
     h('div', { class: 'card danger-zone' },
       h('button', { class: 'ghost', onclick: downloadBackup }, '💾 Back-up downloaden'),
       h('button', { class: 'danger', onclick: deleteQuiz }, '🗑 Quiz verwijderen')));
   window.scrollTo(0, scrollY);
+  showFlash();
 }
 
 let themeOpen = false;
@@ -627,13 +646,25 @@ async function autoTranslate(langs, btn) {
   }
 }
 
+// After moving, the moved question or round lights up briefly, so you see where it went.
+let flash = null;
+function showFlash() {
+  if (!flash) return;
+  const f = flash; flash = null;
+  const el = document.querySelector(f.kind === 'r' ? `.round[data-ri="${f.ri}"]` : `.question[data-ri="${f.ri}"][data-qi="${f.qi}"]`);
+  if (!el) return;
+  el.classList.add('flash');
+  el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  setTimeout(() => el.classList.remove('flash'), 1600);
+}
+
 function moveTools(kind, ri, qi, len) {
   const i = kind === 'r' ? ri : qi;
   const arr = () => kind === 'r' ? edit.rounds : edit.rounds[ri].questions;
   return h('span', { class: 'move-tools' },
     h('span', { class: 'drag-handle', title: tr('Slepen om te verplaatsen'), 'data-kind': kind, 'data-ri': ri, 'data-qi': qi ?? '', onpointerdown: startDrag }, '⠿'),
-    h('button', { class: 'mini', title: tr('Omhoog'), disabled: i > 0 ? null : true, onclick: structural(() => swap(arr(), i, i - 1)) }, '↑'),
-    h('button', { class: 'mini', title: tr('Omlaag'), disabled: i < len - 1 ? null : true, onclick: structural(() => swap(arr(), i, i + 1)) }, '↓'));
+    h('button', { class: 'mini', title: tr('Omhoog'), disabled: i > 0 ? null : true, onclick: structural(() => { swap(arr(), i, i - 1); flash = { kind, ri: kind === 'r' ? i - 1 : ri, qi: i - 1 }; }) }, '↑'),
+    h('button', { class: 'mini', title: tr('Omlaag'), disabled: i < len - 1 ? null : true, onclick: structural(() => { swap(arr(), i, i + 1); flash = { kind, ri: kind === 'r' ? i + 1 : ri, qi: i + 1 }; }) }, '↓'));
 }
 
 function roundCard(round, ri) {
@@ -647,8 +678,8 @@ function roundCard(round, ri) {
           if (round.questions.length && !confirm(tr(`Ronde ${ri + 1} met ${round.questions.length} vragen verwijderen?`))) return;
           structural(() => edit.rounds.splice(ri, 1))();
         } }, '🗑'))),
-    h('label', {}, 'Onderwerp / naam van de ronde'),
-    h('input', { value: round.title, placeholder: 'Bijv. "De vishobby van oom Kees"', oninput: e => { round.title = e.target.value; scheduleSave(); } }),
+    h('label', {}, 'Onderwerp / naam van de ronde (leeg = "Ronde ' + (ri + 1) + '")'),
+    h('input', { value: round.title, placeholder: tr(`Ronde ${ri + 1}`), oninput: e => { round.title = e.target.value; scheduleSave(); } }),
     round.questions.length ? null : h('p', { class: 'empty-hint' }, 'Deze ronde heeft nog geen vragen. Voeg hieronder zelf een vraag toe, of laat Claude vragen voorstellen.'),
     round.questions.map((q, qi) => questionCard(round, q, qi)),
     h('div', { class: 'row wrap' },
@@ -713,6 +744,7 @@ function questionCard(round, q, qi) {
     h('textarea', { rows: 2, placeholder: 'Typ hier de vraag…', oninput: e => { q.text = e.target.value; scheduleSave(); } }, q.text),
     imageArea(q),
     answerArea(),
+    answerImageArea(q),
     h('textarea', { rows: 2, class: 'explain', placeholder: 'Uitleg of "wist je dat…" (wordt getoond na het antwoord)', oninput: e => { q.explanation = e.target.value; scheduleSave(); } }, q.explanation || ''));
 }
 
@@ -798,11 +830,13 @@ function endDrag() {
     let to = t.qi;
     if (t.ri === d.ri && to > d.qi) to--;
     edit.rounds[t.ri].questions.splice(to, 0, q);
+    flash = { kind: 'q', ri: t.ri, qi: to };
   } else {
     const [rd] = edit.rounds.splice(d.ri, 1);
     let to = t.ri;
     if (to > d.ri) to--;
     edit.rounds.splice(to, 0, rd);
+    flash = { kind: 'r', ri: to };
   }
   renderEditor(); scheduleSave();
 }
@@ -957,7 +991,7 @@ function showStart(id) {
     h('button', { class: 'ghost', onclick: showList }, '← Terug'),
     h('div', { class: 'card' },
       h('h2', {}, `▶ ${quiz.title}`),
-      h('p', { class: 'muted' }, quiz.rounds.map((rd, i) => `Ronde ${i + 1}: ${rd.title || '(geen naam)'} (${rd.questions.length})`).join(' · ')),
+      h('p', { class: 'muted' }, quiz.rounds.map((rd, i) => h('span', {}, i ? ' · ' : '', roundName(rd.title) ? [h('span', {}, `Ronde ${i + 1}:`), ' ', h('span', { 'data-notr': '' }, `${rd.title} (${rd.questions.length})`)] : h('span', {}, `Ronde ${i + 1} (${rd.questions.length})`)))),
       problems.length ? h('div', { class: 'warn' }, h('strong', {}, 'Nog even nakijken:'), h('ul', {}, problems.map(p => h('li', {}, p)))) : null,
       h('h3', {}, 'Wanneer zien spelers de score?'), radios(SCORE_WHEN, 'scoreWhen'),
       h('h3', {}, 'Welke score zien ze?'), radios(SCORE_WHO, 'scoreWho'),
@@ -1504,7 +1538,7 @@ function renderGame() {
         h('span', { class: 'muted' }, `${[`Ronde ${st.r + 1}`, roundName(s[st.r]?.title)].filter(Boolean).join(': ')} · Vraag ${st.q + 1}/${s[st.r]?.count}`),
         h('span', {}, diffBadge(difficulty(q.difficulty)), ` ${q.points} pnt`)),
       h('h2', { class: 'qtext', 'data-notr': '' }, q.text),
-      imageBox(q.image, { cls: 'stage-img' }),
+      imageBox(st.phase === 'reveal' && hasImg(q.answerImage) ? q.answerImage : q.image, { cls: 'stage-img' }),
       jokerLine(st.r),
       q.type === 'mc' ? h('ol', { class: 'host-opts', type: 'A', 'data-notr': '' }, list(q.options).map((o, i) =>
         h('li', { class: st.phase === 'reveal' && i === q.answer ? 'correct' : '' }, o))) : null,
@@ -1545,10 +1579,10 @@ function renderGame() {
     const last = st.r + 1 >= s.length;
     body = h('div', { class: 'card center stage' },
       h('h2', {}, `Einde van ronde ${st.r + 1}`),
-      h('p', { class: 'muted' }, s[st.r]?.title || ''),
+      h('p', { class: 'muted' }, roundName(s[st.r]?.title)),
       showPublicBoard ? h('div', {}, h('h3', {}, 'Tussenstand'), scoreboard(ranking(game.scores, players()), null, PT())) :
         h('p', {}, game.settings.scoreWhen === 'end' ? 'De stand blijft geheim tot het einde 🤫' : 'Spelers zien nu hun eigen score op hun telefoon.'),
-      h('button', { class: 'big', 'data-primary': '', onclick: nextRound }, last ? '🏆 Naar de uitslag' : `Start ronde ${st.r + 2}: ${s[st.r + 1]?.title || ''}`));
+      h('button', { class: 'big', 'data-primary': '', onclick: nextRound }, last ? '🏆 Naar de uitslag' : roundName(s[st.r + 1]?.title) ? `Start ronde ${st.r + 2}: ${s[st.r + 1].title}` : `Start ronde ${st.r + 2}`));
   } else if (st.phase === 'final') {
     const rows = list(game.final);
     const shown = game.podiumStep ?? rows.length;

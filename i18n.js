@@ -27,6 +27,11 @@ const EN = {
   '🥁 Onthullen': '🥁 Reveal', 'Volgende ▶': 'Next ▶', '⏩ Alles tonen': '⏩ Show all', 'Geluid aan/uit': 'Sound on/off',
   '🎧 Geluiden testen': '🎧 Test sounds', '🔔 Nieuwe vraag': '🔔 New question', '⏱ Laatste 5 seconden': '⏱ Last 5 seconds', '⏰ Tijd om': "⏰ Time's up",
   '🥁 Antwoord': '🥁 Answer', '🎵 Einde ronde': '🎵 End of round', '🏮 Rode lantaarn': '🏮 Red lantern', '🥉 Podiumplek': '🥉 Podium place', '🏆 Winnaar': '🏆 Winner',
+  // v6.5
+  "+ Afbeelding bij het antwoord (optioneel)": "+ Picture with the answer (optional)",
+  "🖼️ Afbeelding bij het antwoord": "🖼️ Picture with the answer",
+  "Afbeelding bij het antwoord": "Picture with the answer",
+  "Verschijnt pas als je het antwoord laat zien, in plaats van de afbeelding bij de vraag. Bijvoorbeeld de originele foto.": "Only appears when you reveal the answer, instead of the picture with the question. For example the original photo.",
   // v6: preview, quiz check, drag and drop, playing time
   "👁️ Voorbeeld": "👁️ Preview",
   "De quiz bekijken zoals de tv en een speler hem zien, zonder spel": "See the quiz as the TV and a player see it, without a game",
@@ -383,6 +388,9 @@ const EN = {
 };
 
 const PATTERNS = [
+  [/^Onderwerp \/ naam van de ronde \(leeg = "Ronde (\d+)"\)$/, 'Topic / name of the round (empty = "Round $1")'],
+  [/^Ronde (\d+) \((\d+)\)$/, 'Round $1 ($2)'],
+  [/^Ronde (\d+):$/, 'Round $1:'],
   [/^(\d+) verbetering\(en\) van Claude kon ik niet lezen en heb ik overgeslagen\.$/, "$1 improvement(s) from Claude couldn't be read and were skipped."],
   [/^(\d+) verbetering\(en\) van Claude kon ik niet lezen\. Vraag Claude het nog eens\.$/, "$1 improvement(s) from Claude couldn't be read. Ask Claude again."],
   [/^Ronde (\d+), vraag (\d+)$/, 'Round $1, question $2'],
