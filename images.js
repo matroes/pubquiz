@@ -1,9 +1,9 @@
 // Images in questions: via a link (free for everyone) or uploaded (only with permission from the owner).
 // Uploaded images live in images/{owner}/{id}, separate from the quiz, and are only fetched when the
 // question appears. A device keeps an image it has already loaded, so it is downloaded once per device.
-import { r, get, update } from './fb.js?v=20261219a';
-import { h } from './ui.js?v=20261219a';
-import { list } from './logic.js?v=20261219a';
+import { r, get, update } from './fb.js?v=20261219b';
+import { h } from './ui.js?v=20261219b';
+import { list } from './logic.js?v=20261219b';
 
 export const MB = 1024 * 1024;
 export const DEFAULT_LIMIT = 10 * MB;
@@ -122,7 +122,7 @@ const imgKey = i => i.owner + '/' + i.id;
 export async function saveUpload(uid, quizId, c) {
   const id = newImageId();
   const created = Date.now();
-  await update(r(''), {
+  await update(r('/'), {
     [`images/${uid}/${id}`]: { data: c.data, w: c.w, h: c.h, created },
     [`imagesMeta/${uid}/${id}`]: { size: c.size, created, quizId: quizId || '' },
     [`imageRefs/${uid}/${id}/${refKey(uid, quizId)}`]: true,
@@ -134,7 +134,7 @@ export async function addRefs(uid, quizId, imgs) {
   if (!imgs.length) return;
   const upd = {};
   imgs.forEach(i => { upd[`imageRefs/${i.owner}/${i.id}/${refKey(uid, quizId)}`] = true; });
-  await update(r(''), upd);
+  await update(r('/'), upd);
 }
 
 // Removes this quiz's references; images that nobody uses any more are deleted.
@@ -142,12 +142,12 @@ export async function dropRefs(uid, quizId, imgs) {
   if (!imgs.length) return;
   const upd = {};
   imgs.forEach(i => { upd[`imageRefs/${i.owner}/${i.id}/${refKey(uid, quizId)}`] = null; });
-  await update(r(''), upd);
+  await update(r('/'), upd);
   for (const i of imgs) {
     try {
       const left = (await get(r(`imageRefs/${i.owner}/${i.id}`))).val();
       if (!left || !Object.keys(left).length) {
-        await update(r(''), { [`images/${i.owner}/${i.id}`]: null, [`imagesMeta/${i.owner}/${i.id}`]: null });
+        await update(r('/'), { [`images/${i.owner}/${i.id}`]: null, [`imagesMeta/${i.owner}/${i.id}`]: null });
       }
     } catch { /* not allowed or already gone: leave it */ }
   }
@@ -165,7 +165,7 @@ export async function deleteImages(uid, ids) {
   if (!ids.length) return;
   const upd = {};
   ids.forEach(id => { upd[`images/${uid}/${id}`] = null; upd[`imagesMeta/${uid}/${id}`] = null; });
-  await update(r(''), upd);
+  await update(r('/'), upd);
 }
 
 // My uploaded images that no quiz (of anyone) uses any more.

@@ -1,4 +1,4 @@
-import { firebaseConfig } from './config.js?v=20261219a';
+import { firebaseConfig } from './config.js?v=20261219b';
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js';
 import {
   getAuth, onAuthStateChanged, signInAnonymously, signInWithPopup, GoogleAuthProvider, signOut,
@@ -17,7 +17,8 @@ if (configured) {
 }
 
 export { auth, db, ref, get, set, update, remove, onValue, serverTimestamp, onAuthStateChanged, signInAnonymously, signOut };
-export const r = path => ref(db, path);
+// The root must be ref(db) without a path: ref(db, '') is refused by Firebase.
+export const r = path => (path && path !== '/' ? ref(db, path) : ref(db));
 export const disconnect = () => { if (db) goOffline(db); };
 export const reconnect = () => { if (db) goOnline(db); };
 export const loginWithGoogle = () => signInWithPopup(auth, new GoogleAuthProvider());
