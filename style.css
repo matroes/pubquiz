@@ -437,3 +437,77 @@ h2 + .dur { margin-left: 4px; }
 /* v6.5: picture with the answer */
 .link-btn { background: none; border: none; box-shadow: none; color: var(--accent-dark, #b26b00); padding: 4px 0; font-size: 14px; text-decoration: underline; cursor: pointer; min-height: 0; }
 .answer-img { border: 1px dashed #c9cdd6; border-radius: 10px; padding: 8px 10px; margin: 6px 0; }
+/* v7: branding */
+h1.brand { display: flex; align-items: center; gap: 8px; }
+.brand-logo { border-radius: 7px; flex: none; vertical-align: middle; }
+header h1 .brand-logo { width: 30px; height: 30px; }
+.brand-sub { font-size: 12px; font-weight: 800; letter-spacing: 1px; color: var(--accent); background: #ffffff1a; padding: 2px 7px; border-radius: 6px; }
+.brand-hero { display: flex; flex-direction: column; align-items: center; gap: 6px; margin: 0 0 6px; }
+.brand-hero-logo { border-radius: 22px; box-shadow: 0 6px 18px #0003; }
+.brand-name { font-family: Georgia, "Times New Roman", serif; font-size: 30px; font-weight: 900; color: #1d2b53; letter-spacing: .5px; }
+.brand-row { display: flex; align-items: center; justify-content: center; gap: 10px; font-family: Georgia, serif; font-weight: 900; font-size: 22px; color: #1d2b53; margin-bottom: 4px; }
+.brand-row img { border-radius: 12px; }
+body.tv .brand-row { font-size: clamp(22px, 2.2vw, 36px); }
+.qm-entry { text-align: center; margin: 18px 0 6px; }
+.qm-btn { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; color: #fff; background: #ffffff14; border: 1px solid #ffffff33; border-radius: 14px; padding: 8px 16px 8px 8px; }
+.qm-btn img { border-radius: 9px; }
+.qm-btn span { display: flex; flex-direction: column; text-align: left; line-height: 1.2; }
+.qm-btn strong { letter-spacing: 1px; color: var(--accent); }
+.qm-btn small { color: #ffffffbb; font-size: 12px; }
+.qm-btn:hover { background: #ffffff24; }
+.player-link { color: #ffffffcc; font-size: 14px; }
+.install-slot { text-align: center; }
+.install-slot:empty { display: none; }
+.install-btn { background: #ffffff22; color: #fff; border: 1px solid #ffffff44; }
+.btn-help { background: #ffffffee; border-radius: 12px; padding: 8px 12px; margin: 8px 0 14px; display: grid; gap: 4px; font-size: 13px; }
+.btn-help strong { color: var(--ink); }
+
+/* v7: Aa button, text size and display (not in TV mode: the TV follows the quiz theme) */
+.aa-btn { font-family: Georgia, serif; font-weight: 900; min-width: 38px; }
+.a11y-modal .lang-pills { justify-content: flex-start; }
+.a11y-modal .pill { min-width: 52px; }
+body.fs-large:not(.tv) main, body.fs-large .modal-body, body.fs-large #toast { zoom: 1.15; }
+body.fs-xl:not(.tv) main, body.fs-xl .modal-body, body.fs-xl #toast { zoom: 1.3; }
+body.fs-large .preview-modal .modal-body, body.fs-xl .preview-modal .modal-body { zoom: 1; }
+
+/* Frame in the theme colour, so the quiz theme stays visible in dark and high contrast. */
+body.view-dark:not(.tv)::after, body.view-contrast:not(.tv)::after { content: ''; position: fixed; inset: 0; border: 5px solid var(--accent); pointer-events: none; z-index: 9; }
+
+body.view-dark:not(.tv) { --card: #1d2331; --ink: #e9ecf3; --muted: #aab2c3; --line: #353d50; background: linear-gradient(160deg, #0b0e16, #121827); }
+body.view-dark:not(.tv) input, body.view-dark:not(.tv) textarea, body.view-dark:not(.tv) select { background: #121827; color: var(--ink); border-color: #414a60; }
+body.view-dark:not(.tv) button.ghost, body.view-dark .a11y-modal button.ghost, body.view-dark:not(.tv) .pill:not(.active), body.view-dark:not(.tv) .chip { background: #2b3346; color: var(--ink); }
+body.view-dark:not(.tv) header button.ghost { background: #ffffff22; color: #fff; }
+body.view-dark:not(.tv) .question { background: #232a3a; border-color: var(--line); }
+body.view-dark:not(.tv) .explain, body.view-dark:not(.tv) .explanation { background: #322d1c; color: var(--ink); }
+body.view-dark:not(.tv) .warn, body.view-dark:not(.tv) .warn-inline { background: #352a17; color: var(--ink); }
+body.view-dark:not(.tv) .host-opts li { background: #2b3346; }
+body.view-dark:not(.tv) .host-opts li::before { background: #121827; color: var(--ink); }
+body.view-dark:not(.tv) li.me { background: #3a3120; }
+body.view-dark:not(.tv) .rest li.lantern { background: #4a2326; }
+body.view-dark:not(.tv) .btn-help { background: #1d2331ee; }
+body.view-dark:not(.tv) .brand-name, body.view-dark:not(.tv) .brand-row { color: var(--accent); }
+body.view-dark:not(.tv) .move-tools .mini { background: #2b3346; color: var(--ink); border-color: #4a536a; }
+body.view-dark:not(.tv) .answer-img { border-color: #4a536a; }
+body.view-dark:not(.tv) a { color: #9cc3ff; }
+body.view-dark:not(.tv) .qm-btn, body.view-dark:not(.tv) .player-link { color: #fff; }
+body.view-dark:not(.tv) .link-btn { color: var(--accent); }
+
+body.view-contrast:not(.tv) { --card: #ffffff; --ink: #000000; --muted: #1a1a1a; --line: #000000; background: #000; }
+body.view-contrast:not(.tv) .card, body.view-contrast .a11y-modal .card { border: 3px solid #000; box-shadow: 0 0 0 2px #fff; }
+body.view-contrast:not(.tv) input, body.view-contrast:not(.tv) textarea, body.view-contrast:not(.tv) select { border: 2px solid #000; color: #000; }
+body.view-contrast:not(.tv) .card button, body.view-contrast .a11y-modal button { border: 2px solid #000; }
+body.view-contrast:not(.tv) button.ghost, body.view-contrast:not(.tv) .pill:not(.active), body.view-contrast:not(.tv) .chip { background: #fff; color: #000; }
+body.view-contrast:not(.tv) header button.ghost { background: #000; color: #fff; border: 2px solid #fff; }
+body.view-contrast:not(.tv) .pill.active { background: #000; color: #fff; }
+body.view-contrast:not(.tv) .ans { color: #fff; text-shadow: 0 1px 2px #000, 0 0 3px #000; font-weight: 800; border-color: #000; }
+body.view-contrast:not(.tv) .ans.picked { border-color: #000; box-shadow: 0 0 0 4px #fff, 0 0 0 7px #000; }
+body.view-contrast:not(.tv) .verdict.good, body.view-contrast:not(.tv) .big-answer { color: #00663b; }
+body.view-contrast:not(.tv) .verdict.bad { color: #b00012; }
+body.view-contrast:not(.tv) .explanation, body.view-contrast:not(.tv) .explain, body.view-contrast:not(.tv) .warn, body.view-contrast:not(.tv) .warn-inline { background: #fff; border: 2px solid #000; color: #000; }
+body.view-contrast:not(.tv) .badge { outline: 2px solid #000; }
+body.view-contrast:not(.tv) .qm-btn { background: #000; border: 2px solid #fff; }
+body.view-contrast:not(.tv) .player-link { color: #fff; text-decoration: underline; }
+body.view-contrast:not(.tv) .btn-help { background: #fff; border: 2px solid #000; color: #000; }
+body.view-contrast:not(.tv) .muted { color: #1a1a1a; }
+body.view-contrast:not(.tv) header .muted, body.view-contrast:not(.tv) .top-actions .muted { color: #fff; }
+.quiz-list li .row { flex-wrap: wrap; }

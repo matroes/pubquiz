@@ -1,9 +1,12 @@
-import { configured, auth, r, get, set, update, onValue, onAuthStateChanged, signInAnonymously, serverNow } from './fb.js?v=20261219c';
-import { difficulty, list, ranking, formatNumber, localQuestion, langName, ui, roundName } from './logic.js?v=20261219c';
-import { h, mount, toast, notConfigured, podium, podiumAnnounce, confetti, scoreboard, countdown, startTicker, reviewList } from './ui.js?v=20261219c';
-import { setupIdle } from './idle.js?v=20261219c';
-import { applyTheme } from './themes.js?v=20261219c';
-import { imageBox } from './images.js?v=20261219c';
+import { configured, auth, r, get, set, update, onValue, onAuthStateChanged, signInAnonymously, serverNow } from './fb.js?v=20261219d';
+import { difficulty, list, ranking, formatNumber, localQuestion, langName, ui, roundName } from './logic.js?v=20261219d';
+import { h, mount, toast, notConfigured, podium, podiumAnnounce, confetti, scoreboard, countdown, startTicker, reviewList } from './ui.js?v=20261219d';
+import { setupIdle } from './idle.js?v=20261219d';
+import { applyTheme } from './themes.js?v=20261219d';
+import { imageBox } from './images.js?v=20261219d';
+import { aaButton } from './a11y.js?v=20261219d';
+import { installSlot } from './pwa.js?v=20261219d';
+import { setupUpdate, maybeUpdate } from './update.js?v=20261219d';
 
 const app = document.getElementById('app');
 let uid = null;
@@ -27,6 +30,17 @@ setupIdle({
   },
   text: () => T().idle,
 });
+// A new version of the app is only loaded at a quiet moment: before joining, in the waiting room or after the podium.
+setupUpdate({
+  safe: () => {
+    if (!game) return true;
+    const st = game.state || {};
+    if (st.phase === 'lobby') return true;
+    return st.phase === 'final' && (game.podiumStep ?? list(game.final).length) >= list(game.final).length;
+  },
+});
+const uiLang = () => (lang === 'nl' ? 'nl' : 'en');
+const logo = (size = 28, cls = 'brand-logo') => h('img', { class: cls, src: 'icons/logo-128.png', width: size, height: size, alt: '' });
 
 // Keep the phone screen on while playing, so nobody misses a question.
 let wakeLock = null;
@@ -79,15 +93,22 @@ function showJoin(prefill, name = '') {
     join(c, n, false);
   };
   const uiLang = lang === 'nl' ? 'nl' : 'en';
-  mount(app, h('header', { class: 'top' }, h('h1', {}, '🍻 Pubquiz')),
+  mount(app, h('header', { class: 'top' }, h('span'), h('div', { class: 'top-actions' }, aaButton(h, uiLang))),
     h('form', { class: 'card center', onsubmit: e => { e.preventDefault(); go(); } },
+      h('div', { class: 'brand-hero', 'data-notr': '' }, logo(96, 'brand-hero-logo'), h('div', { class: 'brand-name' }, 'Mr Pubquiz')),
       h('div', { class: 'lang-pills' }, [['nl', '🇳🇱 Nederlands'], ['en', '🌍 English']].map(([l, label]) =>
         h('button', { type: 'button', class: 'pill' + (uiLang === l ? ' active' : ''), onclick: () => { setLang(l); showJoin(codeIn.value, nameIn.value); } }, label))),
       h('p', { class: 'muted' }, uiLang === 'nl' ? 'Andere talen kun je kiezen zodra je meedoet.' : 'More languages may be available after joining.'),
       h('h2', {}, t.join),
       h('label', {}, t.code), codeIn,
       h('label', {}, t.name), nameIn,
-      h('button', { class: 'big', type: 'submit' }, t.go)));
+      h('button', { class: 'big', type: 'submit' }, t.go)),
+    installSlot(h, uiLang),
+    h('div', { class: 'qm-entry' },
+      h('a', { class: 'qm-btn', href: 'quizmaster.html', 'data-notr': '' },
+        h('img', { src: 'icons/quizmaster-128.png', width: 40, height: 40, alt: '' }),
+        h('span', {}, h('strong', {}, 'QuizMstR'), h('small', {}, uiLang === 'nl' ? 'Zelf een quiz maken of spelen' : 'Make or host your own quiz')))));
+  maybeUpdate();
 }
 
 async function join(c, name, rejoin) {
@@ -211,8 +232,8 @@ function render() {
   const st = game.state;
   applyTheme(game.theme);
   const s = game.structure || [];
-  const head = h('header', { class: 'top' }, h('h1', {}, '🍻 ', game.title, game.test ? h('span', { class: 'test-badge' }, t.test) : null),
-    h('div', { class: 'top-actions' }, langSelect(), h('span', { class: 'chip' }, me()), h('button', { class: 'ghost small', onclick: leave }, t.leave)));
+  const head = h('header', { class: 'top' }, h('h1', {}, logo(26), ' ', game.title, game.test ? h('span', { class: 'test-badge' }, t.test) : null),
+    h('div', { class: 'top-actions' }, langSelect(), aaButton(h, uiLang()), h('span', { class: 'chip' }, me()), h('button', { class: 'ghost small', onclick: leave }, t.leave)));
   let body;
   if (st.phase === 'lobby') {
     body = h('div', { class: 'card center' },
@@ -331,5 +352,6 @@ function render() {
   }
   if (st.phase !== 'question') { estimateDraft = ''; openDraft = ''; }
   mount(app, head, body);
+  if (st.phase === 'lobby' || st.phase === 'final') setTimeout(maybeUpdate, 500);
   startTicker(serverNow, () => { lastSig = ''; if (game) render(); });
 }

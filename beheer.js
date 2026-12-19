@@ -1,16 +1,20 @@
 import {
   configured, auth, r, get, set, update, remove, onAuthStateChanged, loginWithGoogle, signOut,
-} from './fb.js?v=20261219c';
-import { list, cleanQuiz, answerLabel, difficulty, roundName } from './logic.js?v=20261219c';
-import { h, mount, toast, notConfigured } from './ui.js?v=20261219c';
-import { tr, startAutoTranslate, langSwitch } from './i18n.js?v=20261219c';
-import { setupIdle } from './idle.js?v=20261219c';
-import { TYPE_ICON, TYPE_NAME } from './device.js?v=20261219c';
-import { firebaseConfig } from './config.js?v=20261219c';
-import { usedBytes, DEFAULT_LIMIT, DAY_DOWNLOAD, MB, AVG, quizImages, refKey, quizzesUsage } from './images.js?v=20261219c';
+} from './fb.js?v=20261219d';
+import { list, cleanQuiz, answerLabel, difficulty, roundName } from './logic.js?v=20261219d';
+import { h, mount, toast, notConfigured } from './ui.js?v=20261219d';
+import { tr, startAutoTranslate, langSwitch } from './i18n.js?v=20261219d';
+import { setupIdle } from './idle.js?v=20261219d';
+import { aaButton } from './a11y.js?v=20261219d';
+import { setupUpdate, quietFor } from './update.js?v=20261219d';
+import { TYPE_ICON, TYPE_NAME } from './device.js?v=20261219d';
+import { firebaseConfig } from './config.js?v=20261219d';
+import { usedBytes, DEFAULT_LIMIT, DAY_DOWNLOAD, MB, AVG, quizImages, refKey, quizzesUsage } from './images.js?v=20261219d';
 
 startAutoTranslate();
 setupIdle({ text: () => tr('💤 Verbinding gepauzeerd na 10 minuten zonder activiteit. Klik hier om verder te gaan.') });
+// A new version is only loaded when no dialog is open and nobody clicked or typed for a minute.
+setupUpdate({ safe: () => quietFor() > 60000 });
 const app = document.getElementById('app');
 const LIMIT = 1024 * 1024 * 1024; // Spark plan: 1 GB stored data
 const CONSOLE = `https://console.firebase.google.com/project/${firebaseConfig.projectId}/database`;
@@ -24,10 +28,10 @@ const selected = new Set();
 
 function header() {
   return h('header', { class: 'top' },
-    h('h1', {}, '⚙️ Beheer'),
+    h('h1', { class: 'brand' }, h('img', { class: 'brand-logo', src: 'icons/logo-128.png', width: 30, height: 30, alt: '' }), '⚙️ Beheer'),
     h('div', { class: 'top-actions' },
       h('a', { class: 'btn ghost small', href: './quizmaster.html' }, '🍻 Quizmaster'),
-      langSwitch(h, () => location.reload()),
+      aaButton(h, document.documentElement.lang === 'en' ? 'en' : 'nl'), langSwitch(h, () => location.reload()),
       user ? h('button', { class: 'ghost small', onclick: () => signOut(auth) }, 'Uitloggen') : null));
 }
 
@@ -70,6 +74,7 @@ async function load() {
     const snaps = await Promise.all(parts.map(p => get(r(p)).then(s => s.val(), e => { if (p === 'users' || p === 'hosts') throw e; return null; })));
     data = Object.fromEntries(parts.map((p, i) => [p, snaps[i] || {}]));
     if (await autoArchive()) return load();
+    if (await autoCloseGames()) return load();
     render();
   } catch (e) {
     mount(app, header(), h('div', { class: 'card warn' },
@@ -144,7 +149,7 @@ function render() {
     }));
   const body = { masters: renderMasters, quizzes: renderQuizzes, log: renderLog, images: renderImages, clean: renderClean, logins: renderLogins }[tab]();
   mount(app, header(), meter, tabs, body);
-  if (archiveNote) { toast(archiveNote); archiveNote = ''; }
+  if (archiveNote || gamesNote) { toast([gamesNote, archiveNote].filter(Boolean).join(' ')); archiveNote = ''; gamesNote = ''; }
 }
 
 function renderMasters() {
@@ -265,9 +270,10 @@ async function clearLogins(uid) {
 }
 
 const DAY = 24 * 60 * 60 * 1000;
+// Forgotten games: nothing happened for 24 hours (the last step of the quizmaster, or the start for older games).
 function oldGames() {
   const cutoff = Date.now() - DAY;
-  const pub = Object.entries(data.games || {}).filter(([, g]) => (g.created || 0) < cutoff).map(([c]) => c);
+  const pub = Object.entries(data.games || {}).filter(([, g]) => (Number(g.active) || g.created || 0) < cutoff).map(([c]) => c);
   const priv = [];
   for (const [uid, x] of Object.entries(hosts())) {
     for (const c of Object.keys(x.games || {})) if (!data.games?.[c] || pub.includes(c)) priv.push(`hosts/${uid}/games/${c}`);
@@ -275,13 +281,26 @@ function oldGames() {
   return { pub, priv };
 }
 
+// Opening this page closes forgotten games by itself (there is no server that can do it at night).
+let gamesNote = '';
+async function autoCloseGames() {
+  const { pub, priv } = oldGames();
+  if (!pub.length && !priv.length) return false;
+  const upd = {};
+  pub.forEach(c => { upd[`games/${c}`] = null; });
+  priv.forEach(p => { upd[p] = null; });
+  try { await update(r('/'), upd); } catch { return false; }
+  gamesNote = `🧹 ${pub.length} ${tr(pub.length === 1 ? 'vergeten spel afgesloten' : 'vergeten spellen afgesloten')} ${tr('(24 uur niets gebeurd).')}`;
+  return true;
+}
+
 function renderClean() {
   const { pub, priv } = oldGames();
   const oldLog = Object.entries(gamelog()).filter(([, g]) => (g.started || 0) < Date.now() - 365 * DAY).map(([k]) => k);
   return h('div', { class: 'card' },
     h('h2', {}, 'Opruimen'),
-    h('p', {}, 'Elk spel dat wordt gestart blijft in de database staan tot de quizmaster op "Quiz afsluiten" klikt. Vergeten spellen kun je hier weggooien. Quizzen zelf blijven gewoon bewaard.'),
-    h('p', {}, `${tr('Spellen ouder dan 1 dag')}: ${pub.length} · ${tr('losse spelkopieën')}: ${priv.length}`),
+    h('p', {}, 'Elk spel dat wordt gestart blijft in de database staan tot de quizmaster op "Quiz afsluiten" klikt. Een spel waarin 24 uur niets is gebeurd, wordt vanzelf afgesloten zodra de quizmaster de app opent of jij deze pagina opent. Met de knop kun je het ook zelf doen. Quizzen zelf en het logboek blijven gewoon bewaard.'),
+    h('p', {}, `${tr('Spellen zonder activiteit in de laatste 24 uur')}: ${pub.length} · ${tr('losse spelkopieën')}: ${priv.length}`),
     h('button', { disabled: pub.length + priv.length ? null : true, onclick: async () => {
       if (!confirm(tr('Oude spellen weggooien?'))) return;
       const upd = {};

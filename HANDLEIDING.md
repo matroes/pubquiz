@@ -268,3 +268,22 @@ Staat een pagina 10 minuten stil, of 10 minuten op de achtergrond, dan verbreekt
 - **Naam van de ronde is optioneel.** Laat je het vak leeg, dan heet de ronde gewoon "Ronde 1", "Ronde 2" enzovoort. Vul je wel iets in (bijvoorbeeld "Muziek"), dan zie je overal "Ronde 2: Muziek".
 - **Afbeelding bij het antwoord.** Onder de antwoorden van een vraag staat het linkje "+ Afbeelding bij het antwoord (optioneel)". Een afbeelding die je daar toevoegt (via link of upload) verschijnt pas als je het antwoord laat zien, in plaats van de afbeelding bij de vraag. Handig voor bijvoorbeeld een uitvergrote foto bij de vraag en de originele foto bij het antwoord. In het voorbeeld zie je het ook.
 - **Pijltjes in de editor.** De pijltjes omhoog en omlaag zijn duidelijker. Een pijltje dat niet kan (omhoog bij de eerste, omlaag bij de laatste) is verborgen. Na het verplaatsen licht de ronde of vraag even op op zijn nieuwe plek.
+
+## Toegankelijk en als app (versie 7)
+
+**Eén app: Mr Pubquiz.** De website kan nu als app op je telefoon of computer worden gezet, met het logo (bierglas met vraagteken) en de naam Mr Pubquiz. Er is één app voor iedereen:
+- Op Android en Windows (Chrome of Edge) staat onder het meedoen-scherm de knop "📲 Installeer als app". Die knop verschijnt alleen als de browser installeren toestaat en de app er nog niet op staat.
+- Op een iPhone staat er "📲 Zet op je beginscherm" met uitleg (deelknop in Safari, "Zet op beginscherm").
+- De app opent in het spelersscherm. Onderaan staat de knop met het kroontje, **QuizMstR**, voor de quizmasterpagina. Op de quizmasterpagina staat onderaan "← Naar het spelersscherm". Op Android kun je ook lang op het app-icoon drukken en direct voor QuizMstR kiezen.
+- Er zijn geen stores nodig en het kost niets.
+
+**Aa-knop.** Rechtsboven staat op de spelerstelefoon, de quizmasterpagina en de beheerpagina een knop "Aa". Daarmee kies je de lettergrootte (normaal, groot, extra groot) en de weergave (normaal, donker of hoog contrast). Elk apparaat onthoudt zijn eigen keuze. In tv-modus volgt het scherm altijd het thema van de quiz. Bij donker en hoog contrast blijft de themakleur zichtbaar als rand.
+
+**Automatisch bijwerken.** Zet je een nieuwe versie op GitHub, dan merkt de app dat binnen een paar minuten (GitHub zelf kan tot ongeveer 10 minuten nodig hebben) en ververst hij zichzelf op een rustig moment:
+- spelers: vóór het meedoen, in de wachtkamer of na het podium; nooit tijdens een vraag;
+- quizmaster: in Mijn quizzen, in de editor als alles is opgeslagen en je even niets typt (je komt terug in dezelfde quiz), of in de wachtkamer en na het podium als de tv-modus uit staat; nooit tijdens een lopende quiz.
+Belangrijk: zet bij een nieuwe versie altijd álle bestanden uit de zip op GitHub, ook `version.json`.
+
+**Vergeten spellen.** Is er in een spel 24 uur niets gebeurd, dan wordt het vanzelf afgesloten (net als "Quiz afsluiten"). Dat gebeurt zodra de quizmaster de app opent, of zodra jij de beheerpagina opent. De quiz zelf en het logboek van gespeelde spellen blijven bewaard. Spelers die nog in zo'n spel zaten, zien dat de quiz is afgesloten.
+
+**Uitleg in de editor.** Onder de knoppen staat nu kort wat 👁️ Voorbeeld en 🔍 AI Quizcheck doen. Op het startscherm staat bij grijze knoppen dat je eerst de punten bij "Nog even nakijken" moet oplossen.

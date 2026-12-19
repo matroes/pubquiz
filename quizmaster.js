@@ -1,23 +1,26 @@
 import {
   configured, auth, r, get, set, update, remove, onValue, onAuthStateChanged, loginWithGoogle, signOut, serverTimestamp, serverNow,
-} from './fb.js?v=20261219c';
+} from './fb.js?v=20261219d';
 import {
   DIFFICULTIES, TYPES, SCORE_WHEN, SCORE_WHO, difficulty, newQuestion, changeType, list, cleanQuiz,
   validateQuiz, publicQuestion, answerLabel, answerKey, questionPoints, totals, ranking, parseImport, makePrompt, openAccepted, normAnswer,
   LANGUAGES, langName, translationStatus, TIMER_MODES, questionSeconds, isExact, roundName, AUTO_NEXT_SECONDS, revealData, buildReview, roundMax, roundSpread, validTr, makeTranslatePrompt, translationItems, applyTranslations, ui, formatNumber,
   quizMinutes, roundMinutes, fmtMinutes, makeCheckPrompt, applyCheck,
-} from './logic.js?v=20261219c';
-import { openPreview } from './preview.js?v=20261219c';
-import { h, mount, toast, notConfigured, podium, podiumAnnounce, confetti, lanternUid, revealOrder, scoreboard, diffBadge, countdown, startTicker, reviewList } from './ui.js?v=20261219c';
-import { THEMES, CUSTOM, resolveTheme, applyTheme, themeLabel } from './themes.js?v=20261219c';
-import { play, preview, SOUND_NAMES, setSound, soundOn } from './sounds.js?v=20261219c';
-import { setupIdle } from './idle.js?v=20261219c';
-import { deviceInfo } from './device.js?v=20261219c';
+} from './logic.js?v=20261219d';
+import { openPreview } from './preview.js?v=20261219d';
+import { h, mount, toast, notConfigured, podium, podiumAnnounce, confetti, lanternUid, revealOrder, scoreboard, diffBadge, countdown, startTicker, reviewList } from './ui.js?v=20261219d';
+import { THEMES, CUSTOM, resolveTheme, applyTheme, themeLabel } from './themes.js?v=20261219d';
+import { play, preview, SOUND_NAMES, setSound, soundOn } from './sounds.js?v=20261219d';
+import { setupIdle } from './idle.js?v=20261219d';
+import { deviceInfo } from './device.js?v=20261219d';
 import {
   MB, imageBox, compress, readImage, saveUpload, deleteImages, orphanImages, quizzesUsage, addRefs, dropRefs, syncRefs, usedBytes, quizImages, quizImageBytes, fmtBytes, DEFAULT_LIMIT, AVG, DAY_DOWNLOAD,
-} from './images.js?v=20261219c';
-import qrcode from './qrcode.js?v=20261219c';
-import { tr, portalLang, startAutoTranslate, langSwitch } from './i18n.js?v=20261219c';
+} from './images.js?v=20261219d';
+import qrcode from './qrcode.js?v=20261219d';
+import { tr, portalLang, startAutoTranslate, langSwitch } from './i18n.js?v=20261219d';
+import { aaButton } from './a11y.js?v=20261219d';
+import { installSlot } from './pwa.js?v=20261219d';
+import { setupUpdate, maybeUpdate, quietFor } from './update.js?v=20261219d';
 
 startAutoTranslate();
 // A running quiz always stays connected (timers and test players run here). Otherwise: disconnect after 10 idle minutes.
@@ -26,6 +29,20 @@ setupIdle({
   text: () => tr('💤 Verbinding gepauzeerd na 10 minuten zonder activiteit. Klik hier om verder te gaan.'),
 });
 const PT = () => ui(portalLang);
+// A new version is only loaded at a quiet moment: in Mijn quizzen, in the editor after saving (and not while typing),
+// or in the waiting room / after the podium when the TV mode is off. Never during a running quiz.
+setupUpdate({
+  safe: () => {
+    if (currentView === 'list' || currentView === 'login') return true;
+    if (currentView === 'edit') return !saveTimer && !saving && quietFor() > 20000;
+    if (currentView === 'game' && game && !tvMode) {
+      const st = game.state || {};
+      return st.phase === 'lobby' || (st.phase === 'final' && (game.podiumStep ?? 0) >= list(game.final).length);
+    }
+    return false;
+  },
+  beforeReload: () => { if (currentView === 'edit' && editId) sessionStorage.setItem('resumeEdit', editId); },
+});
 
 const app = document.getElementById('app');
 let user = null;
@@ -44,15 +61,47 @@ else onAuthStateChanged(auth, async u => {
   watchUploads(u.uid);
   unsubQuizzes = onValue(r(`hosts/${u.uid}/quizzes`), snap => {
     quizzes = snap.val() || {};
+    if (currentView === 'list' && resumeEditor()) return;
     if (currentView === 'list') showList();
   });
+  await closeForgottenGames(u.uid);
   const active = localStorage.getItem('activeGame');
   if (active) return showGame(active);
   showList();
+  resumeEditor();
 });
 
 let currentView = '';
 let isAdmin = false;
+
+// After an automatic update the editor opens again with the quiz that was open.
+function resumeEditor() {
+  const id = sessionStorage.getItem('resumeEdit');
+  if (!id || !quizzes[id]) return false;
+  sessionStorage.removeItem('resumeEdit');
+  showEditor(id);
+  return true;
+}
+
+// A game in which nothing happened for 24 hours is closed, just like "Quiz afsluiten" (the quiz and the log stay).
+// There is no server that can do this at night, so it happens when the quizmaster opens this page.
+const FORGOTTEN = 24 * 60 * 60 * 1000;
+async function closeForgottenGames(uid) {
+  try {
+    const mine = (await get(r(`hosts/${uid}/games`))).val() || {};
+    const upd = {};
+    for (const code of Object.keys(mine)) {
+      const g = (await get(r(`games/${code}/host`))).val() === uid ? await Promise.all([get(r(`games/${code}/active`)), get(r(`games/${code}/created`))]) : null;
+      const last = g ? Number(g[0].val() || g[1].val() || 0) : 0;
+      if (!g || serverNow() - last > FORGOTTEN) {
+        if (g) upd[`games/${code}`] = null;
+        upd[`hosts/${uid}/games/${code}`] = null;
+        if (localStorage.getItem('activeGame') === code) localStorage.removeItem('activeGame');
+      }
+    }
+    if (Object.keys(upd).length) await update(r('/'), upd);
+  } catch { /* try again next time */ }
+}
 
 // ---------- uploaded images: permission, usage and the request ----------
 let unsubUploads = [];
@@ -294,8 +343,11 @@ const tap = text => (isPhone ? text.replace(/Klik/g, 'Tik').replace(/klikt/g, 't
 const claudeLink = () => h('a', { href: 'https://claude.ai/new', target: '_blank', rel: 'noopener' }, isPhone ? 'de Claude-app of claude.ai' : 'claude.ai');
 function header(...extra) {
   return h('header', { class: 'top' },
-    h('h1', {}, '🍻 Quizmaster', currentView === 'game' && game?.test ? h('span', { class: 'test-badge' }, '🧪 Proef') : null),
-    h('div', { class: 'top-actions' }, extra, langSwitch(h, () => location.reload()),
+    // During a game the TV sees the plain logo, small in the corner; elsewhere the quizmaster logo with the crown.
+    h('h1', { class: 'brand' }, h('img', { class: 'brand-logo', src: currentView === 'game' ? 'icons/logo-128.png' : 'icons/quizmaster-128.png', width: 30, height: 30, alt: '' }),
+      h('span', { 'data-notr': '' }, 'Mr Pubquiz'), currentView === 'game' ? null : h('span', { class: 'brand-sub', 'data-notr': '' }, 'QuizMstR'),
+      currentView === 'game' && game?.test ? h('span', { class: 'test-badge' }, '🧪 Proef') : null),
+    h('div', { class: 'top-actions' }, extra, aaButton(h, portalLang), langSwitch(h, () => location.reload()),
       user ? h('button', { class: 'ghost small', onclick: () => signOut(auth) }, 'Uitloggen') : null));
 }
 
@@ -305,8 +357,12 @@ function showLogin() {
     h('h2', {}, 'Welkom, quizmaster'),
     h('p', {}, 'Log in met je Google-account om je quizzen te beheren.'),
     h('button', { class: 'big', onclick: () => loginWithGoogle().catch(e => toast(tr('Inloggen mislukt: ') + e.message, 'err')) }, 'Inloggen met Google'),
-    h('p', { class: 'muted privacy' }, 'We bewaren je naam, e-mailadres, je quizzen en wanneer en met welk soort apparaat je inlogt, zodat de beheerder de app kan onderhouden en verbeteren.')));
+    h('p', { class: 'muted privacy' }, 'We bewaren je naam, e-mailadres, je quizzen en wanneer en met welk soort apparaat je inlogt, zodat de beheerder de app kan onderhouden en verbeteren.')),
+    playerLink());
 }
+
+// Back to the player screen (the app opens there).
+const playerLink = () => h('div', { class: 'qm-entry' }, h('a', { class: 'player-link', href: './index.html' }, '← Naar het spelersscherm (meedoen met een code)'));
 
 // ---------------- Quiz list ----------------
 
@@ -348,7 +404,10 @@ function showList() {
     h('div', { class: 'card' },
       h('h3', {}, 'Back-up terugzetten'),
       h('p', { class: 'muted' }, 'Heb je eerder een quiz als back-up opgeslagen? Kies het bestand om hem terug te zetten.'),
-      h('input', { type: 'file', accept: '.json,application/json', onchange: restoreBackup })));
+      h('input', { type: 'file', accept: '.json,application/json', onchange: restoreBackup })),
+    installSlot(h, portalLang),
+    playerLink());
+  maybeUpdate();
 }
 
 async function toggleFavorite(id) {
@@ -495,8 +554,11 @@ function scheduleSave() {
   saveTimer = setTimeout(saveNow, 600);
 }
 
+let saving = false;
 async function saveNow() {
   clearTimeout(saveTimer);
+  saveTimer = null;
+  saving = true;
   try {
     await set(r(`hosts/${user.uid}/quizzes/${editId}`), { ...edit, updated: Date.now() });
     const before = savedImgs;
@@ -505,6 +567,8 @@ async function saveNow() {
     const status = document.getElementById('savestatus');
     if (status) status.textContent = 'Opgeslagen ✓';
   } catch (e) { toast('Opslaan mislukt: ' + e.message, 'err'); }
+  saving = false;
+  setTimeout(maybeUpdate, 21000);
 }
 
 function structural(fn) { return () => { fn(); renderEditor(); scheduleSave(); }; }
@@ -516,8 +580,11 @@ function renderEditor() {
       h('button', { class: 'ghost', onclick: async () => { await saveNow(); showList(); } }, '← Terug naar mijn quizzen'),
       h('button', { class: 'ghost', onclick: () => shareQuiz(editId) }, '🔗 Deel quiz'),
       h('button', { class: 'ghost', title: tr('De quiz bekijken zoals de tv en een speler hem zien, zonder spel'), onclick: () => previewQuiz() }, '👁️ Voorbeeld'),
-      h('button', { class: 'ghost', onclick: openCheck }, '🔍 Quizcheck'),
+      h('button', { class: 'ghost', onclick: openCheck }, '🔍 AI Quizcheck'),
       h('button', { onclick: async () => { await saveNow(); showStart(editId); } }, '▶ Spelen')),
+    h('div', { class: 'btn-help muted' },
+      h('div', {}, h('strong', {}, '👁️ Voorbeeld:'), ' ', h('span', {}, 'bekijk je quiz zoals hij op de tv (quizmaster) én op de telefoon van een speler eruitziet. Er wordt niets opgeslagen.')),
+      h('div', {}, h('strong', {}, '🔍 AI Quizcheck:'), ' ', h('span', {}, 'Claude (AI) controleert of je vragen en antwoorden kloppen en duidelijk zijn. Je krijgt een gecheckte kopie; je origineel blijft hetzelfde.'))),
     h('div', { class: 'card' },
       h('label', {}, 'Naam van de quiz'),
       h('input', { class: 'title-input', value: edit.title, oninput: e => { edit.title = e.target.value; scheduleSave(); } }),
@@ -875,7 +942,7 @@ function openCheck() {
   const close = () => dlg.remove();
   const dlg = h('div', { class: 'modal', onclick: e => { if (e.target === dlg) close(); } },
     h('div', { class: 'card modal-body' },
-      h('div', { class: 'row between' }, h('h2', {}, '🔍 Quizcheck door Claude'), h('button', { class: 'ghost small', onclick: close }, '✕')),
+      h('div', { class: 'row between' }, h('h2', {}, '🔍 AI Quizcheck door Claude'), h('button', { class: 'ghost small', onclick: close }, '✕')),
       h('p', { class: 'muted' }, 'Claude kijkt je quiz na op foute of verouderde feiten, vragen die je op twee manieren kunt lezen, te makkelijke antwoordopties en de moeilijkheid. Je krijgt een nagekeken kopie; je originele quiz blijft zoals hij is.'),
       h('h3', {}, '1. Opdracht kopiëren'),
       h('button', { onclick: async () => {
@@ -1022,15 +1089,17 @@ function showStart(id) {
       h('p', { class: 'muted' }, 'Na het openen krijg je een code en een QR-code. Zet dat scherm op de tv of laat het zien, dan kunnen spelers meedoen.'),
       h('p', { class: 'tv-hint' }, '📺 Tip: speel op de tv voor de beste sfeer. Sluit je laptop aan met een HDMI-kabel of cast het tabblad, en klik tijdens de quiz op "📺 Tv-modus".'),
       h('button', { class: 'big', disabled: problems.length ? true : null, onclick: () => startGame(quiz, settings, id) }, 'Quiz openen voor spelers'),
+      problems.length ? h('p', { class: 'warn-inline' }, '⚠️ Eerst de punten bij "Nog even nakijken" hierboven oplossen.') : null,
       h('div', { class: 'test-box' },
         h('h3', {}, '👁️ Voorbeeld of 🧪 proefmodus?'),
-        h('p', { class: 'muted' }, 'Voorbeeld: snel door je vragen bladeren zoals de tv en een telefoon ze tonen. Er start geen spel en er wordt niets opgeslagen. Proefmodus: een echt spel met testspelers, met scores, podium en rode lantaarn.'),
+        h('p', { class: 'muted' }, 'Voorbeeld: snel door je vragen bladeren zoals ze op de tv (quizmaster) én op de telefoon van een speler eruitzien. Er start geen spel en er wordt niets opgeslagen. Proefmodus: een echt spel met testspelers, met scores, podium en rode lantaarn.'),
         h('button', { class: 'ghost', disabled: quiz.rounds.some(rd => rd.questions.length) ? null : true, onclick: () => openPreview(quiz) }, '👁️ Voorbeeld bekijken'),
         h('h3', {}, '🧪 Proefmodus'),
         h('p', { class: 'muted' }, 'Speel de quiz eerst zelf door met nep-spelers die vanzelf antwoorden. Zo zie je hoe alles werkt, tot en met het podium en de rode lantaarn. Een proefronde telt niet mee in het logboek. Je kunt ook zelf meedoen met je telefoon.'),
         h('label', { class: 'inline' }, 'Aantal testspelers: ',
           h('input', { type: 'number', min: 1, max: 20, value: 6, class: 'points', oninput: e => { testCount = Math.min(20, Math.max(1, Number(e.target.value) || 6)); } })),
-        h('button', { class: 'ghost', disabled: problems.length ? true : null, onclick: () => startGame(quiz, settings, id, testCount) }, '🧪 Start proefronde'))));
+        h('button', { class: 'ghost', disabled: problems.length ? true : null, onclick: () => startGame(quiz, settings, id, testCount) }, '🧪 Start proefronde'),
+        problems.length ? h('p', { class: 'warn-inline' }, '⚠️ Eerst de punten bij "Nog even nakijken" hierboven oplossen.') : null)));
 }
 
 // Uploaded images are downloaded once by every phone and by the quizmaster's screen.
@@ -1063,7 +1132,7 @@ async function startGame(quiz, settings, quizId = '', test = 0) {
     await set(r(`gamelog/${logId}`), { host: user.uid, hostName: user.displayName || '', quizId, title: quiz.title, code, started: Date.now(), questions: rounds.reduce((n, rd) => n + rd.questions.length, 0), imageBytes: quizImageBytes({ rounds }) });
   } catch { /* logging is optional */ }
   await set(r(`games/${code}`), {
-    host: user.uid, title: quiz.title, created: Date.now(), settings, logId, theme: resolveTheme(quiz.theme), test: test ? true : null,
+    host: user.uid, title: quiz.title, created: Date.now(), active: serverTimestamp(), settings, logId, theme: resolveTheme(quiz.theme), test: test ? true : null,
     players: test ? Object.fromEntries(BOT_NAMES.slice(0, test).map((n, i) => [`bot_${i + 1}`, { name: n }])) : null,
     baseLang: quiz.baseLang || 'nl', languages: quiz.languages || [],
     structure: rounds.map(rd => {
@@ -1098,6 +1167,9 @@ async function showGame(code) {
   });
 }
 
+// Every step of the quizmaster also stores when the game was last active (see closeForgottenGames).
+const gameUpdate = upd => update(r(`games/${gameCode}`), { ...upd, active: serverTimestamp() });
+
 function stopGame() {
   if (tvMode) toggleTv();
   if (unsubGame) { unsubGame(); unsubGame = null; }
@@ -1130,13 +1202,13 @@ function publishScores(lastR, lastQ, label) {
 
 // The round screen before every round (also round 1): topic, number of questions, max points, and the joker moment.
 async function goRoundIntro(ri) {
-  await update(r(`games/${gameCode}`), { state: { phase: 'roundIntro', r: ri, q: 0, key: '' }, current: null, reveal: null });
+  await gameUpdate({ state: { phase: 'roundIntro', r: ri, q: 0, key: '' }, current: null, reveal: null });
 }
 
 async function goQuestion(ri, qi) {
   const q = playQuiz.rounds[ri].questions[qi];
   const duration = questionSeconds(q, game.settings);
-  await update(r(`games/${gameCode}`), {
+  await gameUpdate({
     state: { phase: 'question', r: ri, q: qi, key: answerKey(ri, qi), duration, startedAt: duration ? serverTimestamp() : null },
     current: publicQuestion(q),
     reveal: null,
@@ -1197,7 +1269,7 @@ async function revealAnswer() {
     Object.assign(upd, publishScores(ri, qi, `Na ronde ${ri + 1}, vraag ${qi + 1}`));
   }
   upd.reveal = reveal;
-  await update(r(`games/${gameCode}`), upd);
+  await gameUpdate(upd);
 }
 
 // Open questions: before the answer is shown, the quizmaster judges the typed answers.
@@ -1214,7 +1286,7 @@ async function goJudge() {
     if (n) judge[n] = prev[n] ?? ok.has(n);
   });
   ok.forEach(n => { if (judge[n] === undefined) judge[n] = true; });
-  await update(r(`games/${gameCode}`), { [`judge/${key}`]: judge, 'state/phase': 'judge' });
+  await gameUpdate({ [`judge/${key}`]: judge, 'state/phase': 'judge' });
 }
 
 function setJudge(key, n, val) {
@@ -1281,7 +1353,7 @@ async function next() {
   if (qi + 1 < playQuiz.rounds[ri].questions.length) return goQuestion(ri, qi + 1);
   const upd = { state: { phase: 'roundEnd', r: ri, q: qi, key: '' }, current: null, reveal: null };
   if (game.settings.scoreWhen !== 'end') Object.assign(upd, publishScores(ri, qi, `Na ronde ${ri + 1}`));
-  await update(r(`games/${gameCode}`), upd);
+  await gameUpdate(upd);
 }
 
 async function nextRound() {
@@ -1290,7 +1362,7 @@ async function nextRound() {
   const lastR = playQuiz.rounds.length - 1;
   const lastQ = playQuiz.rounds[lastR].questions.length - 1;
   const scores = currentTotals(lastR, lastQ);
-  await update(r(`games/${gameCode}`), {
+  await gameUpdate({
     state: { phase: 'final', r: ri, q: 0, key: '' }, current: null, reveal: null,
     scores, scoresLabel: 'Eindstand', final: ranking(scores, players()),
     review: buildReview(playQuiz, game.answers, game.judge || {}), podiumStep: 0,
@@ -1411,7 +1483,7 @@ async function removePlayer(u, name) {
 }
 
 async function setPodiumStep(step) {
-  await update(r(`games/${gameCode}`), { podiumStep: step });
+  await gameUpdate({ podiumStep: step });
 }
 
 // Test players ("bots") in test mode: they answer by themselves, some better than others,
@@ -1500,6 +1572,7 @@ function renderGame() {
   if (st.phase === 'lobby') {
     const ps = Object.values(players());
     body = h('div', { class: 'card center stage' },
+      h('div', { class: 'brand-row', 'data-notr': '' }, h('img', { src: 'icons/logo-128.png', width: 56, height: 56, alt: '' }), h('span', {}, 'Mr Pubquiz')),
       h('h2', {}, game.title),
       h('div', { class: 'join-box' },
         h('div', {},

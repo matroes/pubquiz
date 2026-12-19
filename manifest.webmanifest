@@ -1,0 +1,21 @@
+{
+  "name": "Mr Pubquiz",
+  "short_name": "Mr Pubquiz",
+  "description": "De pubquiz voor vrienden en familie. Doe mee met een code, of maak als quizmaster je eigen quiz.",
+  "id": "./index.html",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#14213d",
+  "theme_color": "#14213d",
+  "lang": "nl",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "QuizMstR", "short_name": "QuizMstR", "description": "Naar de quizmasterpagina", "url": "./quizmaster.html",
+      "icons": [{ "src": "icons/quizmaster-128.png", "sizes": "128x128", "type": "image/png" }] }
+  ]
+}
