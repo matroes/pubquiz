@@ -672,3 +672,17 @@ body.view-dark .answer-hint.got { color: #6fdc9a; }
 
 /* mini update: round done line on the round screen */
 .round-done { margin: 0 0 6px; font-weight: 600; color: #16a34a; }
+
+/* mini update: help button, help window, ⋯ menu per quiz */
+.list-actions { align-items: center; margin-bottom: 10px; }
+.modal .modal-body.help-modal { max-width: 720px; width: 92vw; max-height: 85vh; overflow-y: auto; text-align: left; }
+.help-modal .steps li { text-align: left; }
+.more-wrap { position: relative; }
+.more-btn { font-weight: 800; letter-spacing: 1px; padding-left: 14px; padding-right: 14px; }
+.more-menu { display: none; position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; background: #fff; border-radius: 12px; box-shadow: 0 8px 24px rgba(0,0,0,.25); padding: 6px; min-width: 220px; }
+.more-menu.open { display: block; }
+.more-menu button { display: block; width: 100%; text-align: left; white-space: nowrap; background: none; color: #1f2937; box-shadow: none; padding: 10px 12px; border-radius: 8px; font-weight: 600; }
+.more-menu button:hover { background: #f1f5f9; }
+.more-menu .danger-text { color: #dc2626; }
+@media (max-width: 640px) { .more-menu { left: 0; right: auto; } }
+.list-actions button { white-space: nowrap; } .row.between:has(> .list-actions) { flex-wrap: wrap; gap: 8px; }

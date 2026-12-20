@@ -1,26 +1,26 @@
 import {
   configured, auth, r, get, set, update, remove, onValue, onAuthStateChanged, loginWithGoogle, signOut, signInAnonymously, serverTimestamp, serverNow,
-} from './fb.js?v=20261220g';
+} from './fb.js?v=20261220h';
 import {
   DIFFICULTIES, TYPES, SCORE_WHEN, SCORE_WHO, difficulty, newQuestion, changeType, list, cleanQuiz,
   validateQuiz, publicQuestion, answerLabel, answerKey, questionPoints, totals, ranking, parseImport, makePrompt, openAccepted, normAnswer,
   LANGUAGES, langName, translationStatus, TIMER_MODES, questionSeconds, isExact, roundName, AUTO_NEXT_SECONDS, revealData, buildReview, roundMax, roundSpread, validTr, makeTranslatePrompt, translationItems, applyTranslations, ui, formatNumber,
   quizMinutes, roundMinutes, fmtMinutes, makeCheckPrompt, applyCheck,
-} from './logic.js?v=20261220g';
-import { openPreview } from './preview.js?v=20261220g';
-import { h, mount, toast, notConfigured, podium, podiumAnnounce, confetti, lanternUid, revealOrder, scoreboard, diffBadge, countdown, startTicker, reviewList } from './ui.js?v=20261220g';
-import { THEMES, CUSTOM, resolveTheme, applyTheme, themeLabel } from './themes.js?v=20261220g';
-import { play, preview, SOUND_NAMES, setSound, soundOn } from './sounds.js?v=20261220g';
-import { setupIdle } from './idle.js?v=20261220g';
-import { deviceInfo } from './device.js?v=20261220g';
+} from './logic.js?v=20261220h';
+import { openPreview } from './preview.js?v=20261220h';
+import { h, mount, toast, notConfigured, podium, podiumAnnounce, confetti, lanternUid, revealOrder, scoreboard, diffBadge, countdown, startTicker, reviewList } from './ui.js?v=20261220h';
+import { THEMES, CUSTOM, resolveTheme, applyTheme, themeLabel } from './themes.js?v=20261220h';
+import { play, preview, SOUND_NAMES, setSound, soundOn } from './sounds.js?v=20261220h';
+import { setupIdle } from './idle.js?v=20261220h';
+import { deviceInfo } from './device.js?v=20261220h';
 import {
   MB, imageBox, compress, readImage, saveUpload, deleteImages, orphanImages, quizzesUsage, addRefs, dropRefs, syncRefs, usedBytes, quizImages, quizImageBytes, fmtBytes, DEFAULT_LIMIT, AVG, DAY_DOWNLOAD,
-} from './images.js?v=20261220g';
-import qrcode from './qrcode.js?v=20261220g';
-import { tr, portalLang, startAutoTranslate, langSwitch } from './i18n.js?v=20261220g';
-import { aaButton } from './a11y.js?v=20261220g';
-import { installSlot } from './pwa.js?v=20261220g';
-import { setupUpdate, maybeUpdate, quietFor } from './update.js?v=20261220g';
+} from './images.js?v=20261220h';
+import qrcode from './qrcode.js?v=20261220h';
+import { tr, portalLang, startAutoTranslate, langSwitch } from './i18n.js?v=20261220h';
+import { aaButton } from './a11y.js?v=20261220h';
+import { installSlot } from './pwa.js?v=20261220h';
+import { setupUpdate, maybeUpdate, quietFor } from './update.js?v=20261220h';
 
 startAutoTranslate();
 // A running quiz always stays connected (timers and test players run here). Otherwise: disconnect after 10 idle minutes.
@@ -47,6 +47,7 @@ setupUpdate({
 const app = document.getElementById('app');
 let user = null;
 let quizzes = {};
+let quizzesLoaded = false; // the help opens by itself only when we know for sure there are no quizzes
 let unsubQuizzes = null;
 let unsubGame = null;
 
@@ -67,6 +68,7 @@ else onAuthStateChanged(auth, async u => {
   watchUploads(u.uid);
   unsubQuizzes = onValue(r(`hosts/${u.uid}/quizzes`), snap => {
     quizzes = snap.val() || {};
+    quizzesLoaded = true;
     if (currentView === 'list' && resumeEditor()) return;
     if (currentView === 'list') showList();
   });
@@ -540,8 +542,8 @@ function showList() {
           h('div', { class: 'muted' }, `${rounds.length} ronde(s), ${n} vragen`,
             n ? h('span', { class: 'dur', title: tr('Geschatte speelduur') }, ` · ⏱️ ${fmtMinutes(quizMinutes(q), portalLang)}`) : null))),
       h('div', { class: 'row' },
+        moreMenu(id),
         h('button', { class: 'ghost', onclick: () => showEditor(id) }, '✏️ Bewerken'),
-        h('button', { class: 'ghost', onclick: () => shareQuiz(id) }, '🔗 Delen'),
         h('button', { onclick: () => showStart(id) }, '▶ Spelen')));
   };
   mount(app, header(isAdmin ? h('a', { class: 'btn ghost small', href: './beheer.html' }, '⚙️ Beheer') : null),
@@ -553,12 +555,11 @@ function showList() {
     h('div', { class: 'card' },
       h('div', { class: 'row between' },
         h('h2', {}, 'Mijn quizzen'),
-        h('button', { onclick: createQuiz }, '+ Nieuwe quiz')),
+        h('div', { class: 'row list-actions' }, h('button', { class: 'ghost small', onclick: showHelp }, '❓ Hoe werkt het?'), h('button', { onclick: createQuiz }, '+ Nieuwe quiz'))),
       favIds.length ? [h('h3', { class: 'list-head' }, '⭐ Favorieten'), h('ul', { class: 'quiz-list' }, favIds.map(quizItem)),
         otherIds.length ? h('h3', { class: 'list-head' }, 'Overige quizzen') : null] : null,
       otherIds.length ? h('ul', { class: 'quiz-list' }, otherIds.map(quizItem))
         : ids.length ? null : h('p', { class: 'muted' }, 'Je hebt nog geen quizzen. Maak er een met de knop hierboven.')),
-    helpCard(!ids.length),
     imagesCard(),
     receiveCard(h('div', { class: 'backup-part' },
       h('h3', {}, 'Back-up terugzetten'),
@@ -566,7 +567,23 @@ function showList() {
       h('input', { type: 'file', accept: '.json,application/json', onchange: restoreBackup }))),
     h('div', { class: 'list-foot' }, installSlot(h, portalLang), playerLink()));
   maybeUpdate();
+  // A brand-new quizmaster gets the explanation once by itself.
+  if (quizzesLoaded && !ids.length && !localStorage.getItem('helpShown')) { localStorage.setItem('helpShown', '1'); showHelp(); }
 }
+
+// ---------- The ⋯ menu of a quiz: the options you need now and then ----------
+function moreMenu(id) {
+  const item = (label, fn, cls = '') => h('button', { class: cls, onclick: () => { closeMenus(); fn(); } }, label);
+  const menu = h('div', { class: 'more-menu' },
+    item('🔗 Delen', () => shareQuiz(id)),
+    item('💾 Back-up downloaden', () => downloadBackup(quizzes[id])),
+    item('🗑 Quiz verwijderen', () => deleteQuiz(id), 'danger-text'));
+  return h('div', { class: 'more-wrap' },
+    h('button', { class: 'ghost more-btn', title: tr('Meer opties'), 'aria-label': tr('Meer opties'), onclick: e => { e.stopPropagation(); const open = menu.classList.contains('open'); closeMenus(); if (!open) menu.classList.add('open'); } }, '⋯'),
+    menu);
+}
+function closeMenus() { document.querySelectorAll('.more-menu.open').forEach(m => m.classList.remove('open')); }
+document.addEventListener('click', e => { if (!e.target.closest?.('.more-wrap')) closeMenus(); });
 
 async function toggleFavorite(id) {
   const on = !favorites[id];
@@ -575,19 +592,23 @@ async function toggleFavorite(id) {
   try { await update(r(`users/${user.uid}/favorites`), { [id]: on ? true : null }); } catch (e) { toast(e.message, 'err'); }
 }
 
-function helpCard(open) {
+function showHelp() {
+  openModal(h('div', { class: 'row between' }, h('h3', {}, '❓ Hoe werkt het?'), h('button', { class: 'ghost small', onclick: closeModal }, '✕')), ...helpContent());
+  modalEl?.querySelector('.modal-body')?.classList.add('help-modal');
+}
+function helpContent() {
   const step = (n, title, text) => h('li', {}, h('strong', {}, title), h('div', { class: 'muted' }, tap(text)));
-  return h('details', { class: 'card help', open: open ? true : null },
-    h('summary', {}, h('strong', {}, '❓ Hoe werkt het?')),
+  return [
     h('ol', { class: 'steps' },
       step(1, 'Maak een quiz', 'Klik op "+ Nieuwe quiz". Een quiz bestaat uit rondes, bijvoorbeeld één ronde per onderwerp.'),
-      step(2, 'Vul de rondes met vragen', 'Typ zelf vragen (meerkeuze, waar/niet waar of een schatvraag), of laat Claude ze bedenken (zie hieronder). Kies per vraag de moeilijkheid; de punten gaan vanzelf mee.'),
+      step(2, 'Vul de rondes met vragen', 'Kies uit meerkeuze, waar/niet waar, een open vraag of een schatvraag, en voeg eventueel een plaatje toe. Je kunt de vragen ook door Claude laten bedenken (zie hieronder).'),
       step(3, 'Optioneel: andere talen', 'Spreken niet alle gasten Nederlands? Vink bij "🌍 Andere talen voor spelers" een taal aan. ' + (isPhone ? 'Laat Claude daarna de vragen vertalen (zie hieronder).' : 'Klik daarna op "⚡ Vertaal automatisch" (Chrome of Edge op een computer) of laat Claude vertalen (zie hieronder).')),
-      step(4, 'Spelen', 'Klik op "▶ Spelen", kies wanneer spelers hun score zien en open de quiz. Spelers scannen de QR-code of typen de code in op hun telefoon. Jij klikt steeds door naar het antwoord en de volgende vraag.'),
-      step(5, 'Op de tv spelen', 'Sluit je laptop met een HDMI-kabel aan op de tv, of cast het tabblad (Chrome: ⋮ > Casten; Windows: Windows-toets + K). Klik tijdens de quiz op "📺 Tv-modus" voor groot beeld. Met de spatiebalk ga je door naar de volgende stap.'),
-      step(6, 'Delen', 'Met "🔗 Delen" krijg je een code. Een andere quizmaster vult die hier in bij "Quiz ontvangen" en krijgt een eigen kopie.')),
+      step(4, 'Spelen', 'Klik op "▶ Spelen" en kies wanneer spelers de stand zien, of er een timer en een joker is, en hoe je de quiz laat zien. Spelers scannen de QR-code of typen de code in.'),
+      step(5, 'Op de tv', 'Alles vanaf de laptop: sluit hem met HDMI aan op de tv en klik op "📺 Tv-modus". Of gebruik de tv of laptop als groot scherm: klik op "📺 Gebruik dit apparaat als groot scherm", scan de QR-code met je telefoon en bedien de quiz vanaf je telefoon. Met de spatiebalk ga je een stap verder.'),
+      step(6, 'Tijdens de quiz', 'Met ◀ Terug, ⏸️ Pauze en 👥 Spelers beheren kun je een naam aanpassen, een speler verwijderen of iemand op een andere telefoon verder laten spelen.'),
+      step(7, 'Delen en meer', 'Onder "⋯" bij een quiz vind je 🔗 Delen, 💾 Back-up downloaden en 🗑 Verwijderen. Met Delen krijg je een code; een andere quizmaster vult die in bij "Quiz ontvangen" en krijgt een eigen kopie.')),
     h('h3', {}, '🤖 Werken met Claude (vragen bedenken en vertalen)'),
-    claudeHelp());
+    claudeHelp()];
 }
 
 function claudeHelp() {
@@ -754,8 +775,8 @@ function renderEditor() {
     edit.rounds.map((round, ri) => roundCard(round, ri)),
     h('button', { class: 'wide', onclick: structural(() => edit.rounds.push({ title: '', questions: [] })) }, '+ Ronde toevoegen'),
     h('div', { class: 'card danger-zone' },
-      h('button', { class: 'ghost', onclick: downloadBackup }, '💾 Back-up downloaden'),
-      h('button', { class: 'danger', onclick: deleteQuiz }, '🗑 Quiz verwijderen')));
+      h('button', { class: 'ghost', onclick: () => downloadBackup() }, '💾 Back-up downloaden'),
+      h('button', { class: 'danger', onclick: () => deleteQuiz() }, '🗑 Quiz verwijderen')));
   window.scrollTo(0, scrollY);
   showFlash();
 }
@@ -1132,20 +1153,23 @@ function openCheck() {
   document.body.append(dlg);
 }
 
-function downloadBackup() {
-  const blob = new Blob([JSON.stringify({ format: 'quiz-backup', quiz: edit }, null, 2)], { type: 'application/json' });
-  const a = h('a', { href: URL.createObjectURL(blob), download: `${(edit.title || 'quiz').replace(/[^\w\- ]/g, '')}.json` });
+function downloadBackup(quiz = edit) {
+  const blob = new Blob([JSON.stringify({ format: 'quiz-backup', quiz: cleanQuiz(quiz) }, null, 2)], { type: 'application/json' });
+  const a = h('a', { href: URL.createObjectURL(blob), download: `${(quiz.title || 'quiz').replace(/[^\w\- ]/g, '')}.json` });
   document.body.append(a); a.click(); a.remove();
 }
 
-async function deleteQuiz() {
-  if (!confirm(tr(`Quiz "${edit.title}" echt verwijderen? Dit kan niet ongedaan worden.`))) return;
-  clearTimeout(saveTimer);
-  await remove(r(`hosts/${user.uid}/quizzes/${editId}`));
-  if (favorites[editId]) update(r(`users/${user.uid}/favorites`), { [editId]: null }).catch(() => {});
+async function deleteQuiz(id = editId) {
+  const inEditor = currentView === 'edit' && id === editId;
+  const title = inEditor ? edit.title : quizzes[id]?.title;
+  if (!(await askConfirm(`Quiz "${title}" echt verwijderen? Dit kan niet ongedaan worden.`, '🗑 Verwijderen', true))) return;
+  const imgs = quizImages(inEditor ? savedImgs : quizzes[id] || {});
+  if (inEditor) clearTimeout(saveTimer);
+  await remove(r(`hosts/${user.uid}/quizzes/${id}`));
+  if (favorites[id]) update(r(`users/${user.uid}/favorites`), { [id]: null }).catch(() => {});
   // Uploaded images go too, unless another quiz (also a copy by someone else) still uses them.
-  dropRefs(user.uid, editId, quizImages(savedImgs)).catch(() => {});
-  showList();
+  dropRefs(user.uid, id, imgs).catch(() => {});
+  if (inEditor) showList(); else toast('Quiz verwijderd');
 }
 
 // ---------------- Suggestions / import ----------------
