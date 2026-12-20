@@ -28,6 +28,7 @@ const EN = {
   '🎧 Geluiden testen': '🎧 Test sounds', '🔔 Nieuwe vraag': '🔔 New question', '⏱ Laatste 5 seconden': '⏱ Last 5 seconds', '⏰ Tijd om': "⏰ Time's up",
   '🥁 Antwoord': '🥁 Answer', '🎵 Einde ronde': '🎵 End of round', '🏮 Rode lantaarn': '🏮 Red lantern', '🥉 Podiumplek': '🥉 Podium place', '🏆 Winnaar': '🏆 Winner',
   // v8
+  "✏️ naam aanpassen · 🔁 verder op een andere telefoon · ✕ verwijderen": "✏️ change name · 🔁 continue on another phone · ✕ remove",
   "📦 Quiz ontvangen of terugzetten": "📦 Receive or restore a quiz",
   "📺 Gebruik dit apparaat als groot scherm": "📺 Use this device as the big screen",
   "Laat de quiz op deze laptop of tv zien en bedien hem met je telefoon.": "Show the quiz on this laptop or tv and control it with your phone.",

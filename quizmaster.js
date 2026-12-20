@@ -1,26 +1,26 @@
 import {
   configured, auth, r, get, set, update, remove, onValue, onAuthStateChanged, loginWithGoogle, signOut, signInAnonymously, serverTimestamp, serverNow,
-} from './fb.js?v=20261220e';
+} from './fb.js?v=20261220f';
 import {
   DIFFICULTIES, TYPES, SCORE_WHEN, SCORE_WHO, difficulty, newQuestion, changeType, list, cleanQuiz,
   validateQuiz, publicQuestion, answerLabel, answerKey, questionPoints, totals, ranking, parseImport, makePrompt, openAccepted, normAnswer,
   LANGUAGES, langName, translationStatus, TIMER_MODES, questionSeconds, isExact, roundName, AUTO_NEXT_SECONDS, revealData, buildReview, roundMax, roundSpread, validTr, makeTranslatePrompt, translationItems, applyTranslations, ui, formatNumber,
   quizMinutes, roundMinutes, fmtMinutes, makeCheckPrompt, applyCheck,
-} from './logic.js?v=20261220e';
-import { openPreview } from './preview.js?v=20261220e';
-import { h, mount, toast, notConfigured, podium, podiumAnnounce, confetti, lanternUid, revealOrder, scoreboard, diffBadge, countdown, startTicker, reviewList } from './ui.js?v=20261220e';
-import { THEMES, CUSTOM, resolveTheme, applyTheme, themeLabel } from './themes.js?v=20261220e';
-import { play, preview, SOUND_NAMES, setSound, soundOn } from './sounds.js?v=20261220e';
-import { setupIdle } from './idle.js?v=20261220e';
-import { deviceInfo } from './device.js?v=20261220e';
+} from './logic.js?v=20261220f';
+import { openPreview } from './preview.js?v=20261220f';
+import { h, mount, toast, notConfigured, podium, podiumAnnounce, confetti, lanternUid, revealOrder, scoreboard, diffBadge, countdown, startTicker, reviewList } from './ui.js?v=20261220f';
+import { THEMES, CUSTOM, resolveTheme, applyTheme, themeLabel } from './themes.js?v=20261220f';
+import { play, preview, SOUND_NAMES, setSound, soundOn } from './sounds.js?v=20261220f';
+import { setupIdle } from './idle.js?v=20261220f';
+import { deviceInfo } from './device.js?v=20261220f';
 import {
   MB, imageBox, compress, readImage, saveUpload, deleteImages, orphanImages, quizzesUsage, addRefs, dropRefs, syncRefs, usedBytes, quizImages, quizImageBytes, fmtBytes, DEFAULT_LIMIT, AVG, DAY_DOWNLOAD,
-} from './images.js?v=20261220e';
-import qrcode from './qrcode.js?v=20261220e';
-import { tr, portalLang, startAutoTranslate, langSwitch } from './i18n.js?v=20261220e';
-import { aaButton } from './a11y.js?v=20261220e';
-import { installSlot } from './pwa.js?v=20261220e';
-import { setupUpdate, maybeUpdate, quietFor } from './update.js?v=20261220e';
+} from './images.js?v=20261220f';
+import qrcode from './qrcode.js?v=20261220f';
+import { tr, portalLang, startAutoTranslate, langSwitch } from './i18n.js?v=20261220f';
+import { aaButton } from './a11y.js?v=20261220f';
+import { installSlot } from './pwa.js?v=20261220f';
+import { setupUpdate, maybeUpdate, quietFor } from './update.js?v=20261220f';
 
 startAutoTranslate();
 // A running quiz always stays connected (timers and test players run here). Otherwise: disconnect after 10 idle minutes.
@@ -1916,6 +1916,9 @@ async function processReclaim() {
 
 // ---------- ⚙️ menu on the phone ----------
 function managePlayers() {
+  // During a question or its answer the quiz pauses, so no timer runs while you fix something.
+  // Not in the waiting room, on the round screens or on the podium: nothing is running there.
+  if (game && !game.pause && ['question', 'locked', 'judge', 'reveal'].includes(game.state.phase)) togglePause();
   const rows = Object.entries(players()).sort((a, b) => a[1].name.localeCompare(b[1].name));
   openModal(h('div', { class: 'row between' }, h('h3', {}, '👥 ', h('span', {}, 'Spelers beheren')), h('button', { class: 'ghost small', onclick: closeModal }, '✕')),
     rows.length ? h('ul', { class: 'manage-list' }, rows.map(([u, p]) => h('li', {},
@@ -2122,6 +2125,7 @@ function renderGame() {
   const answersNow = (st.phase === 'question' || st.phase === 'locked') ? ((game.answers || {})[st.key] || {}) : null;
   const whoBox = answersNow ? h('details', { class: 'card host-only who', open: whoOpen ? true : null, ontoggle: e => { whoOpen = e.target.open; } },
     h('summary', {}, h('strong', {}, '👥 Wie heeft geantwoord?'), ` ${Object.keys(answersNow).length}/${playerCount()}`),
+    h('p', { class: 'muted small manage-hint' }, '✏️ naam aanpassen · 🔁 verder op een andere telefoon · ✕ verwijderen'),
     h('ul', { class: 'who-list', 'data-notr': '' }, Object.entries(players()).sort((a, b) => a[1].name.localeCompare(b[1].name)).map(([u, p]) =>
       h('li', { class: answersNow[u] !== undefined ? 'yes' : 'no' }, answersNow[u] !== undefined ? '✅ ' : '⏳ ', p.name, (game.jokers || {})[u] === st.r ? ' 🃏' : '',
         h('button', { class: 'chip-btn', title: tr('Naam veranderen'), onclick: () => renamePlayer(u, p.name) }, '✏️'),
@@ -2156,7 +2160,7 @@ function renderGame() {
           h('div', { class: 'code' }, gameCode))),
       h('h3', {}, `${ps.length} speler(s)`),
       h('div', { class: 'chips', 'data-notr': '' }, Object.entries(players()).map(([u, p]) => playerChip(u, p))),
-      ps.length ? h('p', { class: 'muted host-only' }, 'Klik op ✏️ om een naam te veranderen of op ✕ om iemand te verwijderen.') : null,
+      ps.length ? h('p', { class: 'muted host-only manage-hint' }, '✏️ naam aanpassen · 🔁 verder op een andere telefoon · ✕ verwijderen') : null,
       game.settings.joker ? h('p', { class: 'joker-note' }, '🃏 Deze quiz heeft een joker. Voor elke ronde kiezen spelers of ze hem inzetten: dan tellen hun punten in die ronde dubbel. Eén keer per quiz.') : null,
       h('button', { class: 'big', 'data-primary': '', disabled: ps.length ? null : true, onclick: () => goRoundIntro(0) }, 'Start de quiz'));
   } else if (st.phase === 'roundIntro') {
@@ -2241,9 +2245,11 @@ function renderGame() {
         h('button', { class: 'ghost small host-only', onclick: () => setPodiumStep(rows.length) }, '⏩ Alles tonen')) : null,
       done && game.review ? reviewList(game.review, { lang: playQuiz.baseLang, t: PT(), players: players(), showNames: true, structure: s }) : null);
   }
-  const ctrlRow = !isTvLike() && st.phase !== 'lobby' ? h('div', { class: 'row center-row host-only game-ctrl' },
-    h('button', { class: 'ghost', disabled: canGoBack() ? null : true, onclick: goBack }, '◀ Terug'),
-    st.phase !== 'final' || game.pause ? h('button', { class: 'ghost', onclick: togglePause }, game.pause ? '▶ Verder' : '⏸️ Pauze') : null) : null;
+  const manageBtn = h('button', { class: 'ghost', onclick: managePlayers }, '👥 Spelers beheren');
+  const ctrlRow = !isTvLike() ? h('div', { class: 'row center-row host-only game-ctrl' },
+    st.phase !== 'lobby' && !game.pause ? h('button', { class: 'ghost', disabled: canGoBack() ? null : true, onclick: goBack }, '◀ Terug') : null,
+    st.phase !== 'lobby' && st.phase !== 'final' && !game.pause ? h('button', { class: 'ghost', onclick: togglePause }, '⏸️ Pauze') : null,
+    manageBtn) : null;
   if (screenMode) {
     // The big screen: only the quiz itself, never the standings or who answered.
     mount(app, header(), body, screenPanel());
