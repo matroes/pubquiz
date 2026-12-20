@@ -1,31 +1,31 @@
 import {
-  configured, auth, r, get, set, update, remove, onValue, onAuthStateChanged, loginWithGoogle, signOut, serverTimestamp, serverNow,
-} from './fb.js?v=20261220b';
+  configured, auth, r, get, set, update, remove, onValue, onAuthStateChanged, loginWithGoogle, signOut, signInAnonymously, serverTimestamp, serverNow,
+} from './fb.js?v=20261220c';
 import {
   DIFFICULTIES, TYPES, SCORE_WHEN, SCORE_WHO, difficulty, newQuestion, changeType, list, cleanQuiz,
   validateQuiz, publicQuestion, answerLabel, answerKey, questionPoints, totals, ranking, parseImport, makePrompt, openAccepted, normAnswer,
   LANGUAGES, langName, translationStatus, TIMER_MODES, questionSeconds, isExact, roundName, AUTO_NEXT_SECONDS, revealData, buildReview, roundMax, roundSpread, validTr, makeTranslatePrompt, translationItems, applyTranslations, ui, formatNumber,
   quizMinutes, roundMinutes, fmtMinutes, makeCheckPrompt, applyCheck,
-} from './logic.js?v=20261220b';
-import { openPreview } from './preview.js?v=20261220b';
-import { h, mount, toast, notConfigured, podium, podiumAnnounce, confetti, lanternUid, revealOrder, scoreboard, diffBadge, countdown, startTicker, reviewList } from './ui.js?v=20261220b';
-import { THEMES, CUSTOM, resolveTheme, applyTheme, themeLabel } from './themes.js?v=20261220b';
-import { play, preview, SOUND_NAMES, setSound, soundOn } from './sounds.js?v=20261220b';
-import { setupIdle } from './idle.js?v=20261220b';
-import { deviceInfo } from './device.js?v=20261220b';
+} from './logic.js?v=20261220c';
+import { openPreview } from './preview.js?v=20261220c';
+import { h, mount, toast, notConfigured, podium, podiumAnnounce, confetti, lanternUid, revealOrder, scoreboard, diffBadge, countdown, startTicker, reviewList } from './ui.js?v=20261220c';
+import { THEMES, CUSTOM, resolveTheme, applyTheme, themeLabel } from './themes.js?v=20261220c';
+import { play, preview, SOUND_NAMES, setSound, soundOn } from './sounds.js?v=20261220c';
+import { setupIdle } from './idle.js?v=20261220c';
+import { deviceInfo } from './device.js?v=20261220c';
 import {
   MB, imageBox, compress, readImage, saveUpload, deleteImages, orphanImages, quizzesUsage, addRefs, dropRefs, syncRefs, usedBytes, quizImages, quizImageBytes, fmtBytes, DEFAULT_LIMIT, AVG, DAY_DOWNLOAD,
-} from './images.js?v=20261220b';
-import qrcode from './qrcode.js?v=20261220b';
-import { tr, portalLang, startAutoTranslate, langSwitch } from './i18n.js?v=20261220b';
-import { aaButton } from './a11y.js?v=20261220b';
-import { installSlot } from './pwa.js?v=20261220b';
-import { setupUpdate, maybeUpdate, quietFor } from './update.js?v=20261220b';
+} from './images.js?v=20261220c';
+import qrcode from './qrcode.js?v=20261220c';
+import { tr, portalLang, startAutoTranslate, langSwitch } from './i18n.js?v=20261220c';
+import { aaButton } from './a11y.js?v=20261220c';
+import { installSlot } from './pwa.js?v=20261220c';
+import { setupUpdate, maybeUpdate, quietFor } from './update.js?v=20261220c';
 
 startAutoTranslate();
 // A running quiz always stays connected (timers and test players run here). Otherwise: disconnect after 10 idle minutes.
 setupIdle({
-  keepAlive: () => currentView === 'game' && !!game && (game.state?.phase !== 'final' || (game.podiumStep ?? 0) < list(game.final).length),
+  keepAlive: () => currentView === 'screen' || (currentView === 'game' && !!game && (screenMode || game.state?.phase !== 'final' || (game.podiumStep ?? 0) < list(game.final).length)),
   text: () => tr('💤 Verbinding gepauzeerd na 10 minuten zonder activiteit. Klik hier om verder te gaan.'),
 });
 const PT = () => ui(portalLang);
@@ -52,6 +52,12 @@ let unsubGame = null;
 
 if (!configured) mount(app, notConfigured());
 else onAuthStateChanged(auth, async u => {
+  // The big screen ("📺 Groot scherm") never logs in with Google: it gets an anonymous account and waits for the phone.
+  if (screenMode) {
+    user = u;
+    if (!u) { signInAnonymously(auth).catch(e => toast(e.message, 'err')); return; }
+    return startScreen();
+  }
   if (u && u.isAnonymous) { signOut(auth); return; }
   user = u;
   if (unsubQuizzes) { unsubQuizzes(); unsubQuizzes = null; }
@@ -65,6 +71,9 @@ else onAuthStateChanged(auth, async u => {
     if (currentView === 'list') showList();
   });
   await closeForgottenGames(u.uid);
+  // Opened by scanning the QR code of a big screen? Then connect it.
+  const pid = sessionStorage.getItem('pairId');
+  if (pid) { sessionStorage.removeItem('pairId'); if (await claimPair(pid)) return; }
   const active = localStorage.getItem('activeGame');
   if (active) return showGame(active);
   showList();
@@ -73,6 +82,141 @@ else onAuthStateChanged(auth, async u => {
 
 let currentView = '';
 let isAdmin = false;
+
+// ---------- Two screens: the big screen (tv or laptop) and the phone of the quizmaster ----------
+// The big screen shows a QR code; the quizmaster scans it with the phone, picks a quiz and starts it there.
+// The phone then works as the remote control, the big screen only shows the quiz (with a small ⚙️ panel).
+const PAIR_TTL = 10 * 60 * 1000;
+{
+  const q = new URLSearchParams(location.search);
+  if (q.get('koppel')) { sessionStorage.setItem('pairId', q.get('koppel')); history.replaceState(null, '', location.pathname); }
+}
+let screenMode = sessionStorage.getItem('screenMode') === '1';
+let pairId = null;
+let unsubPair = null;
+let pairTimer = null;
+let pairedScreen = null; // on the phone: { id, screen } of a connected big screen, before the quiz starts
+
+const pairUrl = id => new URL(`./quizmaster.html?koppel=${id}`, location.href).href;
+const randomId = n => Array.from({ length: n }, () => CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)]).join('');
+
+function enterScreenMode() {
+  sessionStorage.setItem('screenMode', '1');
+  screenMode = true;
+  if (user && !user.isAnonymous) startScreen();
+  else if (!user) signInAnonymously(auth).catch(e => toast(e.message, 'err'));
+  else startScreen();
+}
+
+function exitScreenMode() {
+  stopPair(true);
+  sessionStorage.removeItem('screenMode');
+  sessionStorage.removeItem('screenGame');
+  if (unsubGame) { unsubGame(); unsubGame = null; }
+  const anon = user?.isAnonymous;
+  screenMode = false;
+  document.body.classList.remove('tv', 'screen-mode');
+  if (anon) signOut(auth); else location.reload();
+}
+
+function stopPair(removeNode) {
+  if (unsubPair) { unsubPair(); unsubPair = null; }
+  clearTimeout(pairTimer);
+  if (removeNode && pairId) remove(r(`pair/${pairId}`)).catch(() => {});
+  pairId = null;
+}
+
+async function newPair(code = null) {
+  const id = randomId(10);
+  await set(r(`pair/${id}`), { screen: user.uid, created: serverTimestamp(), game: code });
+  return id;
+}
+
+async function startScreen() {
+  document.body.classList.add('screen-mode');
+  const saved = sessionStorage.getItem('screenGame');
+  if (saved) {
+    try {
+      const g = (await get(r(`games/${saved}/screen`))).val();
+      if (g === user.uid) return showGame(saved);
+    } catch { /* show a new QR code */ }
+    sessionStorage.removeItem('screenGame');
+  }
+  showPairScreen();
+}
+
+async function showPairScreen() {
+  currentView = 'screen';
+  game = null;
+  document.body.classList.remove('tv');
+  applyTheme(null);
+  stopPair(true);
+  let id;
+  try { id = await newPair(); } catch (e) { mount(app, h('div', { class: 'card warn' }, tr('Kan geen verbinding maken:') + ' ' + e.message)); return; }
+  pairId = id;
+  const status = h('p', { class: 'pair-status muted' }, 'Wacht op je telefoon…');
+  mount(app, h('header', { class: 'top' },
+    h('h1', { class: 'brand' }, h('img', { class: 'brand-logo', src: 'icons/logo-128.png', width: 30, height: 30, alt: '' }), h('span', { 'data-notr': '' }, 'Mr Pubquiz')),
+    h('div', { class: 'top-actions' }, aaButton(h, portalLang), langSwitch(h, () => location.reload()),
+      h('button', { class: 'ghost small', onclick: exitScreenMode }, '✕ Stoppen als groot scherm'))),
+  h('div', { class: 'card center stage pair-card' },
+    h('h2', {}, '📺 Groot scherm'),
+    h('p', { class: 'pair-lead' }, '📱 Scan deze QR-code met de telefoon waarmee je de quiz wilt bedienen.'),
+    qrImage(pairUrl(id)),
+    h('p', { class: 'muted' }, 'Op je telefoon log je in als quizmaster (als dat nog niet zo is), kies je een quiz en start je hem. Dit scherm laat de quiz dan vanzelf zien.'),
+    status,
+    h('p', { class: 'muted small' }, 'De QR-code werkt één keer en een paar minuten. Daarna verschijnt vanzelf een nieuwe.')));
+  unsubPair = onValue(r(`pair/${id}`), snap => {
+    const p = snap.val();
+    if (!p || pairId !== id) return;
+    if (p.game) { sessionStorage.setItem('screenGame', p.game); stopPair(true); showGame(p.game); return; }
+    if (p.host) status.textContent = tr('📱 Telefoon gekoppeld! Kies op je telefoon een quiz en start hem.');
+  });
+  // An unused code is replaced after 9 minutes (it works for 10).
+  pairTimer = setTimeout(async () => {
+    if (currentView !== 'screen' || pairId !== id) return;
+    const p = (await get(r(`pair/${id}`)).catch(() => null))?.val();
+    if (!p?.host) showPairScreen();
+  }, PAIR_TTL - 60 * 1000);
+}
+
+// On the phone: the QR code of a big screen was scanned.
+async function claimPair(id) {
+  let p = null;
+  try { p = (await get(r(`pair/${id}`))).val(); } catch { p = null; }
+  const usable = p && (p.host === user.uid || (!p.host && serverNow() - Number(p.created || 0) < PAIR_TTL));
+  if (!usable) { toast(tr('Deze QR-code is verlopen of al gebruikt. Laat op het grote scherm een nieuwe zien.'), 'err'); return false; }
+  if (p.game) {
+    // The big screen already shows a quiz: only the quizmaster who started it can take over.
+    const host = (await get(r(`games/${p.game}/host`))).val();
+    if (host !== user.uid) { notYourQuiz(); return true; }
+    await update(r(`pair/${id}`), { host: user.uid });
+    localStorage.setItem('activeGame', p.game);
+    toast(tr('📺 Groot scherm gekoppeld'));
+    showGame(p.game);
+    return true;
+  }
+  await update(r(`pair/${id}`), { host: user.uid });
+  const active = localStorage.getItem('activeGame');
+  if (active && (await get(r(`games/${active}/host`))).val() === user.uid) {
+    await update(r(`games/${active}`), { screen: p.screen, 'settings/display': 'two', active: serverTimestamp() });
+    await update(r(`pair/${id}`), { game: active });
+    toast(tr('📺 Groot scherm gekoppeld'));
+    showGame(active);
+    return true;
+  }
+  pairedScreen = { id, screen: p.screen };
+  toast(tr('📺 Groot scherm gekoppeld. Kies een quiz en tik op ▶ Spelen.'));
+  return false;
+}
+
+function notYourQuiz() {
+  currentView = 'login';
+  mount(app, header(), h('div', { class: 'card center' },
+    h('h2', {}, '🚫 Dit is niet jouw quiz'),
+    h('p', {}, 'Alleen de quizmaster die deze quiz is begonnen, kan hem bedienen.'),
+    h('button', { onclick: () => showList() }, 'Naar Mijn quizzen')));
+}
 
 // After an automatic update the editor opens again with the quiz that was open.
 function resumeEditor() {
@@ -359,8 +503,15 @@ function showLogin() {
     h('p', {}, 'Log in met je Google-account om je quizzen te beheren.'),
     h('button', { class: 'big', onclick: () => loginWithGoogle().catch(e => toast(tr('Inloggen mislukt: ') + e.message, 'err')) }, 'Inloggen met Google'),
     h('p', { class: 'muted privacy' }, 'We bewaren je naam, e-mailadres, je quizzen en wanneer en met welk soort apparaat je inlogt, zodat de beheerder de app kan onderhouden en verbeteren.')),
+    screenCard(),
     playerLink());
 }
+
+// Use this laptop or tv as the big screen, controlled with the phone. No login needed here.
+const screenCard = () => h('div', { class: 'card center screen-entry' },
+  h('h3', {}, '📺 Groot scherm'),
+  h('p', { class: 'muted' }, 'Laat de quiz op deze laptop of tv zien en bedien hem met je telefoon. Je logt hier niet in: je scant een QR-code met je telefoon.'),
+  h('button', { class: 'ghost', onclick: enterScreenMode }, '📺 Gebruik dit scherm als groot scherm'));
 
 // Back to the player screen (the app opens there).
 const playerLink = () => h('div', { class: 'qm-entry' }, h('a', { class: 'player-link', href: './index.html' }, '← Naar het spelersscherm (meedoen met een code)'));
@@ -391,6 +542,8 @@ function showList() {
         h('button', { onclick: () => showStart(id) }, '▶ Spelen')));
   };
   mount(app, header(isAdmin ? h('a', { class: 'btn ghost small', href: './beheer.html' }, '⚙️ Beheer') : null),
+    pairedScreen ? h('div', { class: 'card paired-banner' }, h('strong', {}, '📺 Groot scherm gekoppeld.'), ' ', h('span', {}, 'Kies een quiz en tik op ▶ Spelen.'),
+      h('button', { class: 'ghost small', onclick: () => { pairedScreen = null; showList(); } }, 'Ontkoppelen')) : null,
     h('div', { class: 'card' },
       h('div', { class: 'row between' },
         h('h2', {}, 'Mijn quizzen'),
@@ -407,6 +560,7 @@ function showList() {
       h('p', { class: 'muted' }, 'Heb je eerder een quiz als back-up opgeslagen? Kies het bestand om hem terug te zetten.'),
       h('input', { type: 'file', accept: '.json,application/json', onchange: restoreBackup })),
     installSlot(h, portalLang),
+    screenCard(),
     playerLink());
   maybeUpdate();
 }
@@ -1056,7 +1210,11 @@ const TIMER_TILES = [
   { key: 'lock', icon: '🔒', label: 'Timer, dan op slot', sub: 'Jij klikt zelf verder', text: 'Als de tijd om is, gaan de antwoorden op slot. Daarna klik jij zelf naar het antwoord.' },
   { key: 'auto', icon: '⏩', label: 'Timer, vanzelf door', sub: 'De quiz loopt vanzelf', text: `Als de tijd om is, verschijnt het antwoord. Na ${AUTO_NEXT_SECONDS} seconden gaat de quiz vanzelf door. Aan het einde van elke ronde wacht de quiz altijd op jou.` },
 ];
-const DEFAULT_SETTINGS = { scoreWhen: 'round', scoreWho: 'all', timer: { mode: 'off', seconds: 30 }, showClosest: true, sounds: true, joker: false };
+const DISPLAY_TILES = [
+  { key: 'one', icon: '💻', label: 'Eén scherm', sub: 'Laptop of tv, zoals altijd', text: 'Je bedient de quiz op dit scherm. Met "📺 Tv-modus" ziet het er op de tv netjes uit.' },
+  { key: 'two', icon: '📺', label: 'Tv + 📱 telefoon', sub: 'Tv laat zien, telefoon bedient', text: 'Het grote scherm laat de quiz zien, jij bedient alles met je telefoon.' },
+];
+const DEFAULT_SETTINGS = { scoreWhen: 'round', scoreWho: 'all', timer: { mode: 'off', seconds: 30 }, showClosest: true, sounds: true, joker: false, display: 'one' };
 let playSettings = {}; // users/uid/playSettings: the last choices per quiz
 
 function tiles(items, value, onPick, cls = '', off = false) {
@@ -1079,6 +1237,7 @@ function showStart(id, tab = 'play') {
   applyTheme(resolveTheme(quiz.theme));
   const saved = playSettings[id] || {};
   const settings = { ...DEFAULT_SETTINGS, ...saved, timer: { ...DEFAULT_SETTINGS.timer, ...(saved.timer || {}) } };
+  if (pairedScreen) settings.display = 'two';
   const spread = roundSpread(quiz);
   let testCount = 6;
   const remember = () => { playSettings[id] = JSON.parse(JSON.stringify(settings)); update(r(`users/${user.uid}/playSettings`), { [id]: playSettings[id] }).catch(() => {}); };
@@ -1092,9 +1251,16 @@ function showStart(id, tab = 'play') {
     const who = WHO_TILES.find(o => o.key === settings.scoreWho) || WHO_TILES[1];
     const timer = TIMER_TILES.find(o => o.key === settings.timer.mode) || TIMER_TILES[0];
     const atEnd = settings.scoreWhen === 'end';
-    const summary = [when.label, atEnd ? null : who.label, timer.key === 'off' ? timer.label : `${timer.label} (${settings.timer.seconds} sec)`,
+    const summary = [settings.display === 'two' ? '📺 + 📱' : null, when.label, atEnd ? null : who.label, timer.key === 'off' ? timer.label : `${timer.label} (${settings.timer.seconds} sec)`,
       settings.joker ? '🃏 Joker' : null, settings.sounds ? '🔊 Geluid' : '🔇 Geen geluid'].filter(Boolean);
+    const disp = DISPLAY_TILES.find(o => o.key === settings.display) || DISPLAY_TILES[0];
     const playTab = [
+      h('div', { class: 'set-card' },
+        h('h3', {}, '🖥️ ', h('span', {}, 'Hoe laat je de quiz zien?')),
+        tiles(DISPLAY_TILES, settings.display, k => set({ display: k }), 'two'),
+        h('div', { class: 'explain-now' }, h('span', {}, disp.text),
+          settings.display === 'two' ? [' ', pairedScreen ? h('strong', {}, '✅ Groot scherm gekoppeld.')
+            : h('span', {}, 'Open op de laptop of tv deze site, kies QuizMstR → "📺 Groot scherm" en scan de QR-code met deze telefoon. Dat kan ook nog in de wachtkamer.')] : null)),
       h('div', { class: 'set-card' },
         h('h3', {}, '🏆 ', h('span', {}, 'Wanneer zien spelers de score?')),
         tiles(WHEN_TILES, settings.scoreWhen, k => set({ scoreWhen: k })),
@@ -1125,7 +1291,7 @@ function showStart(id, tab = 'play') {
         h('summary', {}, '💡 ', h('span', {}, 'Tips voor de avond'), ' ', h('span', { class: 'muted' }, '(QR-code, tv, stand bekijken)')),
         h('ul', { class: 'tips-list' },
           h('li', {}, 'Na het openen krijg je een code en een QR-code. Zet dat scherm op de tv of laat het zien, dan kunnen spelers meedoen.'),
-          h('li', {}, '📺 Tip: speel op de tv voor de beste sfeer. Sluit je laptop aan met een HDMI-kabel of cast het tabblad, en klik tijdens de quiz op "📺 Tv-modus".'),
+          h('li', {}, '📺 Tip: speel op de tv voor de beste sfeer. Sluit je laptop aan met een HDMI-kabel of cast het tabblad vanuit Chrome (menu ⋮ → Casten). Kies "Tv + telefoon" om met je telefoon te bedienen, of klik tijdens de quiz op "📺 Tv-modus".'),
           h('li', {}, 'Hoeveel spelers een vraag goed hadden, zie je in tv-modus nooit. Dat houdt het spannend. Zonder tv-modus zie jij het wel.'),
           h('li', {}, 'Aan het einde ziet iedereen altijd het podium. Jij kunt tijdens de quiz altijd stiekem de stand bekijken.'),
           h('li', {}, `🎨 Thema: ${themeLabel(quiz.theme, portalLang)}. Kies een ander thema in de editor.`))),
@@ -1202,6 +1368,7 @@ async function startGame(quiz, settings, quizId = '', test = 0) {
     host: user.uid, title: quiz.title, created: Date.now(), active: serverTimestamp(), settings, logId, theme: resolveTheme(quiz.theme), test: test ? true : null,
     players: test ? Object.fromEntries(BOT_NAMES.slice(0, test).map((n, i) => [`bot_${i + 1}`, { name: n }])) : null,
     baseLang: quiz.baseLang || 'nl', languages: quiz.languages || [],
+    screen: settings.display === 'two' && pairedScreen ? pairedScreen.screen : null,
     structure: rounds.map(rd => {
       const tr = {};
       Object.entries(rd.tr || {}).forEach(([l, t]) => { if (t && t.title && t.src === rd.title) tr[l] = t.title; });
@@ -1210,6 +1377,7 @@ async function startGame(quiz, settings, quizId = '', test = 0) {
     state: { phase: 'lobby', r: 0, q: 0, key: '' },
   });
   localStorage.setItem('activeGame', code);
+  if (settings.display === 'two' && pairedScreen) { update(r(`pair/${pairedScreen.id}`), { game: code }).catch(() => {}); pairedScreen = null; }
   showGame(code);
 }
 
@@ -1223,27 +1391,48 @@ let peek = false;
 async function showGame(code) {
   currentView = 'game';
   gameCode = code;
-  const qsnap = await get(r(`hosts/${user.uid}/games/${code}`));
-  if (!qsnap.exists()) { localStorage.removeItem('activeGame'); return showList(); }
+  let qsnap = null;
+  try {
+    const hostUid = screenMode ? (await get(r(`games/${code}/host`))).val() : user.uid;
+    if (hostUid) qsnap = await get(r(`hosts/${hostUid}/games/${code}`));
+  } catch { qsnap = null; }
+  if (!qsnap?.exists()) {
+    if (screenMode) { sessionStorage.removeItem('screenGame'); return showPairScreen(); }
+    localStorage.removeItem('activeGame'); return showList();
+  }
   playQuiz = cleanQuiz(qsnap.val());
   if (unsubGame) unsubGame();
   unsubGame = onValue(r(`games/${code}`), snap => {
     game = snap.val();
-    if (!game) { stopGame(); return; }
+    if (!game || (screenMode && game.screen !== user.uid)) { stopGame(); return; }
     renderGame();
-  });
+  }, () => { if (screenMode) stopGame(); });
 }
 
 // Every step of the quizmaster also stores when the game was last active (see closeForgottenGames).
 const gameUpdate = upd => update(r(`games/${gameCode}`), { ...upd, active: serverTimestamp() });
 
 function stopGame() {
-  if (tvMode) toggleTv();
+  closeModal();
   if (unsubGame) { unsubGame(); unsubGame = null; }
+  if (screenMode) {
+    // The big screen waits for the next quiz with a new QR code.
+    sessionStorage.removeItem('screenGame');
+    game = null;
+    clearTimers();
+    showPairScreen();
+    return;
+  }
+  if (tvMode) toggleTv();
   localStorage.removeItem('activeGame');
   game = null; peek = false;
   showList();
 }
+
+// The phone is the remote control when the quiz is played with two screens.
+const isRemote = () => !screenMode && game?.settings?.display === 'two';
+// The big screen and the tv mode show the quiz without any quizmaster information, with a small ⚙️ panel.
+const isTvLike = () => screenMode || tvMode;
 
 function qrImage(text) {
   try {
@@ -1274,6 +1463,8 @@ async function goRoundIntro(ri) {
 
 async function goQuestion(ri, qi) {
   const q = playQuiz.rounds[ri].questions[qi];
+  // A question that was already closed (time up, judged or answered) stays closed, also after going back.
+  if (game.done?.[answerKey(ri, qi)]) return gameUpdate({ state: { phase: 'locked', r: ri, q: qi, key: answerKey(ri, qi), closed: true }, current: publicQuestion(q), reveal: null });
   const duration = questionSeconds(q, game.settings);
   await gameUpdate({
     state: { phase: 'question', r: ri, q: qi, key: answerKey(ri, qi), duration, startedAt: duration ? serverTimestamp() : null },
@@ -1297,38 +1488,39 @@ function clearTimers() {
 function syncTimers() {
   const st = game.state;
   const mode = game.settings.timer?.mode || 'off';
+  if (game.pause) { clearTimers(); return; }
   if (st.phase === 'question' && st.duration && st.startedAt) {
-    const key = 'q' + st.key;
+    const key = 'q' + st.key + ':' + st.startedAt;
     if (timerKey === key) return;
     clearTimers(); timerKey = key; autoPaused = false;
     const ms = st.startedAt + st.duration * 1000 - serverNow();
     timerHandle = setTimeout(async () => {
-      if (game?.state?.phase !== 'question' || game.state.key !== st.key) return;
+      if (game?.state?.phase !== 'question' || game.state.key !== st.key || game.pause) return;
       if (mode === 'auto' && cur().type !== 'open') await revealAnswer();
       else if (mode === 'auto') await goJudge();
-      else await update(r(`games/${gameCode}/state`), { phase: 'locked' });
+      else await gameUpdate({ 'state/phase': 'locked', [`done/${st.key}`]: true });
     }, Math.max(0, ms));
-  } else if (st.phase === 'reveal' && mode === 'auto') {
+  } else if (st.phase === 'reveal' && mode === 'auto' && !st.closed) {
     const key = 'r' + st.key;
     if (timerKey === key) return;
     clearTimers(); timerKey = key;
     if (autoPaused) return;
     autoNextAt = Date.now() + AUTO_NEXT_SECONDS * 1000;
     autoNextHandle = setTimeout(() => {
-      if (game?.state?.phase === 'reveal' && 'r' + game.state.key === key && !autoPaused) next();
+      if (game?.state?.phase === 'reveal' && 'r' + game.state.key === key && !autoPaused && !game.pause && !game.state.closed) next();
     }, AUTO_NEXT_SECONDS * 1000);
-  } else if (st.phase !== 'question' && st.phase !== 'reveal') {
+  } else {
     clearTimers();
   }
 }
 
-async function revealAnswer() {
-  const { r: ri, q: qi } = game.state;
-  const q = cur();
+// What the players see when the answer of question qi in round ri is shown (also used by the back button).
+function revealUpdate(ri, qi) {
+  const q = playQuiz.rounds[ri].questions[qi];
   const key = answerKey(ri, qi);
   const judged = (game.judge || {})[key];
   const reveal = revealData(q, (game.answers || {})[key]);
-  const upd = { 'state/phase': 'reveal' };
+  const upd = {};
   if (q.type === 'open') reveal.right = Object.fromEntries(Object.keys(questionPoints(q, (game.answers || {})[key], judged)).map(u => [u, true]));
   if (game.settings.scoreWhen === 'question') {
     reveal.pts = questionPoints(q, (game.answers || {})[key], judged);
@@ -1336,7 +1528,95 @@ async function revealAnswer() {
     Object.assign(upd, publishScores(ri, qi, `Na ronde ${ri + 1}, vraag ${qi + 1}`));
   }
   upd.reveal = reveal;
+  return upd;
+}
+
+async function revealAnswer() {
+  const { r: ri, q: qi } = game.state;
+  await gameUpdate({ 'state/phase': 'reveal', [`done/${answerKey(ri, qi)}`]: true, ...revealUpdate(ri, qi) });
+}
+
+// ---------- Back: one step back. A question that was closed never opens again (everyone may have seen the answer). ----------
+const lastQ = ri => playQuiz.rounds[ri].questions.length - 1;
+function showRevealOf(ri, qi) {
+  const q = playQuiz.rounds[ri].questions[qi];
+  return gameUpdate({ state: { phase: 'reveal', r: ri, q: qi, key: answerKey(ri, qi), closed: true }, current: publicQuestion(q), ...revealUpdate(ri, qi) });
+}
+function showRoundEndOf(ri) {
+  const upd = { state: { phase: 'roundEnd', r: ri, q: lastQ(ri), key: '', closed: true }, current: null, reveal: null, final: null, review: null, podiumStep: null };
+  if (game.settings.scoreWhen !== 'end') Object.assign(upd, publishScores(ri, lastQ(ri), `Na ronde ${ri + 1}`));
+  return gameUpdate(upd);
+}
+const prevPodiumStep = (shown, n) => (shown <= 0 ? 0 : shown === n - 3 && n - 3 > 1 ? 1 : shown - 1);
+function canGoBack() {
+  if (!game || game.pause) return false;
+  const st = game.state;
+  if (st.phase === 'lobby') return false;
+  if (st.phase === 'roundIntro') return st.r > 0;
+  return true;
+}
+async function goBack() {
+  if (!canGoBack()) return;
+  const st = game.state;
+  clearTimers();
+  if (st.phase === 'roundIntro') return showRoundEndOf(st.r - 1);
+  if (st.phase === 'question' || st.phase === 'locked') {
+    if (st.q > 0) return showRevealOf(st.r, st.q - 1);
+    return gameUpdate({ state: { phase: 'roundIntro', r: st.r, q: 0, key: '', closed: true }, current: null, reveal: null });
+  }
+  if (st.phase === 'judge' || st.phase === 'reveal') return gameUpdate({ 'state/phase': 'locked', 'state/closed': true, reveal: null });
+  if (st.phase === 'roundEnd') return showRevealOf(st.r, st.q);
+  if (st.phase === 'final') {
+    const n = list(game.final).length;
+    const shown = game.podiumStep ?? n;
+    if (shown > 0) return setPodiumStep(prevPodiumStep(shown, n));
+    return showRoundEndOf(playQuiz.rounds.length - 1);
+  }
+}
+
+// ---------- Pause: the timer stops, the answer buttons disappear, everyone sees "⏸️ Even pauze". ----------
+function pauseData() {
+  const st = game.state;
+  const p = { since: serverTimestamp() };
+  if (st.phase === 'question' && st.duration && st.startedAt) p.left = Math.max(0, st.startedAt + st.duration * 1000 - serverNow());
+  return p;
+}
+async function togglePause() {
+  if (!game) return;
+  if (game.pause) return resumeGame();
+  clearTimers();
+  await gameUpdate({ pause: pauseData() });
+}
+async function resumeGame() {
+  if (!game?.pause) return;
+  const st = game.state;
+  const upd = { pause: null };
+  if (st.phase === 'question' && st.duration && st.startedAt && game.pause.left != null) upd['state/startedAt'] = serverNow() - (st.duration * 1000 - game.pause.left);
+  autoPaused = false;
   await gameUpdate(upd);
+}
+
+// The main step of the moment, the same for the big button, the phone and the ⚙️ panel.
+function primaryAction() {
+  const st = game.state;
+  const s = game.structure || [];
+  if (game.pause) return { label: '▶ Verder', fn: resumeGame };
+  if (st.phase === 'lobby') return { label: 'Start de quiz', fn: () => goRoundIntro(0), disabled: !playerCount() };
+  if (st.phase === 'roundIntro') return { label: `Start ronde ${st.r + 1}`, fn: () => goQuestion(st.r, 0) };
+  if (st.phase === 'question' || st.phase === 'locked') return cur().type === 'open' ? { label: '🧐 Antwoorden nakijken', fn: goJudge } : { label: 'Toon het antwoord', fn: revealAnswer };
+  if (st.phase === 'judge') return { label: 'Toon het antwoord', fn: revealAnswer };
+  if (st.phase === 'reveal') return { label: st.q + 1 < (s[st.r]?.count || 0) ? 'Volgende vraag →' : 'Einde van de ronde', fn: () => { autoPaused = false; return next(); } };
+  if (st.phase === 'roundEnd') {
+    const last = st.r + 1 >= s.length;
+    return { label: last ? '🏆 Naar de uitslag' : `Start ronde ${st.r + 2}`, fn: nextRound };
+  }
+  if (st.phase === 'final') {
+    const rows = list(game.final);
+    const shown = game.podiumStep ?? rows.length;
+    if (shown >= rows.length) return null;
+    return { label: shown === 0 ? '🥁 Onthullen' : 'Volgende ▶', fn: () => setPodiumStep(nextPodiumStep(shown, rows.length)) };
+  }
+  return null;
 }
 
 // Open questions: before the answer is shown, the quizmaster judges the typed answers.
@@ -1353,7 +1633,7 @@ async function goJudge() {
     if (n) judge[n] = prev[n] ?? ok.has(n);
   });
   ok.forEach(n => { if (judge[n] === undefined) judge[n] = true; });
-  await gameUpdate({ [`judge/${key}`]: judge, 'state/phase': 'judge' });
+  await gameUpdate({ [`judge/${key}`]: judge, 'state/phase': 'judge', [`done/${key}`]: true });
 }
 
 function setJudge(key, n, val) {
@@ -1449,8 +1729,8 @@ function toggleTv() {
   tvMode = !tvMode;
   document.body.classList.toggle('tv', tvMode);
   try {
-    if (tvMode && !document.fullscreenElement) document.documentElement.requestFullscreen?.();
-    if (!tvMode && document.fullscreenElement) document.exitFullscreen?.();
+    if (tvMode && !document.fullscreenElement) document.documentElement.requestFullscreen?.()?.catch?.(() => {});
+    if (!tvMode && document.fullscreenElement) document.exitFullscreen?.()?.catch?.(() => {});
   } catch { /* fullscreen not allowed */ }
   if (game) renderGame();
 }
@@ -1475,7 +1755,8 @@ let lastStep = null;
 let soundInit = false;
 function gameSounds() {
   const st = game.state;
-  if (!soundInit) { setSound(game.settings.sounds !== false); soundInit = true; }
+  // On the big screen the phone decides about the sound (⚙️ → Geluid).
+  if (!soundInit || screenMode) { setSound(game.settings.sounds !== false); soundInit = true; }
   const sig = st.phase + '|' + st.key;
   const step = game.podiumStep ?? null;
   const n = playerCount();
@@ -1506,7 +1787,7 @@ function gameSounds() {
 // Ticking clock in the last 5 seconds of a timed question.
 setInterval(() => {
   const st = game?.state;
-  if (currentView !== 'game' || !st || st.phase !== 'question' || !st.duration || !st.startedAt) return;
+  if (currentView !== 'game' || !st || st.phase !== 'question' || !st.duration || !st.startedAt || game.pause || isRemote()) return;
   const left = Math.ceil((st.startedAt + st.duration * 1000 - serverNow()) / 1000);
   const k = st.key + ':' + left;
   if (left > 0 && left <= 5 && k !== lastTick) { lastTick = k; play('tick', false, left); }
@@ -1535,18 +1816,229 @@ function answerBars(q, answers) {
 function playerChip(u, p) {
   return h('span', { class: 'chip manage' + (u.startsWith('bot_') ? ' bot' : '') }, p.name,
     h('button', { class: 'chip-btn host-only', title: tr('Naam veranderen'), onclick: () => renamePlayer(u, p.name) }, '✏️'),
+    h('button', { class: 'chip-btn host-only', title: tr('Opnieuw koppelen'), onclick: () => reconnectPlayer(u, p.name) }, '🔁'),
     h('button', { class: 'chip-btn host-only', title: tr('Verwijderen'), onclick: () => removePlayer(u, p.name) }, '✕'));
 }
 
+// ---------- Small dialogs with big buttons (instead of the browser's confirm and prompt) ----------
+let modalEl = null;
+function closeModal() { if (modalEl) { modalEl.remove(); modalEl = null; } }
+function openModal(...content) {
+  closeModal();
+  modalEl = h('div', { class: 'modal sheet', onclick: e => { if (e.target === modalEl) closeModal(); } }, h('div', { class: 'card modal-body' }, content));
+  document.body.append(modalEl);
+  return modalEl;
+}
+function askConfirm(text, okLabel, danger = false) {
+  return new Promise(resolve => {
+    const done = v => { closeModal(); resolve(v); };
+    openModal(h('p', { class: 'ask-text' + (danger ? ' danger' : '') }, text),
+      h('div', { class: 'ask-btns' },
+        h('button', { class: 'ghost big-btn', onclick: () => done(false) }, 'Annuleren'),
+        h('button', { class: 'big-btn' + (danger ? ' danger' : ''), onclick: () => done(true) }, okLabel)));
+  });
+}
+function askName(name) {
+  return new Promise(resolve => {
+    const inp = h('input', { maxlength: 24, value: name });
+    const done = v => { closeModal(); resolve(v); };
+    openModal(h('h3', {}, '✏️ ', h('span', {}, 'Naam veranderen')), h('label', {}, tr('Nieuwe naam voor') + ` ${name}:`), inp,
+      h('div', { class: 'ask-btns' },
+        h('button', { class: 'ghost big-btn', onclick: () => done(null) }, 'Annuleren'),
+        h('button', { class: 'big-btn', onclick: () => done(inp.value) }, 'Opslaan')));
+    inp.focus(); inp.select();
+  });
+}
+
 async function renamePlayer(u, name) {
-  const n = (prompt(tr('Nieuwe naam voor') + ` ${name}:`, name) || '').trim().slice(0, 24);
+  const n = String(await askName(name) || '').trim().slice(0, 24);
   if (!n || n === name) return;
   await update(r(`games/${gameCode}/players/${u}`), { name: n });
 }
 
 async function removePlayer(u, name) {
-  if (!confirm(tr('Deze speler uit de quiz halen?') + ` (${name})`)) return;
+  if (!(await askConfirm(`${name} verwijderen? Deze speler kan dan niet meer meedoen met deze telefoon.`, 'Ja, verwijderen', true))) return;
   await update(r(`games/${gameCode}`), { [`players/${u}`]: null, [`jokers/${u}`]: null, [`kicked/${u}`]: true });
+}
+
+// ---------- A player continues on another phone ----------
+// The quizmaster taps 🔁: the game pauses and for 2 minutes a "door" opens for that one name.
+// The player scans the QR code, or fills in the game code and the same name (capitals, spaces and accents don't matter).
+// The first one who comes in gets the name, score and joker back; then the door closes immediately.
+const RECLAIM_MS = 2 * 60 * 1000;
+async function reconnectPlayer(u, name) {
+  if (!(await askConfirm(`${name} opnieuw koppelen? Het spel pauzeert even.`, '🔁 Opnieuw koppelen'))) return;
+  const upd = { reclaim: { uid: u, name, until: serverNow() + RECLAIM_MS } };
+  if (!game.pause) { clearTimers(); upd.pause = pauseData(); }
+  await gameUpdate(upd);
+  showReclaim(u, name);
+}
+function showReclaim(u, name) {
+  const url = new URL(`./?code=${gameCode}&terug=${encodeURIComponent(u)}`, location.href).href;
+  const site = new URL('./', location.href).href.replace(/^https?:\/\//, '').replace(/\/$/, '');
+  const status = h('p', { class: 'reclaim-status' }, h('span', { 'data-deadline': String(serverNow() + RECLAIM_MS) }, 'Nog ', h('span', { class: 'num' }, ''), ` sec open voor ${name}`));
+  openModal(h('h3', {}, '🔁 ', h('span', {}, 'Opnieuw koppelen')),
+    h('p', {}, `Laat ${name} deze QR-code scannen met de nieuwe telefoon.`),
+    qrImage(url),
+    h('p', { class: 'muted' }, 'Kan scannen niet? Ga naar', ' ', h('strong', { 'data-notr': '' }, site), ' · ', 'spelcode', ' ', h('strong', { 'data-notr': '' }, gameCode), ' · ', `vul de naam "${name}" in.`),
+    status,
+    h('button', { class: 'big-btn', onclick: closeModal }, 'Sluiten'));
+  modalEl.dataset.reclaim = u;
+}
+let reclaimBusy = false;
+async function processReclaim() {
+  const rc = game.reclaim;
+  if (!rc?.claimedBy || reclaimBusy) return;
+  reclaimBusy = true;
+  const old = rc.uid, nu = rc.claimedBy;
+  const name = players()[old]?.name || rc.name;
+  const upd = { reclaim: null, [`players/${nu}`]: { name }, [`kicked/${old}`]: true };
+  if (old !== nu) upd[`players/${old}`] = null;
+  Object.entries(game.answers || {}).forEach(([k, a]) => { if (a && a[old] !== undefined && old !== nu) { upd[`answers/${k}/${nu}`] = a[old]; upd[`answers/${k}/${old}`] = null; } });
+  if ((game.jokers || {})[old] !== undefined && old !== nu) { upd[`jokers/${nu}`] = game.jokers[old]; upd[`jokers/${old}`] = null; }
+  if (game.scores && game.scores[old] !== undefined && old !== nu) { upd[`scores/${nu}`] = game.scores[old]; upd[`scores/${old}`] = null; }
+  ['pts', 'right'].forEach(f => { if (game.reveal?.[f]?.[old] !== undefined && old !== nu) { upd[`reveal/${f}/${nu}`] = game.reveal[f][old]; upd[`reveal/${f}/${old}`] = null; } });
+  try {
+    await update(r(`games/${gameCode}`), upd);
+    if (modalEl?.dataset.reclaim === old) {
+      openModal(h('h3', {}, '✅ ', h('span', { 'data-notr': '' }, name), ' ', h('span', {}, 'is opnieuw gekoppeld')),
+        h('p', { class: 'muted' }, 'Klopt dat niet? Tik dan nog een keer op 🔁 bij deze naam.'),
+        h('button', { class: 'big-btn', onclick: () => { closeModal(); resumeGame(); } }, '▶ Verder met de quiz'),
+        h('button', { class: 'ghost big-btn', onclick: closeModal }, 'Sluiten'));
+    } else toast(`🔁 ${name} ${tr('is opnieuw gekoppeld')}`);
+  } catch (e) { toast(e.message, 'err'); } finally { reclaimBusy = false; }
+}
+
+// ---------- ⚙️ menu on the phone ----------
+function managePlayers() {
+  const rows = Object.entries(players()).sort((a, b) => a[1].name.localeCompare(b[1].name));
+  openModal(h('div', { class: 'row between' }, h('h3', {}, '👥 ', h('span', {}, 'Spelers beheren')), h('button', { class: 'ghost small', onclick: closeModal }, '✕')),
+    rows.length ? h('ul', { class: 'manage-list' }, rows.map(([u, p]) => h('li', {},
+      h('div', { class: 'manage-name', 'data-notr': '' }, p.name, (game.jokers || {})[u] !== undefined ? ' 🃏' : ''),
+      h('div', { class: 'manage-btns' },
+        h('button', { class: 'ghost', onclick: () => renamePlayer(u, p.name) }, '✏️ Hernoemen'),
+        h('button', { class: 'ghost', onclick: () => reconnectPlayer(u, p.name) }, '🔁 Koppelen'),
+        h('button', { class: 'ghost danger-text', onclick: () => removePlayer(u, p.name) }, '✕ Verwijderen')))))
+      : h('p', { class: 'muted' }, 'Nog geen spelers.'));
+}
+function gearMenu() {
+  openModal(h('div', { class: 'row between' }, h('h3', {}, '⚙️ ', h('span', {}, 'Instellingen')), h('button', { class: 'ghost small', onclick: closeModal }, '✕')),
+    h('div', { class: 'gear-list' },
+      h('button', { class: 'ghost', onclick: managePlayers }, '👥 Spelers beheren'),
+      h('button', { class: 'ghost', onclick: async () => { closeModal(); await update(r(`games/${gameCode}/settings`), { sounds: game.settings.sounds === false }); } },
+        game.settings.sounds === false ? '🔇 Geluid is uit (tik om aan te zetten)' : '🔊 Geluid is aan (tik om uit te zetten)'),
+      h('button', { class: 'ghost', onclick: () => openModal(h('h3', {}, '📺 ', h('span', {}, 'Groot scherm koppelen')),
+        h('p', {}, 'Open op de laptop of tv deze site, kies QuizMstR → "📺 Groot scherm" en scan de QR-code met deze telefoon.'),
+        h('p', { class: 'muted' }, 'Een groot scherm dat al gekoppeld was, gaat na herladen vanzelf verder.'),
+        h('button', { class: 'big-btn', onclick: closeModal }, 'Sluiten')) }, '📺 Groot scherm (opnieuw) koppelen'),
+      h('button', { class: 'ghost danger-text', onclick: endQuiz }, '⏹️ Quiz stoppen')));
+}
+async function endQuiz() {
+  if (!(await askConfirm(tr('Quiz afsluiten? Spelers worden eruit gegooid.'), 'Ja, afsluiten', true))) return;
+  await remove(r(`games/${gameCode}`));
+  await remove(r(`hosts/${user.uid}/games/${gameCode}`));
+  stopGame();
+}
+
+// ---------- The phone as remote control ----------
+let standOpen = false;
+function renderRemote() {
+  const st = game.state;
+  const s = game.structure || [];
+  const act = primaryAction();
+  const answersNow = (st.phase === 'question' || st.phase === 'locked') ? ((game.answers || {})[st.key] || {}) : null;
+  const inQuestion = ['question', 'locked', 'judge', 'reveal'].includes(st.phase);
+  const q = inQuestion ? cur() : null;
+  let line;
+  if (game.pause) line = '⏸️ Gepauzeerd';
+  else if (st.phase === 'lobby') line = `Wachtkamer · ${playerCount()} speler(s)`;
+  else if (st.phase === 'roundIntro') line = `Rondescherm ${st.r + 1} van ${s.length}`;
+  else if (inQuestion) line = `Ronde ${st.r + 1} · Vraag ${st.q + 1} van ${s[st.r]?.count}`;
+  else if (st.phase === 'roundEnd') line = `Einde van ronde ${st.r + 1}`;
+  else line = '🏁 Eindstand';
+  const shown = game.podiumStep ?? list(game.final).length;
+  const status = h('div', { class: 'remote-status' },
+    h('span', {}, line),
+    answersNow ? h('span', {}, ' · ', `${Object.keys(answersNow).length} van ${playerCount()} hebben geantwoord`) : null,
+    answersNow && st.phase === 'question' && st.duration && st.startedAt && !game.pause ? [' · ', h('span', { class: 'remote-clock', 'data-deadline': String(st.startedAt + st.duration * 1000) }, h('span', { class: 'num' }, ''), ' sec')] : null,
+    st.phase === 'locked' && !st.closed ? ' · ⏰' : null);
+  const screenNote = game.screen ? h('p', { class: 'screen-ok' }, '📺 Groot scherm gekoppeld')
+    : h('p', { class: 'warn-inline' }, '📺 Nog geen groot scherm. Open op de laptop of tv deze site, kies QuizMstR → "📺 Groot scherm" en scan de QR-code met deze telefoon.');
+  const qBox = q ? h('div', { class: 'remote-q' },
+    h('div', { class: 'remote-qtext', 'data-notr': '' }, q.text),
+    st.phase === 'reveal' ? h('div', { class: 'remote-answer' }, h('span', {}, 'Antwoord:'), ' ', h('strong', { 'data-notr': '' }, answerLabel(q, q.answer, playQuiz.baseLang))) : null,
+    st.phase === 'judge' ? [h('p', { class: 'muted' }, `Goede antwoord: ${answerLabel(q, q.answer, playQuiz.baseLang)}${q.alternatives ? ` (ook goed: ${q.alternatives})` : ''}`), judgeList(q, (game.answers || {})[st.key] || {}, true)] : null) : null;
+  const lobbyBox = st.phase === 'lobby' ? h('div', { class: 'remote-code' }, h('span', {}, 'Spelcode'), ' ', h('strong', { 'data-notr': '' }, gameCode),
+    h('div', { class: 'muted small' }, 'Spelers scannen de QR-code op het grote scherm.')) : null;
+  const finalBox = st.phase === 'final' ? h('p', { class: 'muted' }, shown >= list(game.final).length ? 'Het podium is helemaal onthuld. 🎉' : `Podium: ${shown} van ${list(game.final).length} getoond`) : null;
+  const controls = h('div', { class: 'remote-controls' },
+    h('div', { class: 'remote-small' },
+      h('button', { class: 'ghost', disabled: canGoBack() ? null : true, onclick: goBack }, '◀ Terug'),
+      h('button', { class: 'ghost', disabled: st.phase === 'final' && !game.pause ? true : null, onclick: togglePause }, game.pause ? '▶ Verder' : '⏸️ Pauze')),
+    act ? h('button', { class: 'big remote-next', 'data-primary': '', disabled: act.disabled ? true : null, onclick: act.fn }, act.label)
+      : h('button', { class: 'big remote-next', onclick: endQuiz }, '⏹️ Quiz afsluiten'),
+    st.phase === 'final' && shown < list(game.final).length ? h('button', { class: 'ghost small', onclick: () => setPodiumStep(list(game.final).length) }, '⏩ Alles tonen') : null);
+  const stand = st.phase !== 'lobby' ? h('details', { class: 'card remote-stand', open: standOpen ? true : null, ontoggle: e => { standOpen = e.target.open; } },
+    h('summary', {}, h('strong', {}, '📊 Stand'), h('span', { class: 'muted' }, ' (alleen voor jou)')),
+    standOpen ? scoreboard(st.phase === 'final' ? list(game.final) : hostStandings(), null, PT()) : null) : null;
+  const bubbles = h('div', { class: 'card remote-players' },
+    h('div', { class: 'muted small' }, answersNow ? '👥 Wie heeft geantwoord? (groen ✓ = geantwoord)' : '👥 Spelers'),
+    h('div', { class: 'bubbles', 'data-notr': '' }, Object.entries(players()).sort((a, b) => a[1].name.localeCompare(b[1].name)).map(([u, p]) => {
+      const yes = answersNow && answersNow[u] !== undefined;
+      return h('span', { class: 'bubble' + (yes ? ' yes' : answersNow ? ' no' : '') }, yes ? '✓ ' : '', p.name, (game.jokers || {})[u] === st.r && inQuestion ? ' 🃏' : '');
+    })));
+  mount(app,
+    h('header', { class: 'top remote-top' },
+      h('h1', { class: 'brand' }, h('img', { class: 'brand-logo', src: 'icons/logo-128.png', width: 26, height: 26, alt: '' }), h('span', { 'data-notr': '' }, game.title),
+        game.test ? h('span', { class: 'test-badge' }, '🧪 Proef') : null),
+      h('div', { class: 'top-actions' }, aaButton(h, portalLang), h('button', { class: 'ghost gear-btn', title: tr('Instellingen'), onclick: gearMenu }, '⚙️'))),
+    h('div', { class: 'card remote-main' }, status, screenNote, lobbyBox, qBox, finalBox, controls),
+    stand, bubbles);
+}
+
+// ---------- ⚙️ panel on the big screen (and in tv mode) ----------
+let panelPinned = localStorage.getItem('panelPin') === '1';
+let panelShown = false;
+let panelHideTimer = null;
+function showPanel() {
+  panelShown = true;
+  document.querySelector('.screen-panel')?.classList.add('open');
+  clearTimeout(panelHideTimer);
+  panelHideTimer = setTimeout(() => {
+    if (panelPinned) return;
+    panelShown = false;
+    document.querySelector('.screen-panel')?.classList.remove('open');
+  }, 3000);
+}
+document.addEventListener('mousemove', () => { if (currentView === 'game' && isTvLike() && !modalEl) showPanel(); });
+async function pairPhone() {
+  const id = await newPair(gameCode);
+  openModal(h('h3', {}, '📱 ', h('span', {}, 'Koppel je telefoon')),
+    h('p', {}, 'Scan deze QR-code met de telefoon waarop je als quizmaster bent ingelogd.'),
+    qrImage(pairUrl(id)),
+    h('p', { class: 'muted small' }, 'Werkt één keer en een paar minuten. Alleen de quizmaster die deze quiz is begonnen, kan hem bedienen.'),
+    h('button', { class: 'big-btn', onclick: () => { closeModal(); remove(r(`pair/${id}`)).catch(() => {}); } }, 'Sluiten'));
+  const un = onValue(r(`pair/${id}`), snap => {
+    const p = snap.val();
+    if (p?.host) { un(); closeModal(); remove(r(`pair/${id}`)).catch(() => {}); toast(tr('📱 Telefoon gekoppeld')); }
+  });
+}
+function screenPanel() {
+  const act = primaryAction();
+  const fs = () => { try { if (document.fullscreenElement) document.exitFullscreen?.()?.catch?.(() => {}); else document.documentElement.requestFullscreen?.()?.catch?.(() => {}); } catch { /* not allowed */ } };
+  return h('div', { class: 'screen-gear-wrap' },
+    h('div', { class: 'screen-panel' + (panelShown || panelPinned ? ' open' : '') },
+      h('div', { class: 'panel-row' },
+        h('button', { class: 'ghost', disabled: canGoBack() ? null : true, onclick: goBack }, '◀ Terug'),
+        h('button', { class: 'ghost', disabled: game.state.phase === 'final' && !game.pause ? true : null, onclick: togglePause }, game.pause ? '▶ Verder' : '⏸️ Pauze'),
+        act ? h('button', { class: 'panel-next', disabled: act.disabled ? true : null, onclick: act.fn }, act.label) : null),
+      h('div', { class: 'panel-row' },
+        h('button', { class: 'ghost small', title: tr('Geluid aan/uit'), onclick: () => (screenMode ? update(r(`games/${gameCode}/settings`), { sounds: game.settings.sounds === false }) : (setSound(!soundOn()), renderGame())) }, soundOn() ? '🔊' : '🔇'),
+        h('button', { class: 'ghost small', onclick: fs }, '⛶ Volledig scherm'),
+        screenMode ? h('button', { class: 'ghost small', onclick: pairPhone }, '📱 Koppel je telefoon') : h('button', { class: 'ghost small', onclick: toggleTv }, '✕ Tv-modus uit'),
+        h('button', { class: 'ghost small pin' + (panelPinned ? ' on' : ''), title: tr(panelPinned ? 'Losmaken' : 'Vastpinnen'), 'aria-pressed': panelPinned ? 'true' : 'false',
+          onclick: () => { panelPinned = !panelPinned; localStorage.setItem('panelPin', panelPinned ? '1' : '0'); renderGame(); if (!panelPinned) showPanel(); } }, '📌'))),
+    h('button', { class: 'screen-gear', title: tr('Bediening'), onclick: () => { if (panelShown || panelPinned) { panelShown = false; panelPinned = false; localStorage.setItem('panelPin', '0'); renderGame(); } else showPanel(); } }, '⚙️'));
 }
 
 // First the red lantern, then everyone except the top 3 in one go, then places 3, 2 and 1.
@@ -1613,17 +2105,14 @@ function runBots() {
 function renderGame() {
   const st = game.state;
   applyTheme(game.theme);
-  gameSounds();
-  runBots();
+  if (!isRemote()) gameSounds();
+  if (!screenMode) { runBots(); processReclaim(); }
   syncTimers();
   startTicker(serverNow);
+  if (isRemote()) { document.body.classList.remove('tv'); return renderRemote(); }
+  if (screenMode) document.body.classList.add('tv');
   const s = game.structure || [];
-  const endBtn = h('button', { class: 'ghost small', onclick: async () => {
-    if (!confirm(tr('Quiz afsluiten? Spelers worden eruit gegooid.'))) return;
-    await remove(r(`games/${gameCode}`));
-    await remove(r(`hosts/${user.uid}/games/${gameCode}`));
-    stopGame();
-  } }, 'Quiz afsluiten');
+  const endBtn = h('button', { class: 'ghost small', onclick: endQuiz }, 'Quiz afsluiten');
   const showPublicBoard = game.scores && game.settings.scoreWho === 'all' && (st.phase === 'roundEnd' || (st.phase === 'reveal' && game.settings.scoreWhen === 'question'));
   const answersNow = (st.phase === 'question' || st.phase === 'locked') ? ((game.answers || {})[st.key] || {}) : null;
   const whoBox = answersNow ? h('details', { class: 'card host-only who', open: whoOpen ? true : null, ontoggle: e => { whoOpen = e.target.open; } },
@@ -1631,6 +2120,7 @@ function renderGame() {
     h('ul', { class: 'who-list', 'data-notr': '' }, Object.entries(players()).sort((a, b) => a[1].name.localeCompare(b[1].name)).map(([u, p]) =>
       h('li', { class: answersNow[u] !== undefined ? 'yes' : 'no' }, answersNow[u] !== undefined ? '✅ ' : '⏳ ', p.name, (game.jokers || {})[u] === st.r ? ' 🃏' : '',
         h('button', { class: 'chip-btn', title: tr('Naam veranderen'), onclick: () => renamePlayer(u, p.name) }, '✏️'),
+        h('button', { class: 'chip-btn', title: tr('Opnieuw koppelen'), onclick: () => reconnectPlayer(u, p.name) }, '🔁'),
         h('button', { class: 'chip-btn', title: tr('Verwijderen'), onclick: () => removePlayer(u, p.name) }, '✕'))))) : null;
   const tvBtn = [h('button', { class: 'ghost small keep-tv', title: tr('Geluid aan/uit'), onclick: () => { setSound(!soundOn()); renderGame(); } }, soundOn() ? '🔊' : '🔇'),
     h('button', { class: 'ghost small tv-toggle', onclick: toggleTv }, tvMode ? '✕ Tv-modus uit' : '📺 Tv-modus')];
@@ -1639,7 +2129,13 @@ function renderGame() {
     peek ? scoreboard(hostStandings(), null, PT()) : null);
 
   let body;
-  if (st.phase === 'lobby') {
+  if (game.pause) {
+    body = h('div', { class: 'card center stage pause-card' },
+      h('div', { class: 'pause-icon' }, '⏸️'),
+      h('h2', {}, 'Even pauze'),
+      h('p', { class: 'muted' }, 'We gaan zo verder.'),
+      h('button', { class: 'big host-only', 'data-primary': '', onclick: resumeGame }, '▶ Verder'));
+  } else if (st.phase === 'lobby') {
     const ps = Object.values(players());
     body = h('div', { class: 'card center stage' },
       h('div', { class: 'brand-row', 'data-notr': '' }, h('img', { src: 'icons/logo-128.png', width: 56, height: 56, alt: '' }), h('span', {}, 'Mr Pubquiz')),
@@ -1699,7 +2195,7 @@ function renderGame() {
         : st.phase !== 'reveal'
         ? h('div', {},
           st.phase === 'question' && st.duration && st.startedAt ? countdown(st.startedAt + st.duration * 1000, 'sec') : null,
-          st.phase === 'locked' ? h('p', { class: 'timeup' }, '⏰ De tijd is om! De antwoorden staan op slot.') : null,
+          st.phase === 'locked' && !st.closed ? h('p', { class: 'timeup' }, '⏰ De tijd is om! De antwoorden staan op slot.') : null,
           answered && answered >= playerCount() && st.phase === 'question' ? h('p', { class: 'all-answered' }, '✅ Iedereen heeft geantwoord!') : null,
           h('p', { class: 'answered' }, `${answered} van ${playerCount()} spelers hebben geantwoord`),
           h('button', { class: 'big', 'data-primary': '', onclick: q.type === 'open' ? goJudge : revealAnswer }, q.type === 'open' ? '🧐 Antwoorden nakijken' : 'Toon het antwoord'))
@@ -1740,7 +2236,16 @@ function renderGame() {
         h('button', { class: 'ghost small host-only', onclick: () => setPodiumStep(rows.length) }, '⏩ Alles tonen')) : null,
       done && game.review ? reviewList(game.review, { lang: playQuiz.baseLang, t: PT(), players: players(), showNames: true, structure: s }) : null);
   }
-  mount(app, header(tvBtn, endBtn), body, whoBox, st.phase !== 'lobby' && st.phase !== 'final' ? peekBox : null,
-    !tvMode && st.phase !== 'final' ? h('p', { class: 'muted center kbd-tip' }, 'Tip: druk op de spatiebalk om door te gaan.') : null);
+  const ctrlRow = !isTvLike() && st.phase !== 'lobby' ? h('div', { class: 'row center-row host-only game-ctrl' },
+    h('button', { class: 'ghost', disabled: canGoBack() ? null : true, onclick: goBack }, '◀ Terug'),
+    st.phase !== 'final' || game.pause ? h('button', { class: 'ghost', onclick: togglePause }, game.pause ? '▶ Verder' : '⏸️ Pauze') : null) : null;
+  if (screenMode) {
+    // The big screen: only the quiz itself, never the standings or who answered.
+    mount(app, header(), body, screenPanel());
+  } else {
+    mount(app, header(tvBtn, endBtn), body, ctrlRow, game.pause ? null : whoBox, st.phase !== 'lobby' && st.phase !== 'final' && !game.pause ? peekBox : null,
+      !tvMode && st.phase !== 'final' ? h('p', { class: 'muted center kbd-tip' }, 'Tip: druk op de spatiebalk om door te gaan.') : null,
+      tvMode ? screenPanel() : null);
+  }
   if (st.phase === 'final') clearTimers();
 }

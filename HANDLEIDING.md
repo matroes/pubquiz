@@ -302,3 +302,25 @@ Kies je bij "Wanneer zien spelers de score?" voor **Alleen aan het einde**, dan 
 **Het podium** onthul je met "Volgende ▶" in deze volgorde: eerst de rode lantaarn (de laatste plaats), dan in één keer alle andere plaatsen behalve de top 3, en dan plaats 3, 2 en 1.
 
 Je keuzes worden per quiz onthouden. De volgende keer dat je dezelfde quiz speelt, staan ze al goed.
+
+## Twee schermen, terug, pauze en opnieuw koppelen (versie 8)
+
+**Tv + telefoon.** Kies op het startscherm bij "Hoe laat je de quiz zien?" voor **📺 Tv + 📱 telefoon**. Zo gaat het:
+
+1. Zet de laptop op de tv (HDMI-kabel, of casten vanuit Chrome via menu ⋮ → Casten). Je kunt ook de browser van een smart-tv gebruiken.
+2. Open daar de site, kies **QuizMstR** en dan **📺 Gebruik dit scherm als groot scherm**. Je logt op het grote scherm niet in. Er verschijnt een QR-code.
+3. Scan die QR-code met je telefoon en log in als quizmaster. Kies een quiz, tik op ▶ Spelen en open de quiz. Het grote scherm laat hem vanzelf zien.
+
+Je kunt ook eerst de quiz op je telefoon starten en daarna in de wachtkamer het grote scherm koppelen. De QR-code werkt één keer en een paar minuten. Een ander account dat hem scant, krijgt "Dit is niet jouw quiz".
+
+**Op je telefoon** staan altijd de grote knop voor de volgende stap, ◀ Terug en ⏸️ Pauze, een regel met de vraag, hoeveel spelers hebben geantwoord en de tijd, en de vraag met (na het tonen) het antwoord. Daaronder staan "📊 Stand" (alleen voor jou) en alle spelers als bolletjes: groen met ✓ betekent geantwoord. Onder ⚙️ vind je spelers beheren, geluid aan of uit, het grote scherm (opnieuw) koppelen en de quiz stoppen.
+
+**Op het grote scherm** staat alleen de quiz, nooit de stand of wie er heeft geantwoord. Rechtsonder staat altijd een klein ⚙️. Beweeg je de muis, dan verschijnt het bedieningspaneel (terug, pauze, volgende, geluid, volledig scherm, telefoon koppelen). Met 📌 pin je het vast: rood is vast, grijs is los. De spatiebalk werkt ook. Valt je telefoon weg, dan bedien je gewoon verder op het grote scherm, of koppel je een telefoon via "📱 Koppel je telefoon". In de gewone tv-modus (één scherm) werkt hetzelfde ⚙️-paneel.
+
+**◀ Terug** gaat één stap terug: van het antwoord naar de vraag, naar de vorige vraag, het rondescherm of de vorige podiumplek. Een vraag die al dicht was, gaat nooit meer open, want iedereen kan het antwoord al gezien hebben. Antwoorden en punten blijven zoals ze waren.
+
+**⏸️ Pauze** stopt de timer en laat op de tv en de telefoons "⏸️ Even pauze" zien. Spelers kunnen dan niet antwoorden. Met ▶ Verder (of de spatiebalk) ga je precies verder waar je was, met de tijd die er nog over was.
+
+**Opnieuw koppelen.** Valt de telefoon van een speler uit, kies dan bij spelers beheren (of in de wachtkamer en bij "Wie heeft geantwoord?") **🔁** bij zijn naam. Het spel pauzeert vanzelf en je telefoon laat een QR-code zien. De speler scant die met de nieuwe telefoon, of vult de spelcode en dezelfde naam in. Twee minuten lang kan alleen die naam terugkomen, en maar één keer. Naam, score en joker blijven bewaard. Klopt het niet, tik dan nog een keer op 🔁. Elke naam kan nu maar één keer meedoen (hoofdletters, spaties en accenten tellen niet mee). Verwijderen, hernoemen en opnieuw koppelen vragen altijd eerst "Weet je het zeker?".
+
+**Nieuwe databaseregels.** Versie 8 heeft nieuwe regels nodig: plak `database.rules.json` in Firebase bij Realtime Database → Rules en klik op Publish.

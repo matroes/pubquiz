@@ -488,6 +488,7 @@ const UI = {
     revealIntro: '🥁 En dan nu… de uitslag!', lanternCheer: '🏮 Een groot applaus voor onze rode lantaarn: {name}! 👏 Volgende keer beter!', place: 'Plaats', winner: '🏆 De winnaar is… {name}!', watchScreen: 'Kijk naar het scherm! 👀',
     badCode: 'Deze code bestaat niet (meer). Kijk nog eens goed.', fillCode: 'Vul de code van 4 tekens in.', fillName: 'Vul je naam in.', fillNumber: 'Vul een getal in.',
     closed: 'De quizmaster heeft de quiz afgesloten.', sendFail: 'Antwoord kwam niet aan. Probeer opnieuw.',
+    paused: 'Even pauze', pausedSub: 'We gaan zo verder.', nameTaken: 'Deze naam is al bezet. Kies een andere naam.', claimClosed: 'Opnieuw koppelen kan niet (meer). Vraag de quizmaster om op 🔁 bij je naam te tikken.', welcomeBack: 'Welkom terug, {name}! 👋', reclaiming: '🔁 Even geduld, je wordt weer gekoppeld…',
     diff: { makkelijk: 'Makkelijk', gemiddeld: 'Gemiddeld', moeilijk: 'Moeilijk', niemand: 'Niemand weet dit' },
   },
   en: {
@@ -510,6 +511,7 @@ const UI = {
     revealIntro: '🥁 And now… the results!', lanternCheer: '🏮 A big round of applause for our red lantern: {name}! 👏 Better luck next time!', place: 'Place', winner: '🏆 And the winner is… {name}!', watchScreen: 'Watch the screen! 👀',
     badCode: "This code doesn't exist (anymore). Please check it.", fillCode: 'Enter the 4-character code.', fillName: 'Enter your name.', fillNumber: 'Enter a number.',
     closed: 'The quizmaster has closed the quiz.', sendFail: "Your answer didn't arrive. Please try again.",
+    paused: 'Short break', pausedSub: 'We will continue in a moment.', nameTaken: 'This name is already taken. Choose another name.', claimClosed: 'Reconnecting is not possible (anymore). Ask the quizmaster to tap 🔁 next to your name.', welcomeBack: 'Welcome back, {name}! 👋', reclaiming: '🔁 One moment, reconnecting you…',
     diff: { makkelijk: 'Easy', gemiddeld: 'Medium', moeilijk: 'Hard', niemand: 'Nobody knows this' },
   },
 };

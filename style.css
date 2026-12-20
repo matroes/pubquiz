@@ -579,3 +579,78 @@ body.view-contrast:not(.tv) .start-bar { background: #000; border: 2px solid #ff
 .tiles.off .tile { cursor: not-allowed; }
 .tiles-off-note { margin: 6px 0 0; font-size: 13px; }
 .start-head .start-preview { margin-top: 8px; background: #ffffff22; color: #fff; }
+
+/* ---------- v8: two screens, back, pause, reconnect ---------- */
+.screen-entry h3 { margin-top: 0; }
+.paired-banner { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; background: #e8f7ec; border: 2px solid #2e9e57; }
+.paired-banner button { margin-left: auto; }
+.pair-card { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; }
+.pair-card .qr { width: clamp(220px, 30vw, 420px); height: auto; }
+.pair-lead { font-size: clamp(18px, 2vw, 28px); font-weight: 600; }
+.pair-status { font-size: 18px; }
+.pause-card .pause-icon { font-size: clamp(64px, 10vw, 160px); line-height: 1; margin: 10px 0; }
+body.tv .pause-card h2 { font-size: clamp(40px, 5vw, 90px); }
+.game-ctrl { gap: 10px; margin: 6px 0 12px; }
+/* The big screen and the tv mode: the steps go via the ⚙️ panel or the space bar, so the big buttons are hidden. */
+body.tv .stage button.big { display: none; }
+.screen-gear-wrap { position: fixed; right: 14px; bottom: 14px; z-index: 9; display: flex; align-items: flex-end; gap: 10px; }
+.screen-gear { width: 48px; height: 48px; border-radius: 50%; padding: 0; font-size: 24px; background: #fff; color: var(--ink); box-shadow: 0 2px 10px #0004; opacity: .75; }
+.screen-gear:hover { opacity: 1; }
+.screen-panel { display: none; background: #fff; color: var(--ink); border-radius: 14px; padding: 10px; box-shadow: 0 4px 22px #0005; max-width: min(92vw, 560px); }
+.screen-panel.open { display: block; }
+.panel-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.panel-row + .panel-row { margin-top: 8px; }
+.panel-row button { font-size: 16px; }
+.panel-next { flex: 1; min-width: 160px; }
+.pin { filter: grayscale(1); opacity: .6; }
+.pin.on { filter: none; opacity: 1; background: #ffe1e1 !important; border-color: #d33 !important; }
+/* dialogs with big buttons */
+.modal.sheet { align-items: center; }
+.modal.sheet .modal-body { max-width: 460px; text-align: center; }
+.modal.sheet .qr { width: min(70vw, 280px); height: auto; }
+.ask-text { font-size: 18px; }
+.ask-text.danger { color: var(--bad); font-weight: 600; }
+.ask-btns { display: flex; gap: 10px; margin-top: 12px; }
+.ask-btns > * { flex: 1; }
+.big-btn { min-height: 50px; font-size: 17px; width: 100%; margin-top: 8px; }
+.ask-btns .big-btn { margin-top: 0; }
+button.danger, .big-btn.danger { background: var(--bad); color: #fff; }
+.danger-text { color: var(--bad) !important; }
+.manage-list { list-style: none; padding: 0; margin: 8px 0; text-align: left; }
+.manage-list li { padding: 10px 0; border-bottom: 1px solid #0001; }
+.manage-name { font-weight: 700; font-size: 18px; margin-bottom: 6px; }
+.manage-btns { display: flex; gap: 10px; flex-wrap: wrap; }
+.manage-btns button { flex: 1; min-height: 46px; min-width: 110px; }
+.gear-list { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; }
+.gear-list button { min-height: 52px; font-size: 17px; text-align: left; }
+.reclaim-status { font-weight: 600; }
+/* the phone as remote control */
+.remote-top .brand span { font-size: 17px; }
+.gear-btn { font-size: 22px; padding: 4px 10px; }
+.remote-main { text-align: center; }
+.remote-status { font-weight: 700; font-size: 16px; }
+.remote-clock.urgent { color: var(--bad); }
+.screen-ok { color: #2e9e57; font-weight: 600; margin: 6px 0; }
+.remote-q { text-align: left; background: #0000000a; border-radius: 10px; padding: 10px 12px; margin: 8px 0; }
+.remote-qtext { font-weight: 600; }
+.remote-answer { margin-top: 6px; }
+.remote-code { font-size: 18px; margin: 8px 0; }
+.remote-code strong { font-size: 32px; letter-spacing: 3px; }
+.remote-controls { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
+.remote-small { display: flex; gap: 10px; }
+.remote-small button { flex: 1; min-height: 48px; font-size: 17px; }
+.remote-next { width: 100%; min-height: 64px; font-size: 22px; }
+.bubbles { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.bubble { background: #eef1f6; color: var(--ink); padding: 5px 11px; border-radius: 999px; font-size: 14px; font-weight: 600; border: 2px solid transparent; }
+.bubble.no { background: #e4e6ea; color: #555; }
+.bubble.yes { background: #2e9e57; color: #fff; }
+.remote-players:has(.bubble:nth-child(21)) .bubble { font-size: 12px; padding: 3px 8px; }
+@media (orientation: landscape) and (max-height: 600px) {
+  body:not(.tv) main:has(.remote-main) { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: start; }
+  body:not(.tv) main:has(.remote-main) > header { grid-column: 1 / -1; }
+  body:not(.tv) main:has(.remote-main) > .remote-players { grid-column: 2; grid-row: 2 / span 2; }
+}
+body.view-dark .screen-panel, body.view-dark .screen-gear { background: #1f2533; color: var(--ink); }
+body.view-dark .bubble:not(.yes) { background: #2b3346; color: var(--ink); }
+body.view-contrast .bubble.yes { background: #006b2d; }
+body.view-contrast .bubble:not(.yes) { background: #fff; color: #000; border-color: #000; }

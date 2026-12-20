@@ -1,12 +1,12 @@
-import { configured, auth, r, get, set, update, onValue, onAuthStateChanged, signInAnonymously, serverNow } from './fb.js?v=20261220b';
-import { difficulty, list, ranking, formatNumber, localQuestion, langName, ui, roundName } from './logic.js?v=20261220b';
-import { h, mount, toast, notConfigured, podium, podiumAnnounce, confetti, scoreboard, countdown, startTicker, reviewList } from './ui.js?v=20261220b';
-import { setupIdle } from './idle.js?v=20261220b';
-import { applyTheme } from './themes.js?v=20261220b';
-import { imageBox } from './images.js?v=20261220b';
-import { aaButton } from './a11y.js?v=20261220b';
-import { installSlot } from './pwa.js?v=20261220b';
-import { setupUpdate, maybeUpdate } from './update.js?v=20261220b';
+import { configured, auth, r, get, set, update, onValue, onAuthStateChanged, signInAnonymously, serverNow } from './fb.js?v=20261220c';
+import { difficulty, list, ranking, formatNumber, localQuestion, langName, ui, roundName, normAnswer } from './logic.js?v=20261220c';
+import { h, mount, toast, notConfigured, podium, podiumAnnounce, confetti, scoreboard, countdown, startTicker, reviewList } from './ui.js?v=20261220c';
+import { setupIdle } from './idle.js?v=20261220c';
+import { applyTheme } from './themes.js?v=20261220c';
+import { imageBox } from './images.js?v=20261220c';
+import { aaButton } from './a11y.js?v=20261220c';
+import { installSlot } from './pwa.js?v=20261220c';
+import { setupUpdate, maybeUpdate } from './update.js?v=20261220c';
 
 const app = document.getElementById('app');
 let uid = null;
@@ -72,7 +72,10 @@ else {
     if (!u) { signInAnonymously(auth).catch(e => mount(app, h('div', { class: 'card warn' }, 'Kan niet verbinden / Cannot connect: ' + e.message))); return; }
     uid = u.uid;
     const saved = JSON.parse(localStorage.getItem('player_' + uid) || 'null');
-    const urlCode = new URLSearchParams(location.search).get('code');
+    const params = new URLSearchParams(location.search);
+    const urlCode = params.get('code');
+    // Scanned the 🔁 QR code of the quizmaster: continue as that player on this phone.
+    if (urlCode && params.get('terug')) { history.replaceState(null, '', location.pathname); claimFromQr(urlCode.toUpperCase(), params.get('terug')); return; }
     if (saved && (!urlCode || urlCode.toUpperCase() === saved.code)) join(saved.code, saved.name, true);
     else showJoin(urlCode || '');
   });
@@ -123,6 +126,18 @@ async function join(c, name, rejoin) {
     showJoin('');
     return toast(T().kicked, 'err');
   }
+  // Every name only once (capitals, spaces and accents don't matter). The same name again is only possible
+  // when the quizmaster opened the "door" for it with 🔁 Opnieuw koppelen.
+  if (!rejoin) {
+    const ps = (await get(r(`games/${c}/players`))).val() || {};
+    const n = normAnswer(name);
+    const other = n ? Object.keys(ps).find(u => u !== uid && normAnswer(ps[u]?.name) === n) : null;
+    if (other) {
+      const rc = (await get(r(`games/${c}/reclaim`))).val();
+      if (rc && rc.uid === other && !rc.claimedBy && Number(rc.until) > serverNow()) return claim(c, ps[other].name);
+      return toast(T().nameTaken, 'err');
+    }
+  }
   try {
     await set(r(`games/${c}/players/${uid}`), { name });
   } catch (e) { return toast(e.message, 'err'); }
@@ -142,7 +157,7 @@ async function join(c, name, rejoin) {
     }
     // Only redraw when something this player sees changed (keeps the keyboard open while others answer).
     const st = game.state || {};
-    const sig = JSON.stringify([lang, game.title, st, game.current, game.reveal, game.scores, game.final, game.review, game.podiumStep, game.theme, game.jokers, game.test,
+    const sig = JSON.stringify([lang, game.title, st, game.current, game.reveal, game.scores, game.final, game.review, game.podiumStep, game.theme, game.jokers, game.test, !!game.pause,
       st.phase === 'lobby' ? game.players : game.players?.[uid], game.answers?.[st.key]?.[uid]]);
     if (sig === lastSig) return;
     lastSig = sig;
@@ -153,6 +168,34 @@ async function join(c, name, rejoin) {
     lastStep = step;
     render();
   });
+}
+
+// Take over a player whose phone dropped out. The quizmaster's phone moves the name, score and joker to this phone.
+async function claim(c, name) {
+  const t = T();
+  try { await set(r(`games/${c}/reclaim/claimedBy`), uid); } catch { showJoin(c, name); return toast(t.claimClosed, 'err'); }
+  mount(app, h('div', { class: 'card center' }, logo(64, 'brand-hero-logo'), h('p', {}, t.reclaiming)));
+  let done = false;
+  const stop = onValue(r(`games/${c}/players/${uid}`), snap => {
+    if (done || !snap.exists()) return;
+    done = true;
+    setTimeout(() => stop(), 0);
+    join(c, snap.val().name, true);
+    toast(t.welcomeBack.replace('{name}', snap.val().name));
+  });
+  setTimeout(() => { if (!done) { done = true; stop(); showJoin(c, name); toast(t.claimClosed, 'err'); } }, 20000);
+}
+
+async function claimFromQr(c, oldUid) {
+  try {
+    const [rc, ps] = await Promise.all([get(r(`games/${c}/reclaim`)), get(r(`games/${c}/players`))]);
+    const rv = rc.val();
+    const p = (ps.val() || {})[oldUid];
+    if (oldUid === uid && p) return join(c, p.name, true);
+    if (rv && rv.uid === oldUid && !rv.claimedBy && Number(rv.until) > serverNow() && p) return claim(c, p.name);
+  } catch { /* fall through */ }
+  showJoin(c);
+  toast(T().claimClosed, 'err');
 }
 
 async function playJoker() {
@@ -235,7 +278,9 @@ function render() {
   const head = h('header', { class: 'top' }, h('h1', {}, logo(26), ' ', game.title, game.test ? h('span', { class: 'test-badge' }, t.test) : null),
     h('div', { class: 'top-actions' }, langSelect(), aaButton(h, uiLang()), h('span', { class: 'chip' }, me()), h('button', { class: 'ghost small', onclick: leave }, t.leave)));
   let body;
-  if (st.phase === 'lobby') {
+  if (game.pause) {
+    body = h('div', { class: 'card center pause-card' }, h('div', { class: 'pause-icon' }, '⏸️'), h('h2', {}, t.paused), h('p', { class: 'muted' }, t.pausedSub));
+  } else if (st.phase === 'lobby') {
     body = h('div', { class: 'card center' },
       h('h2', {}, `${t.hi} ${me()}! 👋`),
       h('p', {}, t.waitStart),
@@ -254,7 +299,7 @@ function render() {
         h('h3', {}, t.jokerTitle),
         used === st.r ? h('p', { class: 'joker-active' }, t.jokerActive)
           : used !== undefined ? h('p', { class: 'muted' }, t.jokerUsed.replace('{n}', used + 1))
-            : [h('p', {}, t.jokerExplain), h('button', { class: 'big joker-btn', onclick: playJoker }, t.jokerPlay)],
+            : st.closed ? null : [h('p', {}, t.jokerExplain), h('button', { class: 'big joker-btn', onclick: playJoker }, t.jokerPlay)],
         h('p', { class: 'muted small' }, jk.length ? `${t.jokersPlayed} ${jk.map(n => '🃏 ' + n).join(', ')}` : t.jokerNone)) : null,
       h('p', { class: 'muted' }, t.waitRound));
   } else if ((st.phase === 'question' || st.phase === 'locked' || st.phase === 'judge' || st.phase === 'reveal') && game.current) {
@@ -331,7 +376,7 @@ function render() {
       q.type === 'estimate' && !locked ? h('p', { class: 'muted center rule' }, '🎯 ', t.estimateRule) : null,
       !locked ? h('p', { class: 'muted center' }, has ? t.received : t.choose) : null,
       st.phase === 'judge' ? h('p', { class: 'judging center' }, t.judging) : null,
-      locked && st.phase !== 'reveal' && st.phase !== 'judge' ? h('p', { class: 'timeup center' }, t.timeUp) : null,
+      locked && st.phase !== 'reveal' && st.phase !== 'judge' && !st.closed ? h('p', { class: 'timeup center' }, t.timeUp) : null,
       revealBox);
   } else if (st.phase === 'roundEnd') {
     body = h('div', { class: 'card center' },
