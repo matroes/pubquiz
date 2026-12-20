@@ -666,3 +666,6 @@ body.view-contrast .bubble:not(.yes) { background: #fff; color: #000; border-col
 .list-foot .player-link { background: #ffffff1f; border: 1px solid #ffffff55; color: #fff; }
 body.view-dark .screen-bar { background: #1f2533; }
 body.view-contrast .screen-bar { border: 3px solid #000; }
+.answer-hint { font-size: 15px; color: var(--muted); margin: 10px 4px; }
+.answer-hint.got { color: #1f7a45; font-weight: 600; }
+body.view-dark .answer-hint.got { color: #6fdc9a; }

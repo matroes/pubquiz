@@ -326,3 +326,5 @@ Je kunt ook eerst de quiz op je telefoon starten en daarna in de wachtkamer het 
 **Nieuwe databaseregels.** Versie 8 heeft nieuwe regels nodig: plak `database.rules.json` in Firebase bij Realtime Database → Rules en klik op Publish.
 
 **Versie 8.5.** Op Mijn quizzen staat bovenaan de balk **📺 Gebruik dit apparaat als groot scherm**. Klik je erop, dan gaat het scherm meteen naar volledig scherm. Is dat weg (Esc of herladen), gebruik dan "⛶ Volledig scherm" op het QR-scherm of in het ⚙️-paneel. Quiz ontvangen en back-up terugzetten staan samen in één kaart, en onderaan staan de installeerknop en de knop naar het spelersscherm.
+
+**Kleine update na 8.5.** Op de tv en het grote scherm staat niet meer hoeveel spelers al hebben geantwoord; dat zie alleen jij (op je telefoon of zonder tv-modus). Spelers zien bij elke vraag dat één tik genoeg is en dat ze kunnen wisselen zolang de vraag loopt.

@@ -1,26 +1,26 @@
 import {
   configured, auth, r, get, set, update, remove, onValue, onAuthStateChanged, loginWithGoogle, signOut, signInAnonymously, serverTimestamp, serverNow,
-} from './fb.js?v=20261220d';
+} from './fb.js?v=20261220e';
 import {
   DIFFICULTIES, TYPES, SCORE_WHEN, SCORE_WHO, difficulty, newQuestion, changeType, list, cleanQuiz,
   validateQuiz, publicQuestion, answerLabel, answerKey, questionPoints, totals, ranking, parseImport, makePrompt, openAccepted, normAnswer,
   LANGUAGES, langName, translationStatus, TIMER_MODES, questionSeconds, isExact, roundName, AUTO_NEXT_SECONDS, revealData, buildReview, roundMax, roundSpread, validTr, makeTranslatePrompt, translationItems, applyTranslations, ui, formatNumber,
   quizMinutes, roundMinutes, fmtMinutes, makeCheckPrompt, applyCheck,
-} from './logic.js?v=20261220d';
-import { openPreview } from './preview.js?v=20261220d';
-import { h, mount, toast, notConfigured, podium, podiumAnnounce, confetti, lanternUid, revealOrder, scoreboard, diffBadge, countdown, startTicker, reviewList } from './ui.js?v=20261220d';
-import { THEMES, CUSTOM, resolveTheme, applyTheme, themeLabel } from './themes.js?v=20261220d';
-import { play, preview, SOUND_NAMES, setSound, soundOn } from './sounds.js?v=20261220d';
-import { setupIdle } from './idle.js?v=20261220d';
-import { deviceInfo } from './device.js?v=20261220d';
+} from './logic.js?v=20261220e';
+import { openPreview } from './preview.js?v=20261220e';
+import { h, mount, toast, notConfigured, podium, podiumAnnounce, confetti, lanternUid, revealOrder, scoreboard, diffBadge, countdown, startTicker, reviewList } from './ui.js?v=20261220e';
+import { THEMES, CUSTOM, resolveTheme, applyTheme, themeLabel } from './themes.js?v=20261220e';
+import { play, preview, SOUND_NAMES, setSound, soundOn } from './sounds.js?v=20261220e';
+import { setupIdle } from './idle.js?v=20261220e';
+import { deviceInfo } from './device.js?v=20261220e';
 import {
   MB, imageBox, compress, readImage, saveUpload, deleteImages, orphanImages, quizzesUsage, addRefs, dropRefs, syncRefs, usedBytes, quizImages, quizImageBytes, fmtBytes, DEFAULT_LIMIT, AVG, DAY_DOWNLOAD,
-} from './images.js?v=20261220d';
-import qrcode from './qrcode.js?v=20261220d';
-import { tr, portalLang, startAutoTranslate, langSwitch } from './i18n.js?v=20261220d';
-import { aaButton } from './a11y.js?v=20261220d';
-import { installSlot } from './pwa.js?v=20261220d';
-import { setupUpdate, maybeUpdate, quietFor } from './update.js?v=20261220d';
+} from './images.js?v=20261220e';
+import qrcode from './qrcode.js?v=20261220e';
+import { tr, portalLang, startAutoTranslate, langSwitch } from './i18n.js?v=20261220e';
+import { aaButton } from './a11y.js?v=20261220e';
+import { installSlot } from './pwa.js?v=20261220e';
+import { setupUpdate, maybeUpdate, quietFor } from './update.js?v=20261220e';
 
 startAutoTranslate();
 // A running quiz always stays connected (timers and test players run here). Otherwise: disconnect after 10 idle minutes.
@@ -2201,8 +2201,8 @@ function renderGame() {
         ? h('div', {},
           st.phase === 'question' && st.duration && st.startedAt ? countdown(st.startedAt + st.duration * 1000, 'sec') : null,
           st.phase === 'locked' && !st.closed ? h('p', { class: 'timeup' }, '⏰ De tijd is om! De antwoorden staan op slot.') : null,
-          answered && answered >= playerCount() && st.phase === 'question' ? h('p', { class: 'all-answered' }, '✅ Iedereen heeft geantwoord!') : null,
-          h('p', { class: 'answered' }, `${answered} van ${playerCount()} spelers hebben geantwoord`),
+          answered && answered >= playerCount() && st.phase === 'question' ? h('p', { class: 'all-answered host-only' }, '✅ Iedereen heeft geantwoord!') : null,
+          h('p', { class: 'answered host-only' }, `${answered} van ${playerCount()} spelers hebben geantwoord`),
           h('button', { class: 'big', 'data-primary': '', onclick: q.type === 'open' ? goJudge : revealAnswer }, q.type === 'open' ? '🧐 Antwoorden nakijken' : 'Toon het antwoord'))
         : h('div', {},
           h('div', { class: 'reveal' }, h('div', { class: 'muted' }, 'Het juiste antwoord'), h('div', { class: 'big-answer', 'data-notr': '' }, answerLabel(q, q.answer, playQuiz.baseLang))),

@@ -1,12 +1,12 @@
-import { configured, auth, r, get, set, update, onValue, onAuthStateChanged, signInAnonymously, serverNow } from './fb.js?v=20261220d';
-import { difficulty, list, ranking, formatNumber, localQuestion, langName, ui, roundName, normAnswer } from './logic.js?v=20261220d';
-import { h, mount, toast, notConfigured, podium, podiumAnnounce, confetti, scoreboard, countdown, startTicker, reviewList } from './ui.js?v=20261220d';
-import { setupIdle } from './idle.js?v=20261220d';
-import { applyTheme } from './themes.js?v=20261220d';
-import { imageBox } from './images.js?v=20261220d';
-import { aaButton } from './a11y.js?v=20261220d';
-import { installSlot } from './pwa.js?v=20261220d';
-import { setupUpdate, maybeUpdate } from './update.js?v=20261220d';
+import { configured, auth, r, get, set, update, onValue, onAuthStateChanged, signInAnonymously, serverNow } from './fb.js?v=20261220e';
+import { difficulty, list, ranking, formatNumber, localQuestion, langName, ui, roundName, normAnswer } from './logic.js?v=20261220e';
+import { h, mount, toast, notConfigured, podium, podiumAnnounce, confetti, scoreboard, countdown, startTicker, reviewList } from './ui.js?v=20261220e';
+import { setupIdle } from './idle.js?v=20261220e';
+import { applyTheme } from './themes.js?v=20261220e';
+import { imageBox } from './images.js?v=20261220e';
+import { aaButton } from './a11y.js?v=20261220e';
+import { installSlot } from './pwa.js?v=20261220e';
+import { setupUpdate, maybeUpdate } from './update.js?v=20261220e';
 
 const app = document.getElementById('app');
 let uid = null;
@@ -374,7 +374,7 @@ function render() {
       deadline && !locked ? countdown(deadline, t.secondsLeft) : null,
       answerUi,
       q.type === 'estimate' && !locked ? h('p', { class: 'muted center rule' }, '🎯 ', t.estimateRule) : null,
-      !locked ? h('p', { class: 'muted center' }, has ? t.received : t.choose) : null,
+      !locked ? h('p', { class: 'center answer-hint' + (has ? ' got' : '') }, has ? t.received : (q.type === 'mc' || q.type === 'tf' ? t.choose : t.chooseType)) : null,
       st.phase === 'judge' ? h('p', { class: 'judging center' }, t.judging) : null,
       locked && st.phase !== 'reveal' && st.phase !== 'judge' && !st.closed ? h('p', { class: 'timeup center' }, t.timeUp) : null,
       revealBox);

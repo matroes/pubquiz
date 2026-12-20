@@ -471,7 +471,7 @@ const UI = {
   nl: {
     join: 'Doe mee!', code: 'Code van de quiz', name: 'Jouw naam', namePh: 'Jouw naam', go: 'Meedoen', lang: 'Taal',
     leave: 'Verlaten', hi: 'Hoi', waitStart: 'Je doet mee. Wacht tot de quizmaster begint…', round: 'Ronde', pts: 'pnt',
-    received: '✓ Antwoord ontvangen. Je mag het nog wijzigen tot het antwoord getoond wordt.', choose: 'Kies je antwoord',
+    received: '✓ Je antwoord is binnen. Je hoeft niets meer te doen. Zolang de vraag loopt, mag je nog wisselen.', choose: '👆 Tik op je antwoord. Dat is genoeg: je hoeft niets te bevestigen. Zolang de vraag loopt, mag je nog wisselen.', chooseType: '✍️ Typ je antwoord en tik op Verstuur. Zolang de vraag loopt, mag je het nog wijzigen.',
     true: '✔ Waar', false: '✘ Niet waar', estimatePh: 'Jouw schatting', estimateIn: 'Jouw schatting in', unitHint: '✏️ Vul alleen het getal in. Het antwoord is in:', idle: '💤 Verbinding gepauzeerd na 10 minuten zonder activiteit. Tik hier om verder te gaan.', openPh: 'Typ je antwoord', judging: '🧐 De quizmaster kijkt de antwoorden na…', zoom: 'Tik op de afbeelding om te vergroten', youAnswer: 'Jouw antwoord:', send: 'Verstuur', change: 'Wijzig',
     good: 'Goed!', bad: 'Helaas…', correct: 'Het juiste antwoord', yousaid: 'Jij zei', noAnswer: '(geen antwoord)',
     roundEnd: 'Einde van ronde', secret: 'De stand blijft geheim tot het einde 🤫', waitNext: 'Wacht op de volgende ronde…',
@@ -494,7 +494,7 @@ const UI = {
   en: {
     join: 'Join in!', code: 'Quiz code', name: 'Your name', namePh: 'Your name', go: 'Join', lang: 'Language',
     leave: 'Leave', hi: 'Hi', waitStart: "You're in. Wait for the quizmaster to start…", round: 'Round', pts: 'pts',
-    received: '✓ Answer received. You can still change it until the answer is shown.', choose: 'Choose your answer',
+    received: '✓ Your answer is in. Nothing else to do. While the question is running, you can still change it.', choose: '👆 Tap your answer. That is all: no need to confirm. While the question is running, you can still change it.', chooseType: '✍️ Type your answer and tap Send. While the question is running, you can still change it.',
     true: '✔ True', false: '✘ False', estimatePh: 'Your estimate', estimateIn: 'Your estimate in', unitHint: '✏️ Only type the number. The answer is in:', idle: '💤 Connection paused after 10 minutes without activity. Tap here to continue.', openPh: 'Type your answer', judging: '🧐 The quizmaster is checking the answers…', zoom: 'Tap the image to enlarge', youAnswer: 'Your answer:', send: 'Send', change: 'Change',
     good: 'Correct!', bad: 'Too bad…', correct: 'The correct answer', yousaid: 'You said', noAnswer: '(no answer)',
     roundEnd: 'End of round', secret: 'The scores stay secret until the end 🤫', waitNext: 'Waiting for the next round…',
