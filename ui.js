@@ -1,4 +1,4 @@
-import { list, localQuestion, ui, roundName } from './logic.js?v=20261220a';
+import { list, localQuestion, ui, roundName } from './logic.js?v=20261220b';
 // Small DOM helpers. All user text goes in via text nodes, never as HTML.
 export function h(tag, attrs = {}, ...children) {
   const el = document.createElement(tag);

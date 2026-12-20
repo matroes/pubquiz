@@ -290,9 +290,15 @@ Belangrijk: zet bij een nieuwe versie altijd álle bestanden uit de zip op GitHu
 
 ## Het startscherm (versie 7.5)
 
-Klik je bij een quiz op **▶ Spelen**, dan zie je het startscherm met twee tabbladen:
+Klik je bij een quiz op **▶ Spelen**, dan zie je het startscherm. De beheerder ziet twee tabbladen; andere quizmasters zien alleen het eerste, met rechtsboven de knop **👁️ Voorbeeld bekijken**.
 
 - **🎉 Echt spelen**: hier kies je met tegels wanneer spelers de score zien, welke score ze zien en hoe de tijd per vraag werkt. Onder de tegels staat steeds de uitleg van wat je gekozen hebt. Bij "⚙️ Extra's" zet je met schuifknoppen de joker, het tonen van wie het dichtst bij zat en de geluiden aan of uit. De algemene tips staan ingeklapt onder "💡 Tips voor de avond". Onderin het scherm staat altijd de knop **Quiz openen voor spelers**, met een korte samenvatting van je keuzes.
-- **🧪 Eerst oefenen**: het Voorbeeld en de proefmodus. De proefronde gebruikt de keuzes van het tabblad Echt spelen.
+- **🧪 Eerst oefenen** (alleen voor de beheerder): het Voorbeeld en de proefmodus. De proefronde gebruikt de keuzes van het tabblad Echt spelen.
+
+Kies je bij "Wanneer zien spelers de score?" voor **Alleen aan het einde**, dan wordt "Welke score zien ze?" grijs, want die keuze doet dan niets.
+
+**Na afloop** ziet iedereen in het overzicht per vraag wie het goed had, ongeacht je keuzes. Jij kunt tijdens de quiz altijd stiekem de stand bekijken.
+
+**Het podium** onthul je met "Volgende ▶" in deze volgorde: eerst de rode lantaarn (de laatste plaats), dan in één keer alle andere plaatsen behalve de top 3, en dan plaats 3, 2 en 1.
 
 Je keuzes worden per quiz onthouden. De volgende keer dat je dezelfde quiz speelt, staan ze al goed.

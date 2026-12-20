@@ -27,6 +27,13 @@ const EN = {
   '🥁 Onthullen': '🥁 Reveal', 'Volgende ▶': 'Next ▶', '⏩ Alles tonen': '⏩ Show all', 'Geluid aan/uit': 'Sound on/off',
   '🎧 Geluiden testen': '🎧 Test sounds', '🔔 Nieuwe vraag': '🔔 New question', '⏱ Laatste 5 seconden': '⏱ Last 5 seconds', '⏰ Tijd om': "⏰ Time's up",
   '🥁 Antwoord': '🥁 Answer', '🎵 Einde ronde': '🎵 End of round', '🏮 Rode lantaarn': '🏮 Red lantern', '🥉 Podiumplek': '🥉 Podium place', '🏆 Winnaar': '🏆 Winner',
+  // mini update after 7.5
+  "Spelers zien pas bij het podium hoe ze ervoor staan. Na afloop zien ze per vraag wie het goed had.": "Players only see how they are doing at the podium. Afterwards they see per question who got it right.",
+  "Ze zien alleen hun eigen score, niet die van anderen.": "They only see their own score, not that of others.",
+  "Ze zien de hele stand.": "They see the full standings.",
+  "Aan het einde ziet iedereen het podium en per vraag wie het goed had.": "At the end everyone sees the podium and per question who got it right.",
+  "Jij kunt tijdens de quiz altijd stiekem de stand bekijken.": "During the quiz you can always secretly check the standings.",
+  "Niet nodig bij \"Alleen aan het einde\"": "Not needed with \"Only at the end\"",
   // v7.5
   "Spannend, veel tussenstanden": "Exciting, lots of standings",
   "Het klassieke pubquizgevoel": "The classic pub quiz feeling",

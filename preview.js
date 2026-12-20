@@ -1,9 +1,9 @@
 // v6: preview mode. Walk through a quiz as the tv and a player's phone show it, without starting a game.
 // Nothing is saved or logged: answers on the phone only live in this window.
-import { h } from './ui.js?v=20261220a';
-import { list, difficulty, publicQuestion, localQuestion, revealData, answerLabel, ui, langName, roundName, roundMax, normAnswer, openAccepted, formatNumber } from './logic.js?v=20261220a';
-import { imageBox } from './images.js?v=20261220a';
-import { tr } from './i18n.js?v=20261220a';
+import { h } from './ui.js?v=20261220b';
+import { list, difficulty, publicQuestion, localQuestion, revealData, answerLabel, ui, langName, roundName, roundMax, normAnswer, openAccepted, formatNumber } from './logic.js?v=20261220b';
+import { imageBox } from './images.js?v=20261220b';
+import { tr } from './i18n.js?v=20261220b';
 
 function parseNum(raw) {
   let x = String(raw || '').trim().replace(/[^0-9.,-]/g, '');

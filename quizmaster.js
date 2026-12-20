@@ -1,26 +1,26 @@
 import {
   configured, auth, r, get, set, update, remove, onValue, onAuthStateChanged, loginWithGoogle, signOut, serverTimestamp, serverNow,
-} from './fb.js?v=20261220a';
+} from './fb.js?v=20261220b';
 import {
   DIFFICULTIES, TYPES, SCORE_WHEN, SCORE_WHO, difficulty, newQuestion, changeType, list, cleanQuiz,
   validateQuiz, publicQuestion, answerLabel, answerKey, questionPoints, totals, ranking, parseImport, makePrompt, openAccepted, normAnswer,
   LANGUAGES, langName, translationStatus, TIMER_MODES, questionSeconds, isExact, roundName, AUTO_NEXT_SECONDS, revealData, buildReview, roundMax, roundSpread, validTr, makeTranslatePrompt, translationItems, applyTranslations, ui, formatNumber,
   quizMinutes, roundMinutes, fmtMinutes, makeCheckPrompt, applyCheck,
-} from './logic.js?v=20261220a';
-import { openPreview } from './preview.js?v=20261220a';
-import { h, mount, toast, notConfigured, podium, podiumAnnounce, confetti, lanternUid, revealOrder, scoreboard, diffBadge, countdown, startTicker, reviewList } from './ui.js?v=20261220a';
-import { THEMES, CUSTOM, resolveTheme, applyTheme, themeLabel } from './themes.js?v=20261220a';
-import { play, preview, SOUND_NAMES, setSound, soundOn } from './sounds.js?v=20261220a';
-import { setupIdle } from './idle.js?v=20261220a';
-import { deviceInfo } from './device.js?v=20261220a';
+} from './logic.js?v=20261220b';
+import { openPreview } from './preview.js?v=20261220b';
+import { h, mount, toast, notConfigured, podium, podiumAnnounce, confetti, lanternUid, revealOrder, scoreboard, diffBadge, countdown, startTicker, reviewList } from './ui.js?v=20261220b';
+import { THEMES, CUSTOM, resolveTheme, applyTheme, themeLabel } from './themes.js?v=20261220b';
+import { play, preview, SOUND_NAMES, setSound, soundOn } from './sounds.js?v=20261220b';
+import { setupIdle } from './idle.js?v=20261220b';
+import { deviceInfo } from './device.js?v=20261220b';
 import {
   MB, imageBox, compress, readImage, saveUpload, deleteImages, orphanImages, quizzesUsage, addRefs, dropRefs, syncRefs, usedBytes, quizImages, quizImageBytes, fmtBytes, DEFAULT_LIMIT, AVG, DAY_DOWNLOAD,
-} from './images.js?v=20261220a';
-import qrcode from './qrcode.js?v=20261220a';
-import { tr, portalLang, startAutoTranslate, langSwitch } from './i18n.js?v=20261220a';
-import { aaButton } from './a11y.js?v=20261220a';
-import { installSlot } from './pwa.js?v=20261220a';
-import { setupUpdate, maybeUpdate, quietFor } from './update.js?v=20261220a';
+} from './images.js?v=20261220b';
+import qrcode from './qrcode.js?v=20261220b';
+import { tr, portalLang, startAutoTranslate, langSwitch } from './i18n.js?v=20261220b';
+import { aaButton } from './a11y.js?v=20261220b';
+import { installSlot } from './pwa.js?v=20261220b';
+import { setupUpdate, maybeUpdate, quietFor } from './update.js?v=20261220b';
 
 startAutoTranslate();
 // A running quiz always stays connected (timers and test players run here). Otherwise: disconnect after 10 idle minutes.
@@ -1045,11 +1045,11 @@ function openSuggest(ri) {
 const WHEN_TILES = [
   { key: 'question', icon: '⚡', label: 'Na elke vraag', sub: 'Spannend, veel tussenstanden', text: 'Na elk antwoord zien spelers de score.' },
   { key: 'round', icon: '🔁', label: 'Na elke ronde', sub: 'Het klassieke pubquizgevoel', text: 'Aan het einde van elke ronde zien spelers de score.' },
-  { key: 'end', icon: '🤫', label: 'Alleen aan het einde', sub: 'Tot het podium geheim', text: 'Spelers zien pas bij het podium hoe ze ervoor staan.' },
+  { key: 'end', icon: '🤫', label: 'Alleen aan het einde', sub: 'Tot het podium geheim', text: 'Spelers zien pas bij het podium hoe ze ervoor staan. Na afloop zien ze per vraag wie het goed had.' },
 ];
 const WHO_TILES = [
-  { key: 'own', label: 'Alleen hun eigen score', sub: 'Niemand weet hoe de rest ervoor staat', text: 'Iedereen ziet alleen zijn eigen score.' },
-  { key: 'all', label: 'De hele stand', sub: 'Iedereen ziet de ranglijst', text: 'Iedereen ziet de hele stand.' },
+  { key: 'own', label: 'Alleen hun eigen score', sub: 'Niemand weet hoe de rest ervoor staat', text: 'Ze zien alleen hun eigen score, niet die van anderen.' },
+  { key: 'all', label: 'De hele stand', sub: 'Iedereen ziet de ranglijst', text: 'Ze zien de hele stand.' },
 ];
 const TIMER_TILES = [
   { key: 'off', icon: '🙋', label: 'Geen timer', sub: 'Jij bepaalt het tempo', text: 'Je klikt zelf door naar het antwoord en de volgende vraag. Handig als je tussendoor wilt praten of uitleggen.' },
@@ -1059,9 +1059,9 @@ const TIMER_TILES = [
 const DEFAULT_SETTINGS = { scoreWhen: 'round', scoreWho: 'all', timer: { mode: 'off', seconds: 30 }, showClosest: true, sounds: true, joker: false };
 let playSettings = {}; // users/uid/playSettings: the last choices per quiz
 
-function tiles(items, value, onPick, cls = '') {
-  return h('div', { class: 'tiles ' + cls, role: 'radiogroup' }, items.map(o =>
-    h('button', { type: 'button', class: 'tile' + (value === o.key ? ' on' : ''), role: 'radio', 'aria-checked': value === o.key ? 'true' : 'false', onclick: () => onPick(o.key) },
+function tiles(items, value, onPick, cls = '', off = false) {
+  return h('div', { class: 'tiles ' + cls + (off ? ' off' : ''), role: 'radiogroup', 'aria-disabled': off ? 'true' : null }, items.map(o =>
+    h('button', { type: 'button', class: 'tile' + (value === o.key && !off ? ' on' : ''), role: 'radio', disabled: off ? true : null, 'aria-checked': value === o.key ? 'true' : 'false', onclick: () => onPick(o.key) },
       o.icon ? h('span', { class: 'tile-ic' }, o.icon) : null, h('b', {}, o.label), h('span', { class: 'tile-sub' }, o.sub))));
 }
 function switchRow(icon, label, sub, on, onToggle, extra = null) {
@@ -1071,6 +1071,8 @@ function switchRow(icon, label, sub, on, onToggle, extra = null) {
 }
 
 function showStart(id, tab = 'play') {
+  // The test mode with bots is only for the owner (to check that everything works); others have the preview.
+  if (!isAdmin) tab = 'play';
   currentView = 'start';
   const quiz = cleanQuiz(quizzes[id] || {});
   const problems = validateQuiz(quiz);
@@ -1089,16 +1091,19 @@ function showStart(id, tab = 'play') {
     const when = WHEN_TILES.find(o => o.key === settings.scoreWhen) || WHEN_TILES[1];
     const who = WHO_TILES.find(o => o.key === settings.scoreWho) || WHO_TILES[1];
     const timer = TIMER_TILES.find(o => o.key === settings.timer.mode) || TIMER_TILES[0];
-    const summary = [when.label, who.label, timer.key === 'off' ? timer.label : `${timer.label} (${settings.timer.seconds} sec)`,
+    const atEnd = settings.scoreWhen === 'end';
+    const summary = [when.label, atEnd ? null : who.label, timer.key === 'off' ? timer.label : `${timer.label} (${settings.timer.seconds} sec)`,
       settings.joker ? '🃏 Joker' : null, settings.sounds ? '🔊 Geluid' : '🔇 Geen geluid'].filter(Boolean);
     const playTab = [
       h('div', { class: 'set-card' },
         h('h3', {}, '🏆 ', h('span', {}, 'Wanneer zien spelers de score?')),
         tiles(WHEN_TILES, settings.scoreWhen, k => set({ scoreWhen: k })),
         h('h3', {}, '👀 ', h('span', {}, 'Welke score zien ze?')),
-        tiles(WHO_TILES, settings.scoreWho, k => set({ scoreWho: k }), 'two'),
-        h('div', { class: 'explain-now' }, h('span', {}, when.text), ' ', h('span', {}, who.text), ' ',
-          h('span', {}, 'Aan het einde ziet iedereen altijd het podium. Jij kunt tijdens de quiz altijd stiekem de stand bekijken.'))),
+        tiles(WHO_TILES, settings.scoreWho, k => set({ scoreWho: k }), 'two', atEnd),
+        atEnd ? h('p', { class: 'muted tiles-off-note' }, 'Niet nodig bij "Alleen aan het einde"') : null,
+        h('div', { class: 'explain-now' }, h('span', {}, when.text), ' ',
+          atEnd ? null : [h('span', {}, who.text), ' ', h('span', {}, 'Aan het einde ziet iedereen het podium en per vraag wie het goed had.'), ' '],
+          h('span', {}, 'Jij kunt tijdens de quiz altijd stiekem de stand bekijken.'))),
       h('div', { class: 'set-card' },
         h('h3', {}, '⏱️ ', h('span', {}, 'Tijd per vraag')),
         tiles(TIMER_TILES, settings.timer.mode, k => set({ timer: { ...settings.timer, mode: k } })),
@@ -1138,7 +1143,7 @@ function showStart(id, tab = 'play') {
       h('div', { class: 'set-card' },
         h('h3', {}, '🧪 ', h('span', {}, 'Proefmodus')),
         h('p', { class: 'muted' }, 'Speel de quiz eerst zelf door met nep-spelers die vanzelf antwoorden. Zo zie je hoe alles werkt, tot en met het podium en de rode lantaarn. Een proefronde telt niet mee in het logboek. Je kunt ook zelf meedoen met je telefoon.'),
-        h('p', { class: 'muted' }, 'De proefronde gebruikt de keuzes van het tabblad "Echt spelen".'),
+        h('p', {}, h('strong', {}, 'De proefronde gebruikt de keuzes van het tabblad "Echt spelen".')),
         h('div', { class: 'row wrap' },
           h('label', { class: 'inline' }, 'Aantal testspelers: ',
             h('input', { type: 'number', min: 1, max: 20, value: testCount, class: 'points', oninput: e => { testCount = Math.min(20, Math.max(1, Number(e.target.value) || 6)); } })),
@@ -1151,10 +1156,11 @@ function showStart(id, tab = 'play') {
         h('div', { class: 'muted' }, 'Klaar om te spelen'),
         h('h2', { 'data-notr': '' }, `▶ ${quiz.title}`),
         h('div', { class: 'muted' }, quiz.rounds.map((rd, i) => h('span', {}, i ? ' · ' : '', roundName(rd.title) ? [h('span', {}, `Ronde ${i + 1}:`), ' ', h('span', { 'data-notr': '' }, `${rd.title} (${rd.questions.length})`)] : h('span', {}, `Ronde ${i + 1} (${rd.questions.length})`))),
-          quizMinutes(quiz) ? h('span', { class: 'dur' }, ` · ⏱️ ${fmtMinutes(quizMinutes(quiz), portalLang)}`) : null)),
+          quizMinutes(quiz) ? h('span', { class: 'dur' }, ` · ⏱️ ${fmtMinutes(quizMinutes(quiz), portalLang)}`) : null),
+        isAdmin ? null : h('button', { class: 'ghost small start-preview', disabled: hasQuestions ? null : true, title: tr('De quiz bekijken zoals de tv en een speler hem zien, zonder spel'), onclick: () => openPreview(quiz) }, '👁️ Voorbeeld bekijken')),
       problems.length ? h('div', { class: 'warn start-warn' }, h('strong', {}, 'Nog even nakijken:'), h('ul', {}, problems.map(p => h('li', {}, p)))) : null,
       imageEstimate(quiz),
-      h('div', { class: 'seg', role: 'tablist' },
+      !isAdmin ? null : h('div', { class: 'seg', role: 'tablist' },
         h('button', { type: 'button', role: 'tab', class: tab === 'play' ? 'on' : '', 'aria-selected': tab === 'play' ? 'true' : 'false', onclick: () => { tab = 'play'; draw(); } }, '🎉 Echt spelen'),
         h('button', { type: 'button', role: 'tab', class: tab === 'practice' ? 'on' : '', 'aria-selected': tab === 'practice' ? 'true' : 'false', onclick: () => { tab = 'practice'; draw(); } }, '🧪 Eerst oefenen')),
       tab === 'play' ? playTab : practiceTab);
@@ -1543,6 +1549,9 @@ async function removePlayer(u, name) {
   await update(r(`games/${gameCode}`), { [`players/${u}`]: null, [`jokers/${u}`]: null, [`kicked/${u}`]: true });
 }
 
+// First the red lantern, then everyone except the top 3 in one go, then places 3, 2 and 1.
+const nextPodiumStep = (shown, n) => (shown >= 1 && shown < n - 3 ? n - 3 : shown + 1);
+
 async function setPodiumStep(step) {
   await gameUpdate({ podiumStep: step });
 }
@@ -1727,9 +1736,9 @@ function renderGame() {
       done && rows[0] ? h('div', { class: 'announce winner', 'data-notr': '' }, PT().winner.replace('{name}', rows.filter(x => x.rank === 1).map(x => x.name).join(' & '))) : null,
       podium(rows, null, PT(), shown),
       !done ? h('div', { class: 'row center-row' },
-        h('button', { class: 'big', 'data-primary': '', onclick: () => setPodiumStep(shown + 1) }, shown === 0 ? '🥁 Onthullen' : 'Volgende ▶'),
+        h('button', { class: 'big', 'data-primary': '', onclick: () => setPodiumStep(nextPodiumStep(shown, rows.length)) }, shown === 0 ? '🥁 Onthullen' : 'Volgende ▶'),
         h('button', { class: 'ghost small host-only', onclick: () => setPodiumStep(rows.length) }, '⏩ Alles tonen')) : null,
-      done && game.review ? reviewList(game.review, { lang: playQuiz.baseLang, t: PT(), players: players(), showNames: game.settings.scoreWho === 'all', structure: s }) : null);
+      done && game.review ? reviewList(game.review, { lang: playQuiz.baseLang, t: PT(), players: players(), showNames: true, structure: s }) : null);
   }
   mount(app, header(tvBtn, endBtn), body, whoBox, st.phase !== 'lobby' && st.phase !== 'final' ? peekBox : null,
     !tvMode && st.phase !== 'final' ? h('p', { class: 'muted center kbd-tip' }, 'Tip: druk op de spatiebalk om door te gaan.') : null);

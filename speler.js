@@ -1,12 +1,12 @@
-import { configured, auth, r, get, set, update, onValue, onAuthStateChanged, signInAnonymously, serverNow } from './fb.js?v=20261220a';
-import { difficulty, list, ranking, formatNumber, localQuestion, langName, ui, roundName } from './logic.js?v=20261220a';
-import { h, mount, toast, notConfigured, podium, podiumAnnounce, confetti, scoreboard, countdown, startTicker, reviewList } from './ui.js?v=20261220a';
-import { setupIdle } from './idle.js?v=20261220a';
-import { applyTheme } from './themes.js?v=20261220a';
-import { imageBox } from './images.js?v=20261220a';
-import { aaButton } from './a11y.js?v=20261220a';
-import { installSlot } from './pwa.js?v=20261220a';
-import { setupUpdate, maybeUpdate } from './update.js?v=20261220a';
+import { configured, auth, r, get, set, update, onValue, onAuthStateChanged, signInAnonymously, serverNow } from './fb.js?v=20261220b';
+import { difficulty, list, ranking, formatNumber, localQuestion, langName, ui, roundName } from './logic.js?v=20261220b';
+import { h, mount, toast, notConfigured, podium, podiumAnnounce, confetti, scoreboard, countdown, startTicker, reviewList } from './ui.js?v=20261220b';
+import { setupIdle } from './idle.js?v=20261220b';
+import { applyTheme } from './themes.js?v=20261220b';
+import { imageBox } from './images.js?v=20261220b';
+import { aaButton } from './a11y.js?v=20261220b';
+import { installSlot } from './pwa.js?v=20261220b';
+import { setupUpdate, maybeUpdate } from './update.js?v=20261220b';
 
 const app = document.getElementById('app');
 let uid = null;
@@ -346,7 +346,7 @@ function render() {
       done ? null : h('p', { class: 'muted' }, t.watchScreen),
       done ? null : podiumAnnounce(rows, shown, t),
       podium(rows, uid, t, shown),
-      done && game.review ? reviewList(game.review, { lang, myUid: uid, answers: game.answers, players: game.players, showNames: game.settings.scoreWho === 'all', t, structure: game.structure }) : null);
+      done && game.review ? reviewList(game.review, { lang, myUid: uid, answers: game.answers, players: game.players, showNames: true, t, structure: game.structure }) : null);
   } else {
     body = h('div', { class: 'card center' }, h('p', {}, t.waiting));
   }

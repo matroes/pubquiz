@@ -574,3 +574,8 @@ body.view-contrast:not(.tv) .switch.on { background: #00663b; }
 body.view-contrast:not(.tv) .switch.on::after { background: #fff; }
 body.view-contrast:not(.tv) .set-card { border: 3px solid #000; box-shadow: 0 0 0 2px #fff; }
 body.view-contrast:not(.tv) .start-bar { background: #000; border: 2px solid #fff; }
+/* mini update: greyed-out tiles that do not apply, preview button for quizmasters */
+.tiles.off { opacity: .45; }
+.tiles.off .tile { cursor: not-allowed; }
+.tiles-off-note { margin: 6px 0 0; font-size: 13px; }
+.start-head .start-preview { margin-top: 8px; background: #ffffff22; color: #fff; }
