@@ -1,26 +1,26 @@
 import {
   configured, auth, r, get, set, update, remove, onValue, onAuthStateChanged, loginWithGoogle, signOut, signInAnonymously, serverTimestamp, serverNow,
-} from './fb.js?v=20261220f';
+} from './fb.js?v=20261220g';
 import {
   DIFFICULTIES, TYPES, SCORE_WHEN, SCORE_WHO, difficulty, newQuestion, changeType, list, cleanQuiz,
   validateQuiz, publicQuestion, answerLabel, answerKey, questionPoints, totals, ranking, parseImport, makePrompt, openAccepted, normAnswer,
   LANGUAGES, langName, translationStatus, TIMER_MODES, questionSeconds, isExact, roundName, AUTO_NEXT_SECONDS, revealData, buildReview, roundMax, roundSpread, validTr, makeTranslatePrompt, translationItems, applyTranslations, ui, formatNumber,
   quizMinutes, roundMinutes, fmtMinutes, makeCheckPrompt, applyCheck,
-} from './logic.js?v=20261220f';
-import { openPreview } from './preview.js?v=20261220f';
-import { h, mount, toast, notConfigured, podium, podiumAnnounce, confetti, lanternUid, revealOrder, scoreboard, diffBadge, countdown, startTicker, reviewList } from './ui.js?v=20261220f';
-import { THEMES, CUSTOM, resolveTheme, applyTheme, themeLabel } from './themes.js?v=20261220f';
-import { play, preview, SOUND_NAMES, setSound, soundOn } from './sounds.js?v=20261220f';
-import { setupIdle } from './idle.js?v=20261220f';
-import { deviceInfo } from './device.js?v=20261220f';
+} from './logic.js?v=20261220g';
+import { openPreview } from './preview.js?v=20261220g';
+import { h, mount, toast, notConfigured, podium, podiumAnnounce, confetti, lanternUid, revealOrder, scoreboard, diffBadge, countdown, startTicker, reviewList } from './ui.js?v=20261220g';
+import { THEMES, CUSTOM, resolveTheme, applyTheme, themeLabel } from './themes.js?v=20261220g';
+import { play, preview, SOUND_NAMES, setSound, soundOn } from './sounds.js?v=20261220g';
+import { setupIdle } from './idle.js?v=20261220g';
+import { deviceInfo } from './device.js?v=20261220g';
 import {
   MB, imageBox, compress, readImage, saveUpload, deleteImages, orphanImages, quizzesUsage, addRefs, dropRefs, syncRefs, usedBytes, quizImages, quizImageBytes, fmtBytes, DEFAULT_LIMIT, AVG, DAY_DOWNLOAD,
-} from './images.js?v=20261220f';
-import qrcode from './qrcode.js?v=20261220f';
-import { tr, portalLang, startAutoTranslate, langSwitch } from './i18n.js?v=20261220f';
-import { aaButton } from './a11y.js?v=20261220f';
-import { installSlot } from './pwa.js?v=20261220f';
-import { setupUpdate, maybeUpdate, quietFor } from './update.js?v=20261220f';
+} from './images.js?v=20261220g';
+import qrcode from './qrcode.js?v=20261220g';
+import { tr, portalLang, startAutoTranslate, langSwitch } from './i18n.js?v=20261220g';
+import { aaButton } from './a11y.js?v=20261220g';
+import { installSlot } from './pwa.js?v=20261220g';
+import { setupUpdate, maybeUpdate, quietFor } from './update.js?v=20261220g';
 
 startAutoTranslate();
 // A running quiz always stays connected (timers and test players run here). Otherwise: disconnect after 10 idle minutes.
@@ -1543,6 +1543,9 @@ async function revealAnswer() {
 
 // ---------- Back: one step back. A question that was closed never opens again (everyone may have seen the answer). ----------
 const lastQ = ri => playQuiz.rounds[ri].questions.length - 1;
+// Secret standings: there is nothing to show at the end of a round, so the quiz skips that screen.
+const skipRoundEnd = () => game.settings.scoreWhen === 'end';
+const afterRoundLabel = r => (r + 1 >= (game.structure || []).length ? '🏆 Naar de uitslag' : `Naar ronde ${r + 2}`);
 function showRevealOf(ri, qi) {
   const q = playQuiz.rounds[ri].questions[qi];
   return gameUpdate({ state: { phase: 'reveal', r: ri, q: qi, key: answerKey(ri, qi), closed: true }, current: publicQuestion(q), ...revealUpdate(ri, qi) });
@@ -1564,7 +1567,7 @@ async function goBack() {
   if (!canGoBack()) return;
   const st = game.state;
   clearTimers();
-  if (st.phase === 'roundIntro') return showRoundEndOf(st.r - 1);
+  if (st.phase === 'roundIntro') return skipRoundEnd() ? showRevealOf(st.r - 1, lastQ(st.r - 1)) : showRoundEndOf(st.r - 1);
   if (st.phase === 'question' || st.phase === 'locked') {
     if (st.q > 0) return showRevealOf(st.r, st.q - 1);
     return gameUpdate({ state: { phase: 'roundIntro', r: st.r, q: 0, key: '', closed: true }, current: null, reveal: null });
@@ -1575,7 +1578,8 @@ async function goBack() {
     const n = list(game.final).length;
     const shown = game.podiumStep ?? n;
     if (shown > 0) return setPodiumStep(prevPodiumStep(shown, n));
-    return showRoundEndOf(playQuiz.rounds.length - 1);
+    const lr = playQuiz.rounds.length - 1;
+    return skipRoundEnd() ? showRevealOf(lr, lastQ(lr)) : showRoundEndOf(lr);
   }
 }
 
@@ -1610,7 +1614,7 @@ function primaryAction() {
   if (st.phase === 'roundIntro') return { label: `Start ronde ${st.r + 1}`, fn: () => goQuestion(st.r, 0) };
   if (st.phase === 'question' || st.phase === 'locked') return cur().type === 'open' ? { label: '🧐 Antwoorden nakijken', fn: goJudge } : { label: 'Toon het antwoord', fn: revealAnswer };
   if (st.phase === 'judge') return { label: 'Toon het antwoord', fn: revealAnswer };
-  if (st.phase === 'reveal') return { label: st.q + 1 < (s[st.r]?.count || 0) ? 'Volgende vraag →' : 'Einde van de ronde', fn: () => { autoPaused = false; return next(); } };
+  if (st.phase === 'reveal') return { label: st.q + 1 < (s[st.r]?.count || 0) ? 'Volgende vraag →' : skipRoundEnd() ? afterRoundLabel(st.r) : 'Einde van de ronde', fn: () => { autoPaused = false; return next(); } };
   if (st.phase === 'roundEnd') {
     const last = st.r + 1 >= s.length;
     return { label: last ? '🏆 Naar de uitslag' : `Start ronde ${st.r + 2}`, fn: nextRound };
@@ -1703,6 +1707,7 @@ function judgeList(q, answers, editable) {
 async function next() {
   const { r: ri, q: qi } = game.state;
   if (qi + 1 < playQuiz.rounds[ri].questions.length) return goQuestion(ri, qi + 1);
+  if (skipRoundEnd()) return nextRound();
   const upd = { state: { phase: 'roundEnd', r: ri, q: qi, key: '' }, current: null, reveal: null };
   if (game.settings.scoreWhen !== 'end') Object.assign(upd, publishScores(ri, qi, `Na ronde ${ri + 1}`));
   await gameUpdate(upd);
@@ -2167,6 +2172,7 @@ function renderGame() {
     const rs = s[st.r] || {};
     const jk = Object.entries(game.jokers || {}).filter(([u, ri]) => ri === st.r && players()[u]);
     body = h('div', { class: 'card center stage round-intro' },
+      st.r > 0 && skipRoundEnd() ? h('p', { class: 'round-done' }, `✅ Ronde ${st.r} is klaar`) : null,
       h('div', { class: 'muted' }, `Ronde ${st.r + 1} van ${s.length}`),
       h('h2', { class: 'round-title', 'data-notr': '' }, roundName(rs.title) || `Ronde ${st.r + 1}`),
       h('p', { class: 'round-meta' }, `${rs.count} vragen · maximaal ${rs.max ?? '?'} punten`),
@@ -2222,7 +2228,7 @@ function renderGame() {
               h('button', { class: 'ghost small', onclick: () => { autoPaused = true; clearTimeout(autoNextHandle); autoNextAt = 0; renderGame(); } }, '⏸ Wacht even'))
             : null,
           h('button', { class: 'big', 'data-primary': '', onclick: () => { autoPaused = false; next(); } },
-            st.q + 1 < s[st.r].count ? 'Volgende vraag →' : 'Einde van de ronde')));
+            st.q + 1 < s[st.r].count ? 'Volgende vraag →' : skipRoundEnd() ? afterRoundLabel(st.r) : 'Einde van de ronde')));
   } else if (st.phase === 'roundEnd') {
     const last = st.r + 1 >= s.length;
     body = h('div', { class: 'card center stage' },

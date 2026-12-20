@@ -669,3 +669,6 @@ body.view-contrast .screen-bar { border: 3px solid #000; }
 .answer-hint { font-size: 15px; color: var(--muted); margin: 10px 4px; }
 .answer-hint.got { color: #1f7a45; font-weight: 600; }
 body.view-dark .answer-hint.got { color: #6fdc9a; }
+
+/* mini update: round done line on the round screen */
+.round-done { margin: 0 0 6px; font-weight: 600; color: #16a34a; }

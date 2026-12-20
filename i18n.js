@@ -538,6 +538,7 @@ const EN = {
 };
 
 const PATTERNS = [
+  [/^Naar ronde (\d+)$/, 'To round $1'], [/^✅ Ronde (\d+) is klaar$/, '✅ Round $1 is done'],
   [/^(.+) verwijderen\? Deze speler kan dan niet meer meedoen met deze telefoon\.$/s, 'Remove $1? This player can then no longer play with this phone.'],
   [/^(.+) opnieuw koppelen\? Het spel pauzeert even\.$/s, 'Reconnect $1? The game pauses for a moment.'],
   [/^Laat (.+) deze QR-code scannen met de nieuwe telefoon\.$/s, 'Let $1 scan this QR code with the new phone.'],
