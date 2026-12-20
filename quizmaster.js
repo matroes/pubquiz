@@ -1,26 +1,26 @@
 import {
   configured, auth, r, get, set, update, remove, onValue, onAuthStateChanged, loginWithGoogle, signOut, signInAnonymously, serverTimestamp, serverNow,
-} from './fb.js?v=20261220c';
+} from './fb.js?v=20261220d';
 import {
   DIFFICULTIES, TYPES, SCORE_WHEN, SCORE_WHO, difficulty, newQuestion, changeType, list, cleanQuiz,
   validateQuiz, publicQuestion, answerLabel, answerKey, questionPoints, totals, ranking, parseImport, makePrompt, openAccepted, normAnswer,
   LANGUAGES, langName, translationStatus, TIMER_MODES, questionSeconds, isExact, roundName, AUTO_NEXT_SECONDS, revealData, buildReview, roundMax, roundSpread, validTr, makeTranslatePrompt, translationItems, applyTranslations, ui, formatNumber,
   quizMinutes, roundMinutes, fmtMinutes, makeCheckPrompt, applyCheck,
-} from './logic.js?v=20261220c';
-import { openPreview } from './preview.js?v=20261220c';
-import { h, mount, toast, notConfigured, podium, podiumAnnounce, confetti, lanternUid, revealOrder, scoreboard, diffBadge, countdown, startTicker, reviewList } from './ui.js?v=20261220c';
-import { THEMES, CUSTOM, resolveTheme, applyTheme, themeLabel } from './themes.js?v=20261220c';
-import { play, preview, SOUND_NAMES, setSound, soundOn } from './sounds.js?v=20261220c';
-import { setupIdle } from './idle.js?v=20261220c';
-import { deviceInfo } from './device.js?v=20261220c';
+} from './logic.js?v=20261220d';
+import { openPreview } from './preview.js?v=20261220d';
+import { h, mount, toast, notConfigured, podium, podiumAnnounce, confetti, lanternUid, revealOrder, scoreboard, diffBadge, countdown, startTicker, reviewList } from './ui.js?v=20261220d';
+import { THEMES, CUSTOM, resolveTheme, applyTheme, themeLabel } from './themes.js?v=20261220d';
+import { play, preview, SOUND_NAMES, setSound, soundOn } from './sounds.js?v=20261220d';
+import { setupIdle } from './idle.js?v=20261220d';
+import { deviceInfo } from './device.js?v=20261220d';
 import {
   MB, imageBox, compress, readImage, saveUpload, deleteImages, orphanImages, quizzesUsage, addRefs, dropRefs, syncRefs, usedBytes, quizImages, quizImageBytes, fmtBytes, DEFAULT_LIMIT, AVG, DAY_DOWNLOAD,
-} from './images.js?v=20261220c';
-import qrcode from './qrcode.js?v=20261220c';
-import { tr, portalLang, startAutoTranslate, langSwitch } from './i18n.js?v=20261220c';
-import { aaButton } from './a11y.js?v=20261220c';
-import { installSlot } from './pwa.js?v=20261220c';
-import { setupUpdate, maybeUpdate, quietFor } from './update.js?v=20261220c';
+} from './images.js?v=20261220d';
+import qrcode from './qrcode.js?v=20261220d';
+import { tr, portalLang, startAutoTranslate, langSwitch } from './i18n.js?v=20261220d';
+import { aaButton } from './a11y.js?v=20261220d';
+import { installSlot } from './pwa.js?v=20261220d';
+import { setupUpdate, maybeUpdate, quietFor } from './update.js?v=20261220d';
 
 startAutoTranslate();
 // A running quiz always stays connected (timers and test players run here). Otherwise: disconnect after 10 idle minutes.
@@ -100,7 +100,9 @@ let pairedScreen = null; // on the phone: { id, screen } of a connected big scre
 const pairUrl = id => new URL(`./quizmaster.html?koppel=${id}`, location.href).href;
 const randomId = n => Array.from({ length: n }, () => CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)]).join('');
 
+const goFullscreen = () => { try { if (!document.fullscreenElement) document.documentElement.requestFullscreen?.()?.catch?.(() => {}); } catch { /* not allowed */ } };
 function enterScreenMode() {
+  goFullscreen(); // the click allows it; no address bar on the big screen
   sessionStorage.setItem('screenMode', '1');
   screenMode = true;
   if (user && !user.isAnonymous) startScreen();
@@ -158,6 +160,7 @@ async function showPairScreen() {
   mount(app, h('header', { class: 'top' },
     h('h1', { class: 'brand' }, h('img', { class: 'brand-logo', src: 'icons/logo-128.png', width: 30, height: 30, alt: '' }), h('span', { 'data-notr': '' }, 'Mr Pubquiz')),
     h('div', { class: 'top-actions' }, aaButton(h, portalLang), langSwitch(h, () => location.reload()),
+      h('button', { class: 'ghost small keep-tv', onclick: goFullscreen }, '⛶ Volledig scherm'),
       h('button', { class: 'ghost small', onclick: exitScreenMode }, '✕ Stoppen als groot scherm'))),
   h('div', { class: 'card center stage pair-card' },
     h('h2', {}, '📺 Groot scherm'),
@@ -511,7 +514,7 @@ function showLogin() {
 const screenCard = () => h('div', { class: 'card center screen-entry' },
   h('h3', {}, '📺 Groot scherm'),
   h('p', { class: 'muted' }, 'Laat de quiz op deze laptop of tv zien en bedien hem met je telefoon. Je logt hier niet in: je scant een QR-code met je telefoon.'),
-  h('button', { class: 'ghost', onclick: enterScreenMode }, '📺 Gebruik dit scherm als groot scherm'));
+  h('button', { class: 'ghost', onclick: enterScreenMode }, '📺 Gebruik dit apparaat als groot scherm'));
 
 // Back to the player screen (the app opens there).
 const playerLink = () => h('div', { class: 'qm-entry' }, h('a', { class: 'player-link', href: './index.html' }, '← Naar het spelersscherm (meedoen met een code)'));
@@ -542,6 +545,9 @@ function showList() {
         h('button', { onclick: () => showStart(id) }, '▶ Spelen')));
   };
   mount(app, header(isAdmin ? h('a', { class: 'btn ghost small', href: './beheer.html' }, '⚙️ Beheer') : null),
+    h('div', { class: 'screen-bar' },
+      h('button', { class: 'screen-bar-btn', onclick: enterScreenMode }, '📺 Gebruik dit apparaat als groot scherm'),
+      h('p', {}, 'Laat de quiz op deze laptop of tv zien en bedien hem met je telefoon.')),
     pairedScreen ? h('div', { class: 'card paired-banner' }, h('strong', {}, '📺 Groot scherm gekoppeld.'), ' ', h('span', {}, 'Kies een quiz en tik op ▶ Spelen.'),
       h('button', { class: 'ghost small', onclick: () => { pairedScreen = null; showList(); } }, 'Ontkoppelen')) : null,
     h('div', { class: 'card' },
@@ -554,14 +560,11 @@ function showList() {
         : ids.length ? null : h('p', { class: 'muted' }, 'Je hebt nog geen quizzen. Maak er een met de knop hierboven.')),
     helpCard(!ids.length),
     imagesCard(),
-    receiveCard(),
-    h('div', { class: 'card' },
+    receiveCard(h('div', { class: 'backup-part' },
       h('h3', {}, 'Back-up terugzetten'),
       h('p', { class: 'muted' }, 'Heb je eerder een quiz als back-up opgeslagen? Kies het bestand om hem terug te zetten.'),
-      h('input', { type: 'file', accept: '.json,application/json', onchange: restoreBackup })),
-    installSlot(h, portalLang),
-    screenCard(),
-    playerLink());
+      h('input', { type: 'file', accept: '.json,application/json', onchange: restoreBackup }))),
+    h('div', { class: 'list-foot' }, installSlot(h, portalLang), playerLink()));
   maybeUpdate();
 }
 
@@ -602,9 +605,10 @@ function claudeHelp() {
 
 
 let receiveDraft = '';
-function receiveCard() {
+function receiveCard(extra = null) {
   const inp = h('input', { class: 'share-input', maxlength: 6, placeholder: 'DEELCODE', autocapitalize: 'characters', value: receiveDraft, oninput: e => { receiveDraft = e.target.value; } });
   return h('div', { class: 'card' },
+    h('h2', {}, '📦 Quiz ontvangen of terugzetten'),
     h('h3', {}, '📥 Quiz ontvangen'),
     h('p', { class: 'muted' }, 'Heeft iemand een quiz met je gedeeld? Vul de deelcode in, dan krijg je een eigen kopie die je kunt aanpassen.'),
     h('form', { class: 'row', onsubmit: async e => {
@@ -622,7 +626,8 @@ function receiveCard() {
         toast(`"${quiz.title}" staat nu bij je quizzen ✓`);
         inp.value = ''; receiveDraft = '';
       } catch (err) { toast('Ophalen mislukt: ' + err.message, 'err'); }
-    } }, inp, h('button', { type: 'submit' }, 'Ophalen')));
+    } }, inp, h('button', { type: 'submit' }, 'Ophalen')),
+    extra);
 }
 
 async function shareQuiz(id) {

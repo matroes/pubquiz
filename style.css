@@ -654,3 +654,15 @@ body.view-dark .screen-panel, body.view-dark .screen-gear { background: #1f2533;
 body.view-dark .bubble:not(.yes) { background: #2b3346; color: var(--ink); }
 body.view-contrast .bubble.yes { background: #006b2d; }
 body.view-contrast .bubble:not(.yes) { background: #fff; color: #000; border-color: #000; }
+
+/* ---------- v8.5: Mijn quizzen layout ---------- */
+.screen-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; background: #fff; border: 2px solid var(--accent); border-radius: 14px; padding: 10px 14px; margin-bottom: 14px; }
+.screen-bar p { margin: 0; color: var(--muted); font-size: 14px; flex: 1; min-width: 200px; }
+.screen-bar-btn { font-weight: 700; }
+.backup-part { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
+.list-foot { display: flex; flex-direction: column; align-items: center; gap: 14px; margin: 22px 0 8px; }
+.list-foot .install-slot, .list-foot .qm-entry { margin: 0; }
+.list-foot .install-btn, .list-foot .player-link { display: inline-block; min-width: 260px; text-align: center; padding: 10px 18px; border-radius: 10px; font-size: 15px; font-weight: 600; text-decoration: none; }
+.list-foot .player-link { background: #ffffff1f; border: 1px solid #ffffff55; color: #fff; }
+body.view-dark .screen-bar { background: #1f2533; }
+body.view-contrast .screen-bar { border: 3px solid #000; }

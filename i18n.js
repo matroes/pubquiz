@@ -28,6 +28,9 @@ const EN = {
   '🎧 Geluiden testen': '🎧 Test sounds', '🔔 Nieuwe vraag': '🔔 New question', '⏱ Laatste 5 seconden': '⏱ Last 5 seconds', '⏰ Tijd om': "⏰ Time's up",
   '🥁 Antwoord': '🥁 Answer', '🎵 Einde ronde': '🎵 End of round', '🏮 Rode lantaarn': '🏮 Red lantern', '🥉 Podiumplek': '🥉 Podium place', '🏆 Winnaar': '🏆 Winner',
   // v8
+  "📦 Quiz ontvangen of terugzetten": "📦 Receive or restore a quiz",
+  "📺 Gebruik dit apparaat als groot scherm": "📺 Use this device as the big screen",
+  "Laat de quiz op deze laptop of tv zien en bedien hem met je telefoon.": "Show the quiz on this laptop or tv and control it with your phone.",
   "Kan geen verbinding maken:": "Cannot connect:",
   "Wacht op je telefoon…": "Waiting for your phone…",
   "✕ Stoppen als groot scherm": "✕ Stop being the big screen",
@@ -45,7 +48,6 @@ const EN = {
   "Naar Mijn quizzen": "To My quizzes",
   "Groot scherm": "Big screen",
   "Laat de quiz op deze laptop of tv zien en bedien hem met je telefoon. Je logt hier niet in: je scant een QR-code met je telefoon.": "Show the quiz on this laptop or tv and control it with your phone. You don't log in here: you scan a QR code with your phone.",
-  "📺 Gebruik dit scherm als groot scherm": "📺 Use this screen as the big screen",
   "Kies een quiz en tik op ▶ Spelen.": "Pick a quiz and tap ▶ Play.",
   "Ontkoppelen": "Disconnect",
   "Eén scherm": "One screen",
