@@ -1,9 +1,9 @@
 // v6: preview mode. Walk through a quiz as the tv and a player's phone show it, without starting a game.
 // Nothing is saved or logged: answers on the phone only live in this window.
-import { h } from './ui.js?v=20261219e';
-import { list, difficulty, publicQuestion, localQuestion, revealData, answerLabel, ui, langName, roundName, roundMax, normAnswer, openAccepted, formatNumber } from './logic.js?v=20261219e';
-import { imageBox } from './images.js?v=20261219e';
-import { tr } from './i18n.js?v=20261219e';
+import { h } from './ui.js?v=20261220a';
+import { list, difficulty, publicQuestion, localQuestion, revealData, answerLabel, ui, langName, roundName, roundMax, normAnswer, openAccepted, formatNumber } from './logic.js?v=20261220a';
+import { imageBox } from './images.js?v=20261220a';
+import { tr } from './i18n.js?v=20261220a';
 
 function parseNum(raw) {
   let x = String(raw || '').trim().replace(/[^0-9.,-]/g, '');
@@ -167,9 +167,14 @@ export function openPreview(quiz, start = { r: 0, q: null }) {
         h('button', { class: 'ghost small pv-close', onclick: close }, '✕ Sluiten')),
       h('p', { class: 'muted pv-note' }, 'Alleen om te bekijken: er wordt niets opgeslagen en er start geen spel. Antwoord gerust op de telefoon om te zien wat spelers zien.'),
       h('div', { class: 'pv-panes' },
-        h('div', { class: 'pv-tv' }, h('div', { class: 'pv-label' }, '📺 Tv'), tvPane(st)),
+        h('div', { class: 'pv-tv' }, h('div', { class: 'pv-label' }, '📺 Tv'),
+          // The same header as during a real quiz: logo and name small in the corner.
+          h('div', { class: 'pv-head', 'data-notr': '' }, h('img', { src: 'icons/logo-128.png', width: 26, height: 26, alt: '' }), h('span', {}, 'Mr Pubquiz')),
+          tvPane(st)),
         h('div', { class: 'pv-phone-wrap' }, h('div', { class: 'pv-label' }, `📱 Telefoon van een speler`),
-          h('div', { class: 'pv-phone', 'data-notr': '' }, phonePane(st)))),
+          h('div', { class: 'pv-phone', 'data-notr': '' },
+            h('div', { class: 'pv-head' }, h('img', { src: 'icons/logo-128.png', width: 22, height: 22, alt: '' }), h('span', {}, quiz.title || 'Mr Pubquiz')),
+            phonePane(st)))),
       h('div', { class: 'pv-nav' },
         h('button', { class: 'ghost', disabled: idx === 0 ? true : null, onclick: () => go(idx - 1) }, '◀ Vorige'),
         h('span', { class: 'muted' }, h('span', {}, label), ` · ${idx + 1}/${steps.length}`),

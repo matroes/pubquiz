@@ -286,4 +286,13 @@ Belangrijk: zet bij een nieuwe versie altijd álle bestanden uit de zip op GitHu
 
 **Vergeten spellen.** Is er in een spel 24 uur niets gebeurd, dan wordt het vanzelf afgesloten (net als "Quiz afsluiten"). Dat gebeurt zodra de quizmaster de app opent, of zodra jij de beheerpagina opent. De quiz zelf en het logboek van gespeelde spellen blijven bewaard. Spelers die nog in zo'n spel zaten, zien dat de quiz is afgesloten.
 
-**Uitleg in de editor.** Onder de knoppen staat nu kort wat 👁️ Voorbeeld en 🔍 AI Quizcheck doen. Op het startscherm staat bij grijze knoppen dat je eerst de punten bij "Nog even nakijken" moet oplossen.
+**Uitleg in de editor.** Ga je met de muis over 👁️ Voorbeeld of 🔍 AI Quizcheck, dan zie je kort wat die knop doet. Op het startscherm staat bij grijze knoppen dat je eerst de punten bij "Nog even nakijken" moet oplossen. Een quiz delen doe je in Mijn quizzen met "🔗 Delen".
+
+## Het startscherm (versie 7.5)
+
+Klik je bij een quiz op **▶ Spelen**, dan zie je het startscherm met twee tabbladen:
+
+- **🎉 Echt spelen**: hier kies je met tegels wanneer spelers de score zien, welke score ze zien en hoe de tijd per vraag werkt. Onder de tegels staat steeds de uitleg van wat je gekozen hebt. Bij "⚙️ Extra's" zet je met schuifknoppen de joker, het tonen van wie het dichtst bij zat en de geluiden aan of uit. De algemene tips staan ingeklapt onder "💡 Tips voor de avond". Onderin het scherm staat altijd de knop **Quiz openen voor spelers**, met een korte samenvatting van je keuzes.
+- **🧪 Eerst oefenen**: het Voorbeeld en de proefmodus. De proefronde gebruikt de keuzes van het tabblad Echt spelen.
+
+Je keuzes worden per quiz onthouden. De volgende keer dat je dezelfde quiz speelt, staan ze al goed.

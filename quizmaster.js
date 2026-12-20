@@ -1,26 +1,26 @@
 import {
   configured, auth, r, get, set, update, remove, onValue, onAuthStateChanged, loginWithGoogle, signOut, serverTimestamp, serverNow,
-} from './fb.js?v=20261219e';
+} from './fb.js?v=20261220a';
 import {
   DIFFICULTIES, TYPES, SCORE_WHEN, SCORE_WHO, difficulty, newQuestion, changeType, list, cleanQuiz,
   validateQuiz, publicQuestion, answerLabel, answerKey, questionPoints, totals, ranking, parseImport, makePrompt, openAccepted, normAnswer,
   LANGUAGES, langName, translationStatus, TIMER_MODES, questionSeconds, isExact, roundName, AUTO_NEXT_SECONDS, revealData, buildReview, roundMax, roundSpread, validTr, makeTranslatePrompt, translationItems, applyTranslations, ui, formatNumber,
   quizMinutes, roundMinutes, fmtMinutes, makeCheckPrompt, applyCheck,
-} from './logic.js?v=20261219e';
-import { openPreview } from './preview.js?v=20261219e';
-import { h, mount, toast, notConfigured, podium, podiumAnnounce, confetti, lanternUid, revealOrder, scoreboard, diffBadge, countdown, startTicker, reviewList } from './ui.js?v=20261219e';
-import { THEMES, CUSTOM, resolveTheme, applyTheme, themeLabel } from './themes.js?v=20261219e';
-import { play, preview, SOUND_NAMES, setSound, soundOn } from './sounds.js?v=20261219e';
-import { setupIdle } from './idle.js?v=20261219e';
-import { deviceInfo } from './device.js?v=20261219e';
+} from './logic.js?v=20261220a';
+import { openPreview } from './preview.js?v=20261220a';
+import { h, mount, toast, notConfigured, podium, podiumAnnounce, confetti, lanternUid, revealOrder, scoreboard, diffBadge, countdown, startTicker, reviewList } from './ui.js?v=20261220a';
+import { THEMES, CUSTOM, resolveTheme, applyTheme, themeLabel } from './themes.js?v=20261220a';
+import { play, preview, SOUND_NAMES, setSound, soundOn } from './sounds.js?v=20261220a';
+import { setupIdle } from './idle.js?v=20261220a';
+import { deviceInfo } from './device.js?v=20261220a';
 import {
   MB, imageBox, compress, readImage, saveUpload, deleteImages, orphanImages, quizzesUsage, addRefs, dropRefs, syncRefs, usedBytes, quizImages, quizImageBytes, fmtBytes, DEFAULT_LIMIT, AVG, DAY_DOWNLOAD,
-} from './images.js?v=20261219e';
-import qrcode from './qrcode.js?v=20261219e';
-import { tr, portalLang, startAutoTranslate, langSwitch } from './i18n.js?v=20261219e';
-import { aaButton } from './a11y.js?v=20261219e';
-import { installSlot } from './pwa.js?v=20261219e';
-import { setupUpdate, maybeUpdate, quietFor } from './update.js?v=20261219e';
+} from './images.js?v=20261220a';
+import qrcode from './qrcode.js?v=20261220a';
+import { tr, portalLang, startAutoTranslate, langSwitch } from './i18n.js?v=20261220a';
+import { aaButton } from './a11y.js?v=20261220a';
+import { installSlot } from './pwa.js?v=20261220a';
+import { setupUpdate, maybeUpdate, quietFor } from './update.js?v=20261220a';
 
 startAutoTranslate();
 // A running quiz always stays connected (timers and test players run here). Otherwise: disconnect after 10 idle minutes.
@@ -116,6 +116,7 @@ function watchUploads(uid) {
   watch(`imageRefs/${uid}`, v => { myRefs = v || {}; });
   watch(`uploadRequests/${uid}`, v => { myRequest = v; });
   watch(`users/${uid}/favorites`, v => { favorites = v || {}; });
+  watch(`users/${uid}/playSettings`, v => { playSettings = v || {}; });
   // The owner has no limit, but sees how much of the 1 GB database all images together use.
   if (isAdmin) watch('imagesMeta', v => { allImagesBytes = Object.values(v || {}).reduce((n, m) => n + usedBytes(m), 0); });
 }
@@ -498,7 +499,7 @@ async function shareQuiz(id) {
         h('p', {}, 'Geef deze deelcode aan een andere quizmaster:'),
         h('div', { class: 'code' }, code),
         h('p', { class: 'muted' }, 'Die gaat naar de quizmasterpagina, logt in met Google en vult de code in bij "📥 Quiz ontvangen". Diegene krijgt een eigen kopie; jouw quiz blijft van jou.'),
-        h('p', { class: 'muted' }, 'Pas je de quiz later aan? Klik dan opnieuw op "Deel quiz", dan krijgt de code de nieuwste versie. Wie de quiz al had opgehaald, moet hem opnieuw ophalen.'),
+        h('p', { class: 'muted' }, 'Pas je de quiz later aan? Klik dan in Mijn quizzen opnieuw op "🔗 Delen", dan krijgt de code de nieuwste versie. Wie de quiz al had opgehaald, moet hem opnieuw ophalen.'),
         h('div', { class: 'row center-row' },
           h('button', { onclick: async () => { try { await navigator.clipboard.writeText(code); toast('Code gekopieerd ✓'); } catch { toast('Kopiëren lukte niet'); } } }, '📋 Kopieer code'),
           h('button', { class: 'ghost', onclick: close }, 'Sluiten'))));
@@ -578,13 +579,9 @@ function renderEditor() {
   mount(app, header(h('span', { id: 'savestatus', class: 'muted' }, 'Opgeslagen ✓')),
     h('div', { class: 'row wrap' },
       h('button', { class: 'ghost', onclick: async () => { await saveNow(); showList(); } }, '← Terug naar mijn quizzen'),
-      h('button', { class: 'ghost', onclick: () => shareQuiz(editId) }, '🔗 Deel quiz'),
       h('button', { class: 'ghost', title: tr('De quiz bekijken zoals de tv en een speler hem zien, zonder spel'), onclick: () => previewQuiz() }, '👁️ Voorbeeld'),
-      h('button', { class: 'ghost', onclick: openCheck }, '🔍 AI Quizcheck'),
+      h('button', { class: 'ghost', title: tr('Claude (AI) controleert of je vragen en antwoorden kloppen en duidelijk zijn. Je krijgt een gecheckte kopie; je origineel blijft hetzelfde.'), onclick: openCheck }, '🔍 AI Quizcheck'),
       h('button', { onclick: async () => { await saveNow(); showStart(editId); } }, '▶ Spelen')),
-    h('div', { class: 'btn-help muted' },
-      h('div', {}, h('strong', {}, '👁️ Voorbeeld:'), ' ', h('span', {}, 'bekijk je quiz zoals hij op de tv (quizmaster) én op de telefoon van een speler eruitziet. Er wordt niets opgeslagen.')),
-      h('div', {}, h('strong', {}, '🔍 AI Quizcheck:'), ' ', h('span', {}, 'Claude (AI) controleert of je vragen en antwoorden kloppen en duidelijk zijn. Je krijgt een gecheckte kopie; je origineel blijft hetzelfde.'))),
     h('div', { class: 'card' },
       h('label', {}, 'Naam van de quiz'),
       h('input', { class: 'title-input', value: edit.title, oninput: e => { edit.title = e.target.value; scheduleSave(); } }),
@@ -1044,62 +1041,126 @@ function openSuggest(ri) {
 
 // ---------------- Start a game ----------------
 
-function showStart(id) {
+// Tiles, switches and the explanation that goes with the current choice.
+const WHEN_TILES = [
+  { key: 'question', icon: '⚡', label: 'Na elke vraag', sub: 'Spannend, veel tussenstanden', text: 'Na elk antwoord zien spelers de score.' },
+  { key: 'round', icon: '🔁', label: 'Na elke ronde', sub: 'Het klassieke pubquizgevoel', text: 'Aan het einde van elke ronde zien spelers de score.' },
+  { key: 'end', icon: '🤫', label: 'Alleen aan het einde', sub: 'Tot het podium geheim', text: 'Spelers zien pas bij het podium hoe ze ervoor staan.' },
+];
+const WHO_TILES = [
+  { key: 'own', label: 'Alleen hun eigen score', sub: 'Niemand weet hoe de rest ervoor staat', text: 'Iedereen ziet alleen zijn eigen score.' },
+  { key: 'all', label: 'De hele stand', sub: 'Iedereen ziet de ranglijst', text: 'Iedereen ziet de hele stand.' },
+];
+const TIMER_TILES = [
+  { key: 'off', icon: '🙋', label: 'Geen timer', sub: 'Jij bepaalt het tempo', text: 'Je klikt zelf door naar het antwoord en de volgende vraag. Handig als je tussendoor wilt praten of uitleggen.' },
+  { key: 'lock', icon: '🔒', label: 'Timer, dan op slot', sub: 'Jij klikt zelf verder', text: 'Als de tijd om is, gaan de antwoorden op slot. Daarna klik jij zelf naar het antwoord.' },
+  { key: 'auto', icon: '⏩', label: 'Timer, vanzelf door', sub: 'De quiz loopt vanzelf', text: `Als de tijd om is, verschijnt het antwoord. Na ${AUTO_NEXT_SECONDS} seconden gaat de quiz vanzelf door. Aan het einde van elke ronde wacht de quiz altijd op jou.` },
+];
+const DEFAULT_SETTINGS = { scoreWhen: 'round', scoreWho: 'all', timer: { mode: 'off', seconds: 30 }, showClosest: true, sounds: true, joker: false };
+let playSettings = {}; // users/uid/playSettings: the last choices per quiz
+
+function tiles(items, value, onPick, cls = '') {
+  return h('div', { class: 'tiles ' + cls, role: 'radiogroup' }, items.map(o =>
+    h('button', { type: 'button', class: 'tile' + (value === o.key ? ' on' : ''), role: 'radio', 'aria-checked': value === o.key ? 'true' : 'false', onclick: () => onPick(o.key) },
+      o.icon ? h('span', { class: 'tile-ic' }, o.icon) : null, h('b', {}, o.label), h('span', { class: 'tile-sub' }, o.sub))));
+}
+function switchRow(icon, label, sub, on, onToggle, extra = null) {
+  return h('div', { class: 'sw-row' },
+    h('div', { class: 'sw-text' }, h('b', {}, icon, ' ', h('span', {}, label)), h('small', {}, sub), extra),
+    h('button', { type: 'button', class: 'switch' + (on ? ' on' : ''), role: 'switch', 'aria-checked': on ? 'true' : 'false', 'aria-label': tr(label), onclick: onToggle }));
+}
+
+function showStart(id, tab = 'play') {
   currentView = 'start';
   const quiz = cleanQuiz(quizzes[id] || {});
   const problems = validateQuiz(quiz);
   applyTheme(resolveTheme(quiz.theme));
-  const settings = { scoreWhen: 'round', scoreWho: 'all', timer: { mode: 'off', seconds: 30 }, showClosest: true, sounds: true, joker: false };
+  const saved = playSettings[id] || {};
+  const settings = { ...DEFAULT_SETTINGS, ...saved, timer: { ...DEFAULT_SETTINGS.timer, ...(saved.timer || {}) } };
   const spread = roundSpread(quiz);
   let testCount = 6;
-  const radios = (opts, key) => h('div', { class: 'radios' }, opts.map(o => h('label', { class: 'inline block' },
-    h('input', { type: 'radio', name: key, checked: settings[key] === o.key, onchange: () => { settings[key] = o.key; } }), ' ', o.label)));
-  mount(app, header(),
-    h('button', { class: 'ghost', onclick: showList }, '← Terug'),
-    h('div', { class: 'card' },
-      h('h2', {}, `▶ ${quiz.title}`),
-      h('p', { class: 'muted' }, quiz.rounds.map((rd, i) => h('span', {}, i ? ' · ' : '', roundName(rd.title) ? [h('span', {}, `Ronde ${i + 1}:`), ' ', h('span', { 'data-notr': '' }, `${rd.title} (${rd.questions.length})`)] : h('span', {}, `Ronde ${i + 1} (${rd.questions.length})`)))),
-      problems.length ? h('div', { class: 'warn' }, h('strong', {}, 'Nog even nakijken:'), h('ul', {}, problems.map(p => h('li', {}, p)))) : null,
-      h('h3', {}, 'Wanneer zien spelers de score?'), radios(SCORE_WHEN, 'scoreWhen'),
-      h('h3', {}, 'Welke score zien ze?'), radios(SCORE_WHO, 'scoreWho'),
-      h('h3', {}, '⏱ Tijd per vraag'),
-      h('div', { class: 'radios' }, TIMER_MODES.map(o => h('label', { class: 'inline block' },
-        h('input', { type: 'radio', name: 'timer', checked: settings.timer.mode === o.key, onchange: () => { settings.timer.mode = o.key; } }), ' ', o.label))),
-      h('label', { class: 'inline' }, 'Standaard aantal seconden per vraag: ',
-        h('input', { type: 'number', min: 5, max: 600, class: 'points', value: 30, oninput: e => { settings.timer.seconds = Math.max(5, Number(e.target.value) || 30); } })),
-      h('p', { class: 'muted' }, `Een vraag met een eigen tijd (⏱ in de editor) gebruikt die tijd. Bij "vanzelf door" blijft het antwoord ${AUTO_NEXT_SECONDS} seconden in beeld. Aan het einde van elke ronde wacht de quiz altijd op jou.`),
-      h('h3', {}, '🃏 Joker'),
-      h('label', { class: 'inline block' },
-        h('input', { type: 'checkbox', onchange: e => { settings.joker = e.target.checked; } }), ' Spelen met een joker'),
-      h('p', { class: 'muted' }, 'Elke speler krijgt één joker per quiz. Voor het begin van een ronde kiest een speler op zijn telefoon of hij hem inzet: dan tellen zijn punten in die ronde dubbel. Op het rondescherm en op de tv zie je wie zijn joker heeft ingezet.'),
-      spread ? h('p', { class: 'warn-inline' }, `⚠️ Je rondes verschillen veel in punten (van ${spread.min} tot ${spread.max}). Met een joker is een grote ronde dan veel meer waard. Spelers zien op het rondescherm hoeveel punten er te verdienen zijn.`) : null,
-      h('h3', {}, '📺 Op de tv'),
-      h('label', { class: 'inline block' },
-        h('input', { type: 'checkbox', checked: true, onchange: e => { settings.showClosest = e.target.checked; } }),
-        ' Bij schattingsvragen op de tv laten zien wie het dichtst bij zat'),
-      h('label', { class: 'inline block' },
-        h('input', { type: 'checkbox', checked: true, onchange: e => { settings.sounds = e.target.checked; } }),
-        ' 🔊 Geluiden (via de laptop of tv; tijdens de quiz zet je ze aan of uit met 🔊)'),
-      h('details', { class: 'sound-test' }, h('summary', {}, '🎧 Geluiden testen'),
-        h('div', { class: 'row wrap' }, SOUND_NAMES.map(n => h('button', { class: 'ghost small', onclick: () => preview(n) }, SOUND_LABELS[n])))),
-      h('p', { class: 'muted' }, `🎨 Thema: ${themeLabel(quiz.theme, portalLang)}. Kies een ander thema in de editor.`),
-      imageEstimate(quiz),
-      h('p', { class: 'muted' }, 'Hoeveel spelers een vraag goed hadden, zie je in tv-modus nooit. Dat houdt het spannend. Zonder tv-modus zie jij het wel.'),
-      h('p', { class: 'muted' }, 'Aan het einde ziet iedereen altijd het podium. Jij kunt tijdens de quiz altijd stiekem de stand bekijken.'),
-      h('p', { class: 'muted' }, 'Na het openen krijg je een code en een QR-code. Zet dat scherm op de tv of laat het zien, dan kunnen spelers meedoen.'),
-      h('p', { class: 'tv-hint' }, '📺 Tip: speel op de tv voor de beste sfeer. Sluit je laptop aan met een HDMI-kabel of cast het tabblad, en klik tijdens de quiz op "📺 Tv-modus".'),
-      h('button', { class: 'big', disabled: problems.length ? true : null, onclick: () => startGame(quiz, settings, id) }, 'Quiz openen voor spelers'),
-      problems.length ? h('p', { class: 'warn-inline' }, '⚠️ Eerst de punten bij "Nog even nakijken" hierboven oplossen.') : null,
-      h('div', { class: 'test-box' },
-        h('h3', {}, '👁️ Voorbeeld of 🧪 proefmodus?'),
-        h('p', { class: 'muted' }, 'Voorbeeld: snel door je vragen bladeren zoals ze op de tv (quizmaster) én op de telefoon van een speler eruitzien. Er start geen spel en er wordt niets opgeslagen. Proefmodus: een echt spel met testspelers, met scores, podium en rode lantaarn.'),
-        h('button', { class: 'ghost', disabled: quiz.rounds.some(rd => rd.questions.length) ? null : true, onclick: () => openPreview(quiz) }, '👁️ Voorbeeld bekijken'),
-        h('h3', {}, '🧪 Proefmodus'),
+  const remember = () => { playSettings[id] = JSON.parse(JSON.stringify(settings)); update(r(`users/${user.uid}/playSettings`), { [id]: playSettings[id] }).catch(() => {}); };
+  const set = patch => { Object.assign(settings, patch); remember(); draw(); };
+  const hasQuestions = quiz.rounds.some(rd => rd.questions.length);
+  const fixFirst = problems.length ? h('p', { class: 'warn-inline' }, '⚠️ Eerst de punten bij "Nog even nakijken" hierboven oplossen.') : null;
+
+  const draw = () => {
+    const y = window.scrollY;
+    const when = WHEN_TILES.find(o => o.key === settings.scoreWhen) || WHEN_TILES[1];
+    const who = WHO_TILES.find(o => o.key === settings.scoreWho) || WHO_TILES[1];
+    const timer = TIMER_TILES.find(o => o.key === settings.timer.mode) || TIMER_TILES[0];
+    const summary = [when.label, who.label, timer.key === 'off' ? timer.label : `${timer.label} (${settings.timer.seconds} sec)`,
+      settings.joker ? '🃏 Joker' : null, settings.sounds ? '🔊 Geluid' : '🔇 Geen geluid'].filter(Boolean);
+    const playTab = [
+      h('div', { class: 'set-card' },
+        h('h3', {}, '🏆 ', h('span', {}, 'Wanneer zien spelers de score?')),
+        tiles(WHEN_TILES, settings.scoreWhen, k => set({ scoreWhen: k })),
+        h('h3', {}, '👀 ', h('span', {}, 'Welke score zien ze?')),
+        tiles(WHO_TILES, settings.scoreWho, k => set({ scoreWho: k }), 'two'),
+        h('div', { class: 'explain-now' }, h('span', {}, when.text), ' ', h('span', {}, who.text), ' ',
+          h('span', {}, 'Aan het einde ziet iedereen altijd het podium. Jij kunt tijdens de quiz altijd stiekem de stand bekijken.'))),
+      h('div', { class: 'set-card' },
+        h('h3', {}, '⏱️ ', h('span', {}, 'Tijd per vraag')),
+        tiles(TIMER_TILES, settings.timer.mode, k => set({ timer: { ...settings.timer, mode: k } })),
+        settings.timer.mode !== 'off' ? h('label', { class: 'inline sec-row' }, 'Standaard aantal seconden per vraag: ',
+          h('input', { type: 'number', min: 5, max: 600, class: 'points', value: settings.timer.seconds,
+            onchange: e => set({ timer: { ...settings.timer, seconds: Math.min(600, Math.max(5, Number(e.target.value) || 30)) } }) })) : null,
+        h('div', { class: 'explain-now' }, h('span', {}, timer.text),
+          settings.timer.mode !== 'off' ? [' ', h('span', {}, 'Een vraag met een eigen tijd (⏱ in de editor) gebruikt die tijd.')] : null)),
+      h('div', { class: 'set-card' },
+        h('h3', {}, '⚙️ ', h('span', {}, "Extra's")),
+        switchRow('🃏', 'Spelen met een joker', 'Elke speler krijgt één joker per quiz. Voor het begin van een ronde kiest een speler op zijn telefoon of hij hem inzet: dan tellen zijn punten in die ronde dubbel. Op het rondescherm en op de tv zie je wie zijn joker heeft ingezet.',
+          settings.joker, () => set({ joker: !settings.joker }),
+          settings.joker && spread ? h('p', { class: 'warn-inline' }, `⚠️ Je rondes verschillen veel in punten (van ${spread.min} tot ${spread.max}). Met een joker is een grote ronde dan veel meer waard. Spelers zien op het rondescherm hoeveel punten er te verdienen zijn.`) : null),
+        switchRow('📺', 'Dichtstbij tonen bij schatvragen', 'Bij schattingsvragen op de tv laten zien wie het dichtst bij zat.', settings.showClosest, () => set({ showClosest: !settings.showClosest })),
+        switchRow('🔊', 'Geluiden', 'Via de laptop of tv. Tijdens de quiz zet je ze aan of uit met 🔊.', settings.sounds, () => set({ sounds: !settings.sounds }),
+          h('details', { class: 'sound-test' }, h('summary', {}, '🎧 Geluiden testen'),
+            h('div', { class: 'row wrap' }, SOUND_NAMES.map(n => h('button', { type: 'button', class: 'ghost small', onclick: () => preview(n) }, SOUND_LABELS[n])))))),
+      h('details', { class: 'set-card tips' },
+        h('summary', {}, '💡 ', h('span', {}, 'Tips voor de avond'), ' ', h('span', { class: 'muted' }, '(QR-code, tv, stand bekijken)')),
+        h('ul', { class: 'tips-list' },
+          h('li', {}, 'Na het openen krijg je een code en een QR-code. Zet dat scherm op de tv of laat het zien, dan kunnen spelers meedoen.'),
+          h('li', {}, '📺 Tip: speel op de tv voor de beste sfeer. Sluit je laptop aan met een HDMI-kabel of cast het tabblad, en klik tijdens de quiz op "📺 Tv-modus".'),
+          h('li', {}, 'Hoeveel spelers een vraag goed hadden, zie je in tv-modus nooit. Dat houdt het spannend. Zonder tv-modus zie jij het wel.'),
+          h('li', {}, 'Aan het einde ziet iedereen altijd het podium. Jij kunt tijdens de quiz altijd stiekem de stand bekijken.'),
+          h('li', {}, `🎨 Thema: ${themeLabel(quiz.theme, portalLang)}. Kies een ander thema in de editor.`))),
+      h('div', { class: 'start-bar' },
+        h('div', { class: 'sum' }, '✔ ', summary.map((x, i) => [i ? ' · ' : '', h('span', {}, x)])),
+        h('div', { class: 'start-btn' },
+          h('button', { class: 'big', disabled: problems.length ? true : null, onclick: () => startGame(quiz, settings, id) }, 'Quiz openen voor spelers'),
+          fixFirst)),
+    ];
+    const practiceTab = [
+      h('div', { class: 'set-card' },
+        h('h3', {}, '👁️ ', h('span', {}, 'Voorbeeld')),
+        h('p', { class: 'muted' }, 'Voorbeeld: snel door je vragen bladeren zoals ze op de tv (quizmaster) én op de telefoon van een speler eruitzien. Er start geen spel en er wordt niets opgeslagen.'),
+        h('button', { class: 'ghost', disabled: hasQuestions ? null : true, onclick: () => openPreview(quiz) }, '👁️ Voorbeeld bekijken')),
+      h('div', { class: 'set-card' },
+        h('h3', {}, '🧪 ', h('span', {}, 'Proefmodus')),
         h('p', { class: 'muted' }, 'Speel de quiz eerst zelf door met nep-spelers die vanzelf antwoorden. Zo zie je hoe alles werkt, tot en met het podium en de rode lantaarn. Een proefronde telt niet mee in het logboek. Je kunt ook zelf meedoen met je telefoon.'),
-        h('label', { class: 'inline' }, 'Aantal testspelers: ',
-          h('input', { type: 'number', min: 1, max: 20, value: 6, class: 'points', oninput: e => { testCount = Math.min(20, Math.max(1, Number(e.target.value) || 6)); } })),
-        h('button', { class: 'ghost', disabled: problems.length ? true : null, onclick: () => startGame(quiz, settings, id, testCount) }, '🧪 Start proefronde'),
-        problems.length ? h('p', { class: 'warn-inline' }, '⚠️ Eerst de punten bij "Nog even nakijken" hierboven oplossen.') : null)));
+        h('p', { class: 'muted' }, 'De proefronde gebruikt de keuzes van het tabblad "Echt spelen".'),
+        h('div', { class: 'row wrap' },
+          h('label', { class: 'inline' }, 'Aantal testspelers: ',
+            h('input', { type: 'number', min: 1, max: 20, value: testCount, class: 'points', oninput: e => { testCount = Math.min(20, Math.max(1, Number(e.target.value) || 6)); } })),
+          h('button', { disabled: problems.length ? true : null, onclick: () => startGame(quiz, settings, id, testCount) }, '🧪 Start proefronde')),
+        fixFirst ? fixFirst.cloneNode(true) : null),
+    ];
+    mount(app, header(),
+      h('button', { class: 'ghost', onclick: showList }, '← Terug'),
+      h('div', { class: 'start-head' },
+        h('div', { class: 'muted' }, 'Klaar om te spelen'),
+        h('h2', { 'data-notr': '' }, `▶ ${quiz.title}`),
+        h('div', { class: 'muted' }, quiz.rounds.map((rd, i) => h('span', {}, i ? ' · ' : '', roundName(rd.title) ? [h('span', {}, `Ronde ${i + 1}:`), ' ', h('span', { 'data-notr': '' }, `${rd.title} (${rd.questions.length})`)] : h('span', {}, `Ronde ${i + 1} (${rd.questions.length})`))),
+          quizMinutes(quiz) ? h('span', { class: 'dur' }, ` · ⏱️ ${fmtMinutes(quizMinutes(quiz), portalLang)}`) : null)),
+      problems.length ? h('div', { class: 'warn start-warn' }, h('strong', {}, 'Nog even nakijken:'), h('ul', {}, problems.map(p => h('li', {}, p)))) : null,
+      imageEstimate(quiz),
+      h('div', { class: 'seg', role: 'tablist' },
+        h('button', { type: 'button', role: 'tab', class: tab === 'play' ? 'on' : '', 'aria-selected': tab === 'play' ? 'true' : 'false', onclick: () => { tab = 'play'; draw(); } }, '🎉 Echt spelen'),
+        h('button', { type: 'button', role: 'tab', class: tab === 'practice' ? 'on' : '', 'aria-selected': tab === 'practice' ? 'true' : 'false', onclick: () => { tab = 'practice'; draw(); } }, '🧪 Eerst oefenen')),
+      tab === 'play' ? playTab : practiceTab);
+    window.scrollTo(0, y);
+  };
+  draw();
 }
 
 // Uploaded images are downloaded once by every phone and by the quizmaster's screen.
