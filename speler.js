@@ -1,12 +1,12 @@
-import { configured, auth, r, get, set, update, onValue, onAuthStateChanged, signInAnonymously, serverNow } from './fb.js?v=20261220h';
-import { difficulty, list, ranking, formatNumber, localQuestion, langName, ui, roundName, normAnswer } from './logic.js?v=20261220h';
-import { h, mount, toast, notConfigured, podium, podiumAnnounce, confetti, scoreboard, countdown, startTicker, reviewList } from './ui.js?v=20261220h';
-import { setupIdle } from './idle.js?v=20261220h';
-import { applyTheme } from './themes.js?v=20261220h';
-import { imageBox } from './images.js?v=20261220h';
-import { aaButton } from './a11y.js?v=20261220h';
-import { installSlot } from './pwa.js?v=20261220h';
-import { setupUpdate, maybeUpdate } from './update.js?v=20261220h';
+import { configured, auth, r, get, set, update, onValue, onAuthStateChanged, signInAnonymously, serverNow } from './fb.js?v=20261221a';
+import { difficulty, list, ranking, formatNumber, localQuestion, langName, ui, roundName, normAnswer } from './logic.js?v=20261221a';
+import { h, mount, toast, notConfigured, podium, podiumAnnounce, confetti, scoreboard, countdown, startTicker, reviewList } from './ui.js?v=20261221a';
+import { setupIdle } from './idle.js?v=20261221a';
+import { applyTheme } from './themes.js?v=20261221a';
+import { imageBox } from './images.js?v=20261221a';
+import { aaButton } from './a11y.js?v=20261221a';
+import { installSlot } from './pwa.js?v=20261221a';
+import { setupUpdate, maybeUpdate } from './update.js?v=20261221a';
 
 const app = document.getElementById('app');
 let uid = null;

@@ -684,5 +684,5 @@ body.view-dark .answer-hint.got { color: #6fdc9a; }
 .more-menu button { display: block; width: 100%; text-align: left; white-space: nowrap; background: none; color: #1f2937; box-shadow: none; padding: 10px 12px; border-radius: 8px; font-weight: 600; }
 .more-menu button:hover { background: #f1f5f9; }
 .more-menu .danger-text { color: #dc2626; }
-@media (max-width: 640px) { .more-menu { left: 0; right: auto; } }
+.more-menu.left { left: 0; right: auto; }
 .list-actions button { white-space: nowrap; } .row.between:has(> .list-actions) { flex-wrap: wrap; gap: 8px; }

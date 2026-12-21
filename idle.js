@@ -1,4 +1,4 @@
-import { disconnect, reconnect } from './fb.js?v=20261220h';
+import { disconnect, reconnect } from './fb.js?v=20261221a';
 
 // Closes the database connection after 10 minutes without activity, so forgotten or minimised tabs
 // don't stay connected. The page keeps showing what it showed. Any tap, click or key reconnects.

@@ -1,26 +1,26 @@
 import {
   configured, auth, r, get, set, update, remove, onValue, onAuthStateChanged, loginWithGoogle, signOut, signInAnonymously, serverTimestamp, serverNow,
-} from './fb.js?v=20261220h';
+} from './fb.js?v=20261221a';
 import {
   DIFFICULTIES, TYPES, SCORE_WHEN, SCORE_WHO, difficulty, newQuestion, changeType, list, cleanQuiz,
   validateQuiz, publicQuestion, answerLabel, answerKey, questionPoints, totals, ranking, parseImport, makePrompt, openAccepted, normAnswer,
   LANGUAGES, langName, translationStatus, TIMER_MODES, questionSeconds, isExact, roundName, AUTO_NEXT_SECONDS, revealData, buildReview, roundMax, roundSpread, validTr, makeTranslatePrompt, translationItems, applyTranslations, ui, formatNumber,
   quizMinutes, roundMinutes, fmtMinutes, makeCheckPrompt, applyCheck,
-} from './logic.js?v=20261220h';
-import { openPreview } from './preview.js?v=20261220h';
-import { h, mount, toast, notConfigured, podium, podiumAnnounce, confetti, lanternUid, revealOrder, scoreboard, diffBadge, countdown, startTicker, reviewList } from './ui.js?v=20261220h';
-import { THEMES, CUSTOM, resolveTheme, applyTheme, themeLabel } from './themes.js?v=20261220h';
-import { play, preview, SOUND_NAMES, setSound, soundOn } from './sounds.js?v=20261220h';
-import { setupIdle } from './idle.js?v=20261220h';
-import { deviceInfo } from './device.js?v=20261220h';
+} from './logic.js?v=20261221a';
+import { openPreview } from './preview.js?v=20261221a';
+import { h, mount, toast, notConfigured, podium, podiumAnnounce, confetti, lanternUid, revealOrder, scoreboard, diffBadge, countdown, startTicker, reviewList } from './ui.js?v=20261221a';
+import { THEMES, CUSTOM, resolveTheme, applyTheme, themeLabel } from './themes.js?v=20261221a';
+import { play, preview, SOUND_NAMES, setSound, soundOn } from './sounds.js?v=20261221a';
+import { setupIdle } from './idle.js?v=20261221a';
+import { deviceInfo } from './device.js?v=20261221a';
 import {
   MB, imageBox, compress, readImage, saveUpload, deleteImages, orphanImages, quizzesUsage, addRefs, dropRefs, syncRefs, usedBytes, quizImages, quizImageBytes, fmtBytes, DEFAULT_LIMIT, AVG, DAY_DOWNLOAD,
-} from './images.js?v=20261220h';
-import qrcode from './qrcode.js?v=20261220h';
-import { tr, portalLang, startAutoTranslate, langSwitch } from './i18n.js?v=20261220h';
-import { aaButton } from './a11y.js?v=20261220h';
-import { installSlot } from './pwa.js?v=20261220h';
-import { setupUpdate, maybeUpdate, quietFor } from './update.js?v=20261220h';
+} from './images.js?v=20261221a';
+import qrcode from './qrcode.js?v=20261221a';
+import { tr, portalLang, startAutoTranslate, langSwitch } from './i18n.js?v=20261221a';
+import { aaButton } from './a11y.js?v=20261221a';
+import { installSlot } from './pwa.js?v=20261221a';
+import { setupUpdate, maybeUpdate, quietFor } from './update.js?v=20261221a';
 
 startAutoTranslate();
 // A running quiz always stays connected (timers and test players run here). Otherwise: disconnect after 10 idle minutes.
@@ -542,9 +542,9 @@ function showList() {
           h('div', { class: 'muted' }, `${rounds.length} ronde(s), ${n} vragen`,
             n ? h('span', { class: 'dur', title: tr('Geschatte speelduur') }, ` · ⏱️ ${fmtMinutes(quizMinutes(q), portalLang)}`) : null))),
       h('div', { class: 'row' },
-        moreMenu(id),
+        h('button', { onclick: () => showStart(id) }, '▶ Spelen'),
         h('button', { class: 'ghost', onclick: () => showEditor(id) }, '✏️ Bewerken'),
-        h('button', { onclick: () => showStart(id) }, '▶ Spelen')));
+        moreMenu(id)));
   };
   mount(app, header(isAdmin ? h('a', { class: 'btn ghost small', href: './beheer.html' }, '⚙️ Beheer') : null),
     h('div', { class: 'screen-bar' },
@@ -579,7 +579,7 @@ function moreMenu(id) {
     item('💾 Back-up downloaden', () => downloadBackup(quizzes[id])),
     item('🗑 Quiz verwijderen', () => deleteQuiz(id), 'danger-text'));
   return h('div', { class: 'more-wrap' },
-    h('button', { class: 'ghost more-btn', title: tr('Meer opties'), 'aria-label': tr('Meer opties'), onclick: e => { e.stopPropagation(); const open = menu.classList.contains('open'); closeMenus(); if (!open) menu.classList.add('open'); } }, '⋯'),
+    h('button', { class: 'ghost more-btn', title: tr('Meer opties'), 'aria-label': tr('Meer opties'), onclick: e => { e.stopPropagation(); const open = menu.classList.contains('open'); closeMenus(); if (!open) { menu.classList.remove('left'); menu.classList.add('open'); if (menu.getBoundingClientRect().left < 8) menu.classList.add('left'); } } }, '⋯'),
     menu);
 }
 function closeMenus() { document.querySelectorAll('.more-menu.open').forEach(m => m.classList.remove('open')); }
