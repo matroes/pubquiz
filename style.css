@@ -838,3 +838,10 @@ button.all-in { background: #1f9d55; color: #fff; animation: allin-pulse 1.4s ea
 body.tv #app > *:not(.screen-gear-wrap) { animation: tv-drift 240s ease-in-out infinite; animation-delay: var(--tv-drift-at, 0s); }
 body.tv::before { content: ''; position: fixed; inset: 0; background: #000; pointer-events: none; z-index: 2147483000; animation: tv-breath 150s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { body.tv #app > * { animation: none; } }
+
+/* v10 mini k: the quizmaster on a phone without a big screen: short top bar, the rest under ⚙️ */
+header.phone-top { flex-wrap: nowrap; }
+header.phone-top .brand { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+header.phone-top .top-actions { flex-shrink: 0; }
+.gear-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 4px; font-weight: 600; flex-wrap: wrap; }
+.gear-row .pill:not(.active) { background: #eef1f6; color: var(--ink); }

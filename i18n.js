@@ -28,6 +28,7 @@ const EN = {
   '🎧 Geluiden testen': '🎧 Test sounds', '🔔 Nieuwe vraag': '🔔 New question', '⏱ Laatste 5 seconden': '⏱ Last 5 seconds', '⏰ Tijd om': "⏰ Time's up",
   '🥁 Antwoord': '🥁 Answer', '🎵 Einde ronde': '🎵 End of round', '🏮 Rode lantaarn': '🏮 Red lantern', '🥉 Podiumplek': '🥉 Podium place', '🏆 Winnaar': '🏆 Winner',
   // v10
+  '🌐 Taal': '🌐 Language',
   '✅ Iedereen is er!': '✅ Everyone is in!', 'Nog niet iedereen heeft geantwoord.': 'Not everyone has answered yet.', 'Toch doorgaan?': 'Continue anyway?', 'Toch doorgaan': 'Continue anyway',
   "🧐 De quizmaster kijkt de antwoorden na…": "🧐 The quizmaster is checking the answers…",
   "Let op: dit is ook op de tv te zien.": "Note: this is also visible on the TV.",

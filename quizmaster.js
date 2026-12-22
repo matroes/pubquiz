@@ -1,29 +1,29 @@
 import {
   configured, auth, r, get, set, update, remove, onValue, onAuthStateChanged, loginWithGoogle, signOut, signInAnonymously, serverTimestamp, serverNow,
-} from './fb.js?v=20261222j';
+} from './fb.js?v=20261222k';
 import {
   DIFFICULTIES, TYPES, SCORE_WHEN, SCORE_WHO, difficulty, newQuestion, changeType, list, cleanQuiz,
   validateQuiz, publicQuestion, answerLabel, answerKey, questionPoints, totals, ranking, parseImport, makePrompt, openAccepted, normAnswer,
   LANGUAGES, langName, translationStatus, TIMER_MODES, questionSeconds, isExact, roundName, AUTO_NEXT_SECONDS, revealData, buildReview, roundMax, roundSpread, validTr, makeTranslatePrompt, translationItems, applyTranslations, ui, formatNumber,
   quizMinutes, roundMinutes, fmtMinutes, makeCheckPrompt, applyCheck,
   tieGroups, applyTiebreak, localQuestion,
-} from './logic.js?v=20261222j';
-import { openPreview } from './preview.js?v=20261222j';
-import { h, mount, toast, notConfigured, podium, podiumAnnounce, confetti, lanternUid, revealOrder, scoreboard, diffBadge, countdown, startTicker, reviewList, shareButton } from './ui.js?v=20261222j';
-import { THEMES, CUSTOM, resolveTheme, applyTheme, themeLabel } from './themes.js?v=20261222j';
-import { play, preview, SOUND_NAMES, setSound, soundOn } from './sounds.js?v=20261222j';
-import { startMusic, stopMusic, musicBlocked } from './music.js?v=20261222j';
-import { setupIdle } from './idle.js?v=20261222j';
-import { deviceInfo } from './device.js?v=20261222j';
+} from './logic.js?v=20261222k';
+import { openPreview } from './preview.js?v=20261222k';
+import { h, mount, toast, notConfigured, podium, podiumAnnounce, confetti, lanternUid, revealOrder, scoreboard, diffBadge, countdown, startTicker, reviewList, shareButton } from './ui.js?v=20261222k';
+import { THEMES, CUSTOM, resolveTheme, applyTheme, themeLabel } from './themes.js?v=20261222k';
+import { play, preview, SOUND_NAMES, setSound, soundOn } from './sounds.js?v=20261222k';
+import { startMusic, stopMusic, musicBlocked } from './music.js?v=20261222k';
+import { setupIdle } from './idle.js?v=20261222k';
+import { deviceInfo } from './device.js?v=20261222k';
 import {
   MB, imageBox, compress, readImage, saveUpload, deleteImages, orphanImages, quizzesUsage, addRefs, dropRefs, syncRefs, usedBytes, quizImages, quizImageBytes, fmtBytes, DEFAULT_LIMIT, AVG, DAY_DOWNLOAD,
-} from './images.js?v=20261222j';
-import qrcode from './qrcode.js?v=20261222j';
-import { tr, portalLang, startAutoTranslate, langSwitch } from './i18n.js?v=20261222j';
-import { aaButton } from './a11y.js?v=20261222j';
-import { installSlot } from './pwa.js?v=20261222j';
-import { resultImage, inviteImage, shareCanvas, saveCanvas, downloadBlob } from './share-img.js?v=20261222j';
-import { setupUpdate, maybeUpdate, quietFor } from './update.js?v=20261222j';
+} from './images.js?v=20261222k';
+import qrcode from './qrcode.js?v=20261222k';
+import { tr, portalLang, startAutoTranslate, langSwitch } from './i18n.js?v=20261222k';
+import { aaButton } from './a11y.js?v=20261222k';
+import { installSlot } from './pwa.js?v=20261222k';
+import { resultImage, inviteImage, shareCanvas, saveCanvas, downloadBlob } from './share-img.js?v=20261222k';
+import { setupUpdate, maybeUpdate, quietFor } from './update.js?v=20261222k';
 
 startAutoTranslate();
 // A running quiz always stays connected (timers and test players run here). Otherwise: disconnect after 10 idle minutes.
@@ -2338,6 +2338,29 @@ function managePlayers() {
         h('button', { class: 'ghost danger-text', onclick: () => removePlayer(u, p.name) }, '✕ Verwijderen')))))
       : h('p', { class: 'muted' }, 'Nog geen spelers.'));
 }
+// The quizmaster plays on a phone without a big screen: a short top bar (logo, Quiz afsluiten, ⚙️), the rest under ⚙️.
+const narrowMq = matchMedia('(max-width: 640px)');
+const narrowHost = () => narrowMq.matches;
+narrowMq.addEventListener?.('change', () => { if (currentView === 'game' && game) renderGame(); });
+function phoneHeader(endBtn) {
+  return h('header', { class: 'top phone-top' },
+    h('h1', { class: 'brand' }, h('img', { class: 'brand-logo', src: 'icons/logo-128.png', width: 30, height: 30, alt: '' }), h('span', { 'data-notr': '' }, 'Mr Pubquiz'),
+      game?.test ? h('span', { class: 'test-badge' }, '🧪 Proef') : null),
+    h('div', { class: 'top-actions' }, endBtn, h('button', { class: 'ghost gear-btn', title: tr('Instellingen'), onclick: hostGearMenu }, '⚙️')));
+}
+function hostGearMenu() {
+  const aa = aaButton(h, portalLang);
+  aa.addEventListener('click', closeModal, { capture: true });
+  openModal(h('div', { class: 'row between' }, h('h3', {}, '⚙️ ', h('span', {}, 'Instellingen')), h('button', { class: 'ghost small', onclick: closeModal }, '✕')),
+    h('div', { class: 'gear-list' },
+      h('button', { class: 'ghost', onclick: () => { closeModal(); setSound(!soundOn()); renderGame(); } },
+        soundOn() ? '🔊 Geluid is aan (tik om uit te zetten)' : '🔇 Geluid is uit (tik om aan te zetten)'),
+      h('button', { class: 'ghost', onclick: () => { closeModal(); managePlayers(); } }, '👥 Spelers beheren'),
+      h('button', { class: 'ghost', onclick: () => { closeModal(); toggleTv(); } }, '📺 Tv-modus'),
+      h('div', { class: 'gear-row' }, h('span', {}, '🌐 Taal'), langSwitch(h, () => location.reload())),
+      h('div', { class: 'gear-row' }, h('span', {}, '🔠 Tekstgrootte en contrast'), aa),
+      user ? h('button', { class: 'ghost', onclick: () => { closeModal(); signOut(auth); } }, '🚪 Uitloggen') : null));
+}
 function gearMenu() {
   openModal(h('div', { class: 'row between' }, h('h3', {}, '⚙️ ', h('span', {}, 'Instellingen')), h('button', { class: 'ghost small', onclick: closeModal }, '✕')),
     h('div', { class: 'gear-list' },
@@ -2881,8 +2904,8 @@ function renderGame() {
     // The big screen: only the quiz itself, never the standings or who answered.
     mount(app, header(), body, screenPanel());
   } else {
-    mount(app, header(tvBtn, endBtn), body, ctrlRow, game.pause ? null : whoBox, st.phase !== 'lobby' && st.phase !== 'final' && !game.pause ? peekBox : null,
-      !tvMode && st.phase !== 'final' ? h('p', { class: 'muted center kbd-tip' }, 'Tip: druk op de spatiebalk om door te gaan.') : null,
+    mount(app, narrowHost() && !tvMode ? phoneHeader(endBtn) : header(tvBtn, endBtn), body, ctrlRow, game.pause ? null : whoBox, st.phase !== 'lobby' && st.phase !== 'final' && !game.pause ? peekBox : null,
+      !tvMode && !isPhone && st.phase !== 'final' ? h('p', { class: 'muted center kbd-tip' }, 'Tip: druk op de spatiebalk om door te gaan.') : null,
       tvMode ? screenPanel() : null);
   }
   fitSoon();
