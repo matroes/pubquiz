@@ -1,4 +1,4 @@
-import { list, localQuestion, ui, roundName } from './logic.js?v=20261221a';
+import { list, localQuestion, ui, roundName } from './logic.js?v=20261222a';
 // Small DOM helpers. All user text goes in via text nodes, never as HTML.
 export function h(tag, attrs = {}, ...children) {
   const el = document.createElement(tag);
@@ -105,12 +105,21 @@ export function confetti(duration = 5000) {
   setTimeout(() => box.remove(), duration + 2500);
 }
 
-export function scoreboard(rows, myUid, t = { pts: 'pnt' }) {
-  return h('ol', { class: 'scoreboard', 'data-notr': '' }, rows.map(row =>
-    h('li', { class: row.uid === myUid ? 'me' : '' },
+// prev: { uid: rank } of the previous standings. Then every row gets ▲ (up), ▼ (down) or – (same),
+// and with animate the rows slide from their old place to the new one.
+export function scoreboard(rows, myUid, t = { pts: 'pnt' }, prev = null, animate = false) {
+  const oldIndex = {};
+  if (prev) Object.entries(prev).sort((a, b) => a[1] - b[1]).forEach(([u], i) => { oldIndex[u] = i; });
+  return h('ol', { class: 'scoreboard' + (prev && animate ? ' moving' : ''), 'data-notr': '' }, rows.map((row, i) => {
+    const was = prev ? prev[row.uid] : undefined;
+    const move = was === undefined ? null : was - row.rank;
+    const from = prev && animate && oldIndex[row.uid] !== undefined ? oldIndex[row.uid] - i : 0;
+    return h('li', { class: row.uid === myUid ? 'me' : '', style: from ? `--from:${from}` : null },
       h('span', { class: 'rank' }, `${row.rank}.`),
       h('span', { class: 'nm' }, row.name),
-      h('span', { class: 'sc' }, `${row.score} ${t.pts}`))));
+      move === null ? null : h('span', { class: 'move ' + (move > 0 ? 'up' : move < 0 ? 'down' : 'same') }, move > 0 ? `▲${move}` : move < 0 ? `▼${-move}` : '–'),
+      h('span', { class: 'sc' }, `${row.score} ${t.pts}`));
+  }));
 }
 
 export function diffBadge(d) {
@@ -128,8 +137,8 @@ export function startTicker(nowFn, onZero) {
       const left = Math.max(0, Math.ceil((Number(el.dataset.deadline) - nowFn()) / 1000));
       if (el.dataset.shown !== String(left)) {
         el.dataset.shown = String(left);
-        el.querySelector('.num').textContent = String(left);
-        el.classList.toggle('urgent', left <= 5);
+        el.querySelector('.num').textContent = el.dataset.fmt === 'mmss' ? `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` : String(left);
+        el.classList.toggle('urgent', left <= 5 && el.dataset.fmt !== 'mmss');
         if (left === 0 && onZero) onZero(el);
       }
     });
@@ -179,3 +188,14 @@ export function reviewList(items, opts) {
   });
   return h('details', { class: 'review', open: true, 'data-notr': '' }, h('summary', {}, h('strong', {}, t.review)), out);
 }
+
+// ---------- Share the app ----------
+// t: { btn, text, copied }. On a phone the share menu of the phone opens (WhatsApp etc.); elsewhere the link is copied.
+export async function shareApp(t) {
+  const url = new URL('./', location.href).href;
+  if (navigator.share) {
+    try { await navigator.share({ title: 'Mr Pubquiz', text: t.text, url }); return; } catch (e) { if (e?.name === 'AbortError') return; }
+  }
+  try { await navigator.clipboard.writeText(`${t.text} ${url}`); toast(t.copied); } catch { toast(url); }
+}
+export const shareButton = t => h('button', { class: 'ghost share-app', onclick: () => shareApp(t) }, t.btn);

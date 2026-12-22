@@ -75,7 +75,9 @@ export function cleanQuiz(quiz) {
     questions: list(r.questions).map(q => ({ ...q, tr: q.tr || {}, options: q.type === 'mc' ? list(q.options) : undefined })),
   }));
   rounds.forEach(r => r.questions.forEach(q => { if (q.options === undefined) delete q.options; }));
-  return { title: quiz.title || 'Naamloze quiz', theme: quiz.theme && quiz.theme.key ? quiz.theme : null, baseLang: quiz.baseLang || 'nl', languages: list(quiz.languages).filter(l => l !== (quiz.baseLang || 'nl')), rounds };
+  const tb = quiz.tiebreaker && String(quiz.tiebreaker.text || '').trim() && Number.isFinite(Number(quiz.tiebreaker.answer)) && String(quiz.tiebreaker.answer) !== ''
+    ? { text: String(quiz.tiebreaker.text).trim(), answer: Number(quiz.tiebreaker.answer), unit: quiz.tiebreaker.unit || '' } : null;
+  return { title: quiz.title || 'Naamloze quiz', theme: quiz.theme && quiz.theme.key ? quiz.theme : null, baseLang: quiz.baseLang || 'nl', languages: list(quiz.languages).filter(l => l !== (quiz.baseLang || 'nl')), rounds, tiebreaker: tb };
 }
 
 export function validateQuiz(quiz) {
@@ -488,7 +490,8 @@ const UI = {
     revealIntro: '🥁 En dan nu… de uitslag!', lanternCheer: '🏮 Een groot applaus voor onze rode lantaarn: {name}! 👏 Volgende keer beter!', place: 'Plaats', winner: '🏆 De winnaar is… {name}!', watchScreen: 'Kijk naar het scherm! 👀',
     badCode: 'Deze code bestaat niet (meer). Kijk nog eens goed.', fillCode: 'Vul de code van 4 tekens in.', fillName: 'Vul je naam in.', fillNumber: 'Vul een getal in.',
     closed: 'De quizmaster heeft de quiz afgesloten.', sendFail: 'Antwoord kwam niet aan. Probeer opnieuw.',
-    paused: 'Even pauze', pausedSub: 'We gaan zo verder.', nameTaken: 'Deze naam is al bezet. Kies een andere naam.', claimClosed: 'Opnieuw koppelen kan niet (meer). Vraag de quizmaster om op 🔁 bij je naam te tikken.', welcomeBack: 'Welkom terug, {name}! 👋', reclaiming: '🔁 Even geduld, je wordt weer gekoppeld…',
+    paused: 'Even pauze', pausedSub: 'We gaan zo verder.',
+    pauseUntil: 'Pauze tot {time}', tbTitle: '⚖️ Gelijkspel! Tiebreaker', tbYou: 'Je staat gelijk met anderen op het podium. Wie het dichtst bij zit, wint!', tbWatch: 'Een paar spelers staan gelijk. Zij beantwoorden nu de tiebreaker:', tbRule: 'Wie het dichtst bij zit, wint.', moveUp: 'Je bent {n} plek(ken) gestegen! 🚀', moveDown: 'Je bent {n} plek(ken) gezakt.', moveSame: 'Je staat nog op dezelfde plek.', shareBtn: '📤 Deel Mr Pubquiz', shareText: 'Speel mee met Mr Pubquiz! Gratis pubquiz-app voor op je telefoon 🍺', shareCopied: 'Link gekopieerd ✓', nameTaken: 'Deze naam is al bezet. Kies een andere naam.', claimClosed: 'Opnieuw koppelen kan niet (meer). Vraag de quizmaster om op 🔁 bij je naam te tikken.', welcomeBack: 'Welkom terug, {name}! 👋', reclaiming: '🔁 Even geduld, je wordt weer gekoppeld…',
     diff: { makkelijk: 'Makkelijk', gemiddeld: 'Gemiddeld', moeilijk: 'Moeilijk', niemand: 'Niemand weet dit' },
   },
   en: {
@@ -511,7 +514,8 @@ const UI = {
     revealIntro: '🥁 And now… the results!', lanternCheer: '🏮 A big round of applause for our red lantern: {name}! 👏 Better luck next time!', place: 'Place', winner: '🏆 And the winner is… {name}!', watchScreen: 'Watch the screen! 👀',
     badCode: "This code doesn't exist (anymore). Please check it.", fillCode: 'Enter the 4-character code.', fillName: 'Enter your name.', fillNumber: 'Enter a number.',
     closed: 'The quizmaster has closed the quiz.', sendFail: "Your answer didn't arrive. Please try again.",
-    paused: 'Short break', pausedSub: 'We will continue in a moment.', nameTaken: 'This name is already taken. Choose another name.', claimClosed: 'Reconnecting is not possible (anymore). Ask the quizmaster to tap 🔁 next to your name.', welcomeBack: 'Welcome back, {name}! 👋', reclaiming: '🔁 One moment, reconnecting you…',
+    paused: 'Short break', pausedSub: 'We will continue in a moment.',
+    pauseUntil: 'Break until {time}', tbTitle: '⚖️ A tie! Tiebreaker', tbYou: 'You share a place on the podium with others. Closest answer wins!', tbWatch: 'A few players are tied. They now answer the tiebreaker:', tbRule: 'Closest answer wins.', moveUp: 'You moved up {n} place(s)! 🚀', moveDown: 'You moved down {n} place(s).', moveSame: 'You are still in the same place.', shareBtn: '📤 Share Mr Pubquiz', shareText: 'Play along with Mr Pubquiz! Free pub quiz app for your phone 🍺', shareCopied: 'Link copied ✓', nameTaken: 'This name is already taken. Choose another name.', claimClosed: 'Reconnecting is not possible (anymore). Ask the quizmaster to tap 🔁 next to your name.', welcomeBack: 'Welcome back, {name}! 👋', reclaiming: '🔁 One moment, reconnecting you…',
     diff: { makkelijk: 'Easy', gemiddeld: 'Medium', moeilijk: 'Hard', niemand: 'Nobody knows this' },
   },
 };
@@ -665,4 +669,28 @@ export function applyCheck(quiz, text, lang = 'nl') {
   });
   copy.title = `${quiz.title || 'Quiz'} ${lang === 'en' ? '(checked)' : '(gecheckt)'}`;
   return { quiz: copy, changes, remarks, skipped };
+}
+
+// ---------- Tiebreaker ----------
+// Groups of players who share a place on the podium (1, 2 or 3): [[uid, uid], ...]. Lower places don't matter.
+export function tieGroups(rows) {
+  const byRank = {};
+  rows.forEach(r => { (byRank[r.rank] = byRank[r.rank] || []).push(r.uid); });
+  return Object.entries(byRank).filter(([rank, uids]) => Number(rank) <= 3 && uids.length > 1).map(([, uids]) => uids);
+}
+
+// Within each tied group the one closest to the tiebreaker answer gets the best place; exactly as close = shared place.
+// No answer counts as the farthest away. Returns new rows (same order rules as ranking()).
+export function applyTiebreak(rows, answer, answers) {
+  const groups = tieGroups(rows);
+  if (!groups.length) return rows;
+  const dist = u => { const v = Number((answers || {})[u]); return Number.isFinite(v) && (answers || {})[u] !== undefined ? Math.abs(v - answer) : Infinity; };
+  const out = rows.map(r => ({ ...r }));
+  groups.forEach(uids => {
+    const members = out.filter(r => uids.includes(r.uid));
+    const base = members[0].rank;
+    members.sort((a, b) => dist(a.uid) - dist(b.uid) || a.name.localeCompare(b.name));
+    members.forEach((m, i) => { m.rank = i > 0 && dist(members[i - 1].uid) === dist(m.uid) ? members[i - 1].rank : base + i; m.tb = true; });
+  });
+  return out.sort((a, b) => a.rank - b.rank || b.score - a.score || a.name.localeCompare(b.name));
 }

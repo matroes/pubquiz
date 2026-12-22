@@ -1,12 +1,12 @@
-import { configured, auth, r, get, set, update, onValue, onAuthStateChanged, signInAnonymously, serverNow } from './fb.js?v=20261221a';
-import { difficulty, list, ranking, formatNumber, localQuestion, langName, ui, roundName, normAnswer } from './logic.js?v=20261221a';
-import { h, mount, toast, notConfigured, podium, podiumAnnounce, confetti, scoreboard, countdown, startTicker, reviewList } from './ui.js?v=20261221a';
-import { setupIdle } from './idle.js?v=20261221a';
-import { applyTheme } from './themes.js?v=20261221a';
-import { imageBox } from './images.js?v=20261221a';
-import { aaButton } from './a11y.js?v=20261221a';
-import { installSlot } from './pwa.js?v=20261221a';
-import { setupUpdate, maybeUpdate } from './update.js?v=20261221a';
+import { configured, auth, r, get, set, update, onValue, onAuthStateChanged, signInAnonymously, serverNow } from './fb.js?v=20261222a';
+import { difficulty, list, ranking, formatNumber, localQuestion, langName, ui, roundName, normAnswer } from './logic.js?v=20261222a';
+import { h, mount, toast, notConfigured, podium, podiumAnnounce, confetti, scoreboard, countdown, startTicker, reviewList, shareButton } from './ui.js?v=20261222a';
+import { setupIdle } from './idle.js?v=20261222a';
+import { applyTheme } from './themes.js?v=20261222a';
+import { imageBox } from './images.js?v=20261222a';
+import { aaButton } from './a11y.js?v=20261222a';
+import { installSlot } from './pwa.js?v=20261222a';
+import { setupUpdate, maybeUpdate } from './update.js?v=20261222a';
 
 const app = document.getElementById('app');
 let uid = null;
@@ -107,6 +107,7 @@ function showJoin(prefill, name = '') {
       h('label', {}, t.name), nameIn,
       h('button', { class: 'big', type: 'submit' }, t.go)),
     installSlot(h, uiLang),
+    shareButton({ btn: t.shareBtn, text: t.shareText, copied: t.shareCopied }),
     h('div', { class: 'qm-entry' },
       h('a', { class: 'qm-btn', href: 'quizmaster.html', 'data-notr': '' },
         h('img', { src: 'icons/quizmaster-128.png', width: 40, height: 40, alt: '' }),
@@ -157,7 +158,7 @@ async function join(c, name, rejoin) {
     }
     // Only redraw when something this player sees changed (keeps the keyboard open while others answer).
     const st = game.state || {};
-    const sig = JSON.stringify([lang, game.title, st, game.current, game.reveal, game.scores, game.final, game.review, game.podiumStep, game.theme, game.jokers, game.test, !!game.pause,
+    const sig = JSON.stringify([lang, game.title, st, game.current, game.reveal, game.scores, game.final, game.review, game.podiumStep, game.theme, game.jokers, game.test, !!game.pause, game.pause?.until, game.tiebreak, game.settings?.secret,
       st.phase === 'lobby' ? game.players : game.players?.[uid], game.answers?.[st.key]?.[uid]]);
     if (sig === lastSig) return;
     lastSig = sig;
@@ -225,11 +226,24 @@ function leave() {
 const me = () => game.players?.[uid]?.name || '';
 const roundTitle = i => { const s = (game.structure || [])[i] || {}; return roundName((s.tr && s.tr[lang]) || s.title); };
 
+let lastBoard = '';
 function myScoreBox() {
   const t = T();
   if (!game.scores) return null;
   const label = scoresLabel();
-  if (game.settings.scoreWho === 'all') return h('div', {}, h('h3', {}, label), scoreboard(ranking(game.scores, game.players), uid, t));
+  if (game.settings.scoreWho === 'all') {
+    // ▲▼ compared with the previous standings; the rows slide only the first time.
+    const rows = ranking(game.scores, game.players);
+    const prev = game.prevScores ? Object.fromEntries(ranking(game.prevScores, game.players).map(x => [x.uid, x.rank])) : null;
+    const k = code + '|' + game.scoresLabel;
+    const animate = k !== lastBoard; lastBoard = k;
+    const now = rows.find(x => x.uid === uid)?.rank;
+    const was = prev?.[uid];
+    const d = was && now ? was - now : null;
+    return h('div', {}, h('h3', {}, label),
+      d === null ? null : h('p', { class: 'my-move ' + (d > 0 ? 'up' : d < 0 ? 'down' : 'same') }, d > 0 ? t.moveUp.replace('{n}', d) : d < 0 ? t.moveDown.replace('{n}', -d) : t.moveSame),
+      scoreboard(rows, uid, t, prev, animate));
+  }
   const mine = game.scores[uid] ?? 0;
   return h('div', { class: 'my-score' }, h('div', { class: 'muted' }, label), h('div', { class: 'big-answer' }, `${mine} ${t.points}`));
 }
@@ -279,7 +293,22 @@ function render() {
     h('div', { class: 'top-actions' }, langSelect(), aaButton(h, uiLang()), h('span', { class: 'chip' }, me()), h('button', { class: 'ghost small', onclick: leave }, t.leave)));
   let body;
   if (game.pause) {
-    body = h('div', { class: 'card center pause-card' }, h('div', { class: 'pause-icon' }, '⏸️'), h('h2', {}, t.paused), h('p', { class: 'muted' }, t.pausedSub));
+    const until = game.pause.until;
+    const running = until && serverNow() < until;
+    const at = until ? new Date(until + (Date.now() - serverNow())).toLocaleTimeString(lang === 'nl' ? 'nl-NL' : 'en-GB', { hour: '2-digit', minute: '2-digit' }) : '';
+    body = h('div', { class: 'card center pause-card' }, h('div', { class: 'pause-icon' }, '⏸️'), h('h2', {}, running ? t.pauseUntil.replace('{time}', at) : t.paused),
+      running ? h('div', { class: 'pause-clock', 'data-deadline': String(until), 'data-fmt': 'mmss' }, h('span', { class: 'num' }, '')) : null,
+      h('p', { class: 'muted' }, t.pausedSub));
+  } else if (st.tb && !game.tiebreak?.[uid] && game.current) {
+    // Tiebreaker: only the tied players answer, the others watch.
+    const names = Object.keys(game.tiebreak || {}).map(u => game.players?.[u]?.name).filter(Boolean).join(', ');
+    body = h('div', { class: 'card center' },
+      h('div', { class: 'tb-badge' }, t.tbTitle),
+      h('p', {}, t.tbWatch), h('p', { class: 'tb-names' }, names),
+      h('h2', { class: 'qtext' }, game.current.text),
+      st.phase === 'reveal' && game.reveal ? h('div', { class: 'reveal' }, h('div', { class: 'muted' }, t.correct), h('div', { class: 'big-answer' }, game.reveal.answerText)) : null);
+  } else if (st.phase === 'roundJudge') {
+    body = h('div', { class: 'card center' }, h('div', { class: 'pause-icon' }, '🧐'), h('p', { class: 'judging' }, t.judging));
   } else if (st.phase === 'lobby') {
     body = h('div', { class: 'card center' },
       h('h2', {}, `${t.hi} ${me()}! 👋`),
@@ -367,13 +396,14 @@ function render() {
     const d = difficulty(q.difficulty);
     body = h('div', { class: 'card' },
       h('div', { class: 'row between' },
-        h('span', { class: 'muted' }, `${[`${t.round} ${st.r + 1}`, roundTitle(st.r)].filter(Boolean).join(': ')} · ${st.q + 1}/${s[st.r]?.count}`),
-        h('span', {}, h('span', { class: `badge diff-${d.key}` }, t.diff[d.key]), ` ${q.points} ${t.pts}`)),
+        st.tb ? h('span', { class: 'tb-badge' }, t.tbTitle) : h('span', { class: 'muted' }, `${[`${t.round} ${st.r + 1}`, roundTitle(st.r)].filter(Boolean).join(': ')} · ${st.q + 1}/${s[st.r]?.count}`),
+        st.tb ? null : h('span', {}, h('span', { class: `badge diff-${d.key}` }, t.diff[d.key]), ` ${q.points} ${t.pts}`)),
+      st.tb ? h('p', { class: 'center' }, t.tbYou) : null,
       h('h2', { class: 'qtext' }, q.text),
       imageBox(locked && game.reveal?.image ? game.reveal.image : q.image, { zoomHint: t.zoom }),
       deadline && !locked ? countdown(deadline, t.secondsLeft) : null,
       answerUi,
-      q.type === 'estimate' && !locked ? h('p', { class: 'muted center rule' }, '🎯 ', t.estimateRule) : null,
+      q.type === 'estimate' && !locked ? h('p', { class: 'muted center rule' }, '🎯 ', st.tb ? t.tbRule : t.estimateRule) : null,
       !locked ? h('p', { class: 'center answer-hint' + (has ? ' got' : '') }, has ? t.received : (q.type === 'mc' || q.type === 'tf' ? t.choose : t.chooseType)) : null,
       st.phase === 'judge' ? h('p', { class: 'judging center' }, t.judging) : null,
       locked && st.phase !== 'reveal' && st.phase !== 'judge' && !st.closed ? h('p', { class: 'timeup center' }, t.timeUp) : null,

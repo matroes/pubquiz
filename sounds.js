@@ -138,6 +138,43 @@ function woodblock(at, high, lift = 1) {
 }
 const TICKS = { 5: 4, 4: 5, 3: 6, 2: 8, 1: 12 };
 
+// A plain tone with an optional slide, for the theme sounds (whistle, horn, 8-bit, harp).
+function tone(freq, at, { type = 'sine', dur = 0.3, vol = 0.12, to = 0, vib = 0 } = {}) {
+  const c = ac(); if (!c) return;
+  const t0 = c.currentTime + at;
+  const o = c.createOscillator(); const g = c.createGain();
+  o.type = type; o.frequency.setValueAtTime(freq, t0);
+  if (to) o.frequency.exponentialRampToValueAtTime(to, t0 + dur);
+  if (vib) { const l = c.createOscillator(); const lg = c.createGain(); l.frequency.value = vib; lg.gain.value = freq * 0.04; l.connect(lg).connect(o.frequency); l.start(t0); l.stop(t0 + dur + 0.05); }
+  g.gain.setValueAtTime(0.0001, t0);
+  g.gain.exponentialRampToValueAtTime(vol, t0 + 0.015);
+  g.gain.setValueAtTime(vol, t0 + Math.max(0.02, dur - 0.06));
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  o.connect(g).connect(master); o.start(t0); o.stop(t0 + dur + 0.05);
+}
+const jingle = (at, len = 0.9) => { for (let i = 0; i < len * 14; i++) hit(at + i / 14 + Math.random() * 0.02, { dur: 0.06, vol: 0.12, type: 'highpass', freq: 7000, wet: 0.2 }); };
+
+// One short sound per theme when a round starts. A theme without its own sound uses the standard one.
+const ROUND_START = {
+  kerst: () => { jingle(0, 1.1); [G5, E5, G5, C6].forEach((f, i) => bell(f, 0.1 + i * 0.16, { dur: 0.8, vol: 0.11, overtone: 0.5 })); },
+  oudnieuw: () => { tone(400, 0, { dur: 0.7, vol: 0.05, to: 1600 }); hit(0.72, { dur: 0.5, vol: 0.4, type: 'lowpass', freq: 900, wet: 0.6 }); crash(0.75, 0.14); jingle(0.8, 0.7); },
+  pasen: () => [C5, D5, E5, G5, C6].forEach((f, i) => bell(f, i * 0.09, { dur: 0.6, vol: 0.12, overtone: 0.6 })),
+  sinterklaas: () => [G4, C5, E5, C5, G5].forEach((f, i) => bell(f, i * 0.18, { dur: 0.9, vol: 0.12, overtone: 0.35 })),
+  halloween: () => { [E5, D5, B4, G4].forEach((f, i) => tone(f, i * 0.22, { type: 'triangle', dur: 0.5, vol: 0.1, vib: 6 })); tone(110, 0.9, { type: 'sawtooth', dur: 0.9, vol: 0.04, to: 80 }); },
+  zomer: () => [C5, E5, G5, E5, A5].forEach((f, i) => bell(f, i * 0.12, { dur: 0.5, vol: 0.13, overtone: 0.9 })),
+  oranje: () => { tone(330, 0, { type: 'sawtooth', dur: 0.25, vol: 0.06 }); tone(330, 0.32, { type: 'sawtooth', dur: 0.25, vol: 0.06 }); tone(392, 0.64, { type: 'sawtooth', dur: 0.6, vol: 0.07 }); kick(0.64, 0.4); },
+  verjaardag: () => { tone(300, 0, { type: 'sawtooth', dur: 0.5, vol: 0.05, to: 900, vib: 18 }); jingle(0.45, 0.5); [C6, G5, E5].forEach((f, i) => bell(f, 0.5 + i * 0.07, { dur: 0.6, vol: 0.08 })); },
+  casino: () => { for (let i = 0; i < 16; i++) woodblock(Math.pow(i / 16, 1.6) * 1.2, i % 2 === 0, 1.1); bell(C6, 1.3, { dur: 1.2, vol: 0.14, overtone: 0.6 }); },
+  carnaval: () => { [[98, 0], [147, 0.25], [98, 0.5], [147, 0.75]].forEach(([f, at]) => { tone(f, at, { type: 'sawtooth', dur: 0.2, vol: 0.08 }); snare(at + 0.12, 0.12); }); },
+  valentijn: () => [C5, E5, G5, B4 * 2, C6, E5 * 2].forEach((f, i) => bell(f, i * 0.06, { dur: 1.2, vol: 0.08, overtone: 0.2 })),
+  voetbal: () => { tone(2600, 0, { dur: 0.12, vol: 0.07, vib: 40 }); tone(2600, 0.2, { dur: 0.12, vol: 0.07, vib: 40 }); tone(2600, 0.42, { dur: 0.6, vol: 0.07, vib: 40 }); },
+  bruiloft: () => [G5, E5, C5, G4].forEach((f, i) => bell(f, i * 0.28, { dur: 1.6, vol: 0.12, overtone: 0.5 })),
+  vrijgezellen: () => { tone(300, 0, { type: 'sawtooth', dur: 0.45, vol: 0.05, to: 900, vib: 18 }); kick(0.5, 0.45); snare(0.75, 0.2); kick(1, 0.45); },
+  retro: () => [C5, E5, G5, C6, G5, C6].forEach((f, i) => tone(f, i * 0.08, { type: 'square', dur: 0.08, vol: 0.05 })),
+  disco: () => { [0, 0.25, 0.5, 0.75].forEach(at => { kick(at, 0.45); hit(at + 0.125, { dur: 0.05, vol: 0.15, type: 'highpass', freq: 8000 }); }); bell(G5, 1, { dur: 0.8, vol: 0.1 }); },
+  bruincafe: () => { bell(2093, 0, { dur: 0.9, vol: 0.07, overtone: 0.1 }); bell(2637, 0.03, { dur: 0.9, vol: 0.05, overtone: 0.1 }); bell(2093, 0.35, { dur: 0.9, vol: 0.06, overtone: 0.1 }); },
+};
+
 const C5 = 523.25, E5 = 659.25, G5 = 783.99, C6 = 1046.5, A5 = 880, D5 = 587.33, B4 = 493.88, G4 = 392;
 
 const SOUNDS = {
@@ -158,6 +195,8 @@ const SOUNDS = {
     bell(G5, 0.5, { dur: 1.2, vol: 0.12 }); bell(B4, 0.5, { dur: 1.2, vol: 0.08 });
     applause(0.55, 2.2);
   },
+  // Start of a round: the sound of the theme (arg = theme key), otherwise the standard one.
+  roundStart: (theme) => (ROUND_START[theme] || SOUNDS.place)(),
   place: () => { const t = drumroll(0.9); bell(G5, t, { dur: 1.3, vol: 0.13 }); bell(C6, t + 0.02, { dur: 1.3, vol: 0.08 }); },
   fanfare: () => {
     const t = drumroll(1.8);
@@ -168,6 +207,7 @@ const SOUNDS = {
 };
 
 export const SOUND_NAMES = ['question', 'tick', 'timeUp', 'reveal', 'roundEnd', 'lantern', 'place', 'fanfare'];
+export const THEME_SOUNDS = Object.keys(ROUND_START);
 
 export function play(name, force = false, arg) {
   if ((!enabled && !force) || !SOUNDS[name]) return;
@@ -175,8 +215,9 @@ export function play(name, force = false, arg) {
 }
 
 // For the "test sounds" buttons: a few ticks in a row, the rest once.
-export function preview(name) {
+export function preview(name, arg) {
   ac();
+  if (arg !== undefined) return play(name, true, arg);
   if (name === 'tick') { for (let i = 0; i < 5; i++) setTimeout(() => play('tick', true, 5 - i), i * 1000); return; }
   play(name, true);
 }
