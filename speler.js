@@ -1,13 +1,13 @@
-import { configured, auth, r, get, set, update, onValue, onAuthStateChanged, signInAnonymously, serverNow } from './fb.js?v=20261222e';
-import { difficulty, list, ranking, formatNumber, localQuestion, langName, ui, roundName, normAnswer } from './logic.js?v=20261222e';
-import { h, mount, toast, notConfigured, podium, podiumAnnounce, confetti, scoreboard, countdown, startTicker, reviewList, shareButton } from './ui.js?v=20261222e';
-import { setupIdle } from './idle.js?v=20261222e';
-import { applyTheme } from './themes.js?v=20261222e';
-import { imageBox } from './images.js?v=20261222e';
-import { aaButton } from './a11y.js?v=20261222e';
-import { installSlot, installBanner } from './pwa.js?v=20261222e';
-import { resultImage, shareCanvas } from './share-img.js?v=20261222e';
-import { setupUpdate, maybeUpdate } from './update.js?v=20261222e';
+import { configured, auth, r, get, set, update, onValue, onAuthStateChanged, signInAnonymously, serverNow } from './fb.js?v=20261222h';
+import { difficulty, list, ranking, formatNumber, localQuestion, langName, ui, roundName, normAnswer } from './logic.js?v=20261222h';
+import { h, mount, toast, notConfigured, podium, podiumAnnounce, confetti, scoreboard, countdown, startTicker, reviewList, shareButton } from './ui.js?v=20261222h';
+import { setupIdle } from './idle.js?v=20261222h';
+import { applyTheme } from './themes.js?v=20261222h';
+import { imageBox } from './images.js?v=20261222h';
+import { aaButton } from './a11y.js?v=20261222h';
+import { installSlot, installBanner } from './pwa.js?v=20261222h';
+import { resultImage, shareCanvas } from './share-img.js?v=20261222h';
+import { setupUpdate, maybeUpdate } from './update.js?v=20261222h';
 
 const app = document.getElementById('app');
 let uid = null;
@@ -428,7 +428,8 @@ function render() {
         sendAnswer(v);
       } },
       q.unit ? h('p', { class: 'unit-hint' }, t.unitHint, ' ', h('strong', {}, q.unit)) : null,
-      h('div', { class: 'estimate' },
+      // With a long unit (spuitelementen) the button goes under the field, so the field stays wide enough for the number.
+      h('div', { class: 'estimate' + (q.unit && [...q.unit].length > 6 ? ' long-unit' : '') },
         h('div', { class: 'est-field' }, inp, q.unit ? h('span', { class: 'est-unit' }, q.unit) : null),
         locked ? null : h('button', { type: 'submit' }, has ? t.change : t.send)),
       preview);

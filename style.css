@@ -816,3 +816,17 @@ body.view-dark:not(.tv) .toggle-tile.on { background: #3a3120; }
 .modal-x { font-size: 20px; min-width: 44px; min-height: 44px; }
 body.view-dark:not(.tv) .invite-modal .modal-head { background: inherit; }
 .invite-modal label, .invite-modal p { text-align: left; }
+
+/* v10 mini f: the main button while answers come in */
+button.waiting { background: #d7dbe2; color: #3a4150; }
+button.waiting .wait-count { font-weight: 800; }
+button.all-in { background: #1f9d55; color: #fff; animation: allin-pulse 1.4s ease-in-out 3; }
+@keyframes allin-pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(31, 157, 85, .55); transform: scale(1); } 50% { box-shadow: 0 0 0 14px rgba(31, 157, 85, 0); transform: scale(1.04); } }
+.remote-code button { margin-top: 8px; }
+
+/* v10 mini g: the QR code always has its square place (also before it is drawn); with a long unit the send button goes under the estimate field */
+.qr { aspect-ratio: 1 / 1; }
+.estimate.long-unit { flex-direction: column; gap: 10px; }
+.estimate.long-unit > button { width: 100%; padding: 14px; font-size: 20px; }
+.estimate.long-unit input::placeholder { font-size: 16px; }
+.estimate.long-unit .est-unit { padding: 0 10px; }
