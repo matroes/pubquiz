@@ -1,12 +1,13 @@
-import { configured, auth, r, get, set, update, onValue, onAuthStateChanged, signInAnonymously, serverNow } from './fb.js?v=20261222a';
-import { difficulty, list, ranking, formatNumber, localQuestion, langName, ui, roundName, normAnswer } from './logic.js?v=20261222a';
-import { h, mount, toast, notConfigured, podium, podiumAnnounce, confetti, scoreboard, countdown, startTicker, reviewList, shareButton } from './ui.js?v=20261222a';
-import { setupIdle } from './idle.js?v=20261222a';
-import { applyTheme } from './themes.js?v=20261222a';
-import { imageBox } from './images.js?v=20261222a';
-import { aaButton } from './a11y.js?v=20261222a';
-import { installSlot } from './pwa.js?v=20261222a';
-import { setupUpdate, maybeUpdate } from './update.js?v=20261222a';
+import { configured, auth, r, get, set, update, onValue, onAuthStateChanged, signInAnonymously, serverNow } from './fb.js?v=20261222b';
+import { difficulty, list, ranking, formatNumber, localQuestion, langName, ui, roundName, normAnswer } from './logic.js?v=20261222b';
+import { h, mount, toast, notConfigured, podium, podiumAnnounce, confetti, scoreboard, countdown, startTicker, reviewList, shareButton } from './ui.js?v=20261222b';
+import { setupIdle } from './idle.js?v=20261222b';
+import { applyTheme } from './themes.js?v=20261222b';
+import { imageBox } from './images.js?v=20261222b';
+import { aaButton } from './a11y.js?v=20261222b';
+import { installSlot, installBanner } from './pwa.js?v=20261222b';
+import { resultImage, shareCanvas } from './share-img.js?v=20261222b';
+import { setupUpdate, maybeUpdate } from './update.js?v=20261222b';
 
 const app = document.getElementById('app');
 let uid = null;
@@ -17,6 +18,8 @@ let estimateDraft = '';
 let openDraft = '';
 let lastSig = '';
 let lastStep = null;
+const openRounds = new Set(); // v10: which rounds of the question overview are open
+let fullOpen = false;          // v10: the full result list is open
 const browserLang = (navigator.language || 'nl').slice(0, 2).toLowerCase();
 let lang = localStorage.getItem('lang') || (browserLang === 'nl' ? 'nl' : browserLang);
 const T = () => ui(lang);
@@ -158,7 +161,7 @@ async function join(c, name, rejoin) {
     }
     // Only redraw when something this player sees changed (keeps the keyboard open while others answer).
     const st = game.state || {};
-    const sig = JSON.stringify([lang, game.title, st, game.current, game.reveal, game.scores, game.final, game.review, game.podiumStep, game.theme, game.jokers, game.test, !!game.pause, game.pause?.until, game.tiebreak, game.settings?.secret,
+    const sig = JSON.stringify([lang, game.title, st, game.current, game.reveal, game.scores, game.final, game.review, game.podiumStep, game.theme, game.jokers, game.test, !!game.pause, game.pause?.until, game.tiebreak, game.settings?.secret, game.votes?.[uid], game.award,
       st.phase === 'lobby' ? game.players : game.players?.[uid], game.answers?.[st.key]?.[uid]]);
     if (sig === lastSig) return;
     lastSig = sig;
@@ -224,6 +227,56 @@ function leave() {
 }
 
 const me = () => game.players?.[uid]?.name || '';
+
+// ---------- v10: the end page: podium, own place, the full result folded in, share, install bar, voting, questions ----------
+const MEDAL = { 1: '🥇', 2: '🥈', 3: '🥉' };
+function finalPage(rows) {
+  const t = T();
+  const n = rows.length;
+  const mine = rows.find(x => x.uid === uid);
+  const lantern = n > 3 ? rows[n - 1] : null;
+  const youLine = row => t.youLine.replace('{rank}', row.rank).replace('{n}', n).replace('{score}', row.score);
+  let mineBox = null;
+  if (mine) {
+    if (mine.rank <= 3) mineBox = h('div', { class: 'my-final' }, `${MEDAL[mine.rank] || ''} `, h('strong', {}, t.youPlace.replace('{rank}', mine.rank)), ' ', h('span', { class: 'muted' }, `${mine.score} ${t.ptsLong}`));
+    else mineBox = h('div', { class: 'my-final' + (mine === lantern ? ' lantern' : '') }, mine === lantern ? '🏮 ' : '', h('strong', {}, youLine(mine)));
+  }
+  const full = h('details', { class: 'full-result', open: fullOpen ? true : null, ontoggle: e => { fullOpen = e.target.open; } },
+    h('summary', {}, h('strong', {}, t.fullResult), h('span', { class: 'muted' }, t.playersN.replace('{n}', n))),
+    h('ol', { class: 'rest', 'data-notr': '' }, rows.map(row => h('li', { class: (row === lantern ? 'lantern' : '') + (row.uid === uid ? ' me' : '') },
+      h('span', { class: 'rank' }, `${row.rank}.`), h('span', { class: 'nm' }, row.name), h('span', { class: 'sc' }, `${row.score} ${t.pts}`)))));
+  const result = h('div', { class: 'card center final-card' }, h('h2', {}, t.resultTitle),
+    podium(rows, uid, t, Infinity, { top3Only: true }),
+    mineBox,
+    lantern && lantern !== mine ? h('p', { class: 'muted' }, `🏮 ${t.lantern}: `, h('span', { 'data-notr': '' }, lantern.name)) : null,
+    n > 3 ? full : null);
+  const shareBtn = h('button', { class: 'big share-result', onclick: () => shareResult(rows) }, t.shareResult);
+  const banner = sessionStorage.getItem('ibx_' + code) ? null : installBanner(h, uiLang(), t, () => sessionStorage.setItem('ibx_' + code, '1'));
+  const review = game.review ? list(game.review) : [];
+  const award = awardLine(review, t);
+  const vote = review.length ? h('div', { class: 'card vote-card' }, h('strong', {}, t.voteTitle), h('div', { class: 'muted' }, t.voteHint), award) : null;
+  const overview = review.length ? h('div', { class: 'card' }, reviewList(review, { lang, myUid: uid, answers: game.answers, players: game.players, showNames: true, t, structure: game.structure,
+    openRounds, votes: game.votes?.[uid] || {}, onVote: (key, on) => update(r(`games/${code}/votes/${uid}`), { [key]: on ? true : null }).catch(e => toast(e.message, 'err')) })) : null;
+  return [result, shareBtn, banner, vote, overview];
+}
+function awardLine(review, t) {
+  const keys = list(game.award?.keys);
+  if (!keys.length) return null;
+  const parts = keys.map(k => {
+    const i = review.findIndex(it => `${it.r}_${it.q}` === k);
+    return i < 0 ? null : `${i + 1}. ${localQuestion(review[i].question, lang).text}`;
+  }).filter(Boolean);
+  return h('div', { class: 'award-line' }, h('strong', {}, t.awardTitle), ' ', h('span', { 'data-notr': '' }, parts.join(' · ')), ' ', h('span', { class: 'muted' }, t.awardStars.replace('{n}', game.award.stars || 0)));
+}
+async function shareResult(rows) {
+  const t = T();
+  try {
+    const canvas = await resultImage({ title: game.title, date: new Date().toLocaleDateString(lang === 'nl' ? 'nl-NL' : undefined), theme: game.theme || {}, rows, myUid: uid, mode: 'player',
+      t: { result: t.resultTitle, lantern: t.lantern, youLine: t.youLine, ptsLong: t.ptsLong } });
+    const res = await shareCanvas(canvas, 'mr-pubquiz-uitslag.png', t.shareResultText);
+    if (res === 'saved') toast(t.imgSaved);
+  } catch (e) { toast(e.message, 'err'); }
+}
 const roundTitle = i => { const s = (game.structure || [])[i] || {}; return roundName((s.tr && s.tr[lang]) || s.title); };
 
 let lastBoard = '';
@@ -417,11 +470,10 @@ function render() {
     const rows = list(game.final);
     const shown = game.podiumStep ?? rows.length;
     const done = shown >= rows.length;
-    body = h('div', { class: 'card center' }, h('h2', {}, t.final),
-      done ? null : h('p', { class: 'muted' }, t.watchScreen),
-      done ? null : podiumAnnounce(rows, shown, t),
-      podium(rows, uid, t, shown),
-      done && game.review ? reviewList(game.review, { lang, myUid: uid, answers: game.answers, players: game.players, showNames: true, t, structure: game.structure }) : null);
+    body = done ? finalPage(rows) : h('div', { class: 'card center' }, h('h2', {}, t.final),
+      h('p', { class: 'muted' }, t.watchScreen),
+      podiumAnnounce(rows, shown, t),
+      podium(rows, uid, t, shown));
   } else {
     body = h('div', { class: 'card center' }, h('p', {}, t.waiting));
   }

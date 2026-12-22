@@ -739,3 +739,60 @@ body.tv .screen-gear-wrap { right: calc(14px + var(--overscan, 0) * 1vw); bottom
 .share-app { display: block; margin: 10px auto; }
 body.fit-measure .stage { min-height: 0 !important; }
 .pause-at { font-size: 1.3em; font-weight: 700; margin: 4px 0 0; }
+
+/* ---------- v10: end page, question overview per round, voting, install bar, share, invitation ---------- */
+.review { text-align: left; margin-top: 4px; border-top: 0; padding-top: 0; }
+.review-title { margin: 0 0 8px; text-align: left; }
+.stage .review { margin-top: 22px; border-top: 2px solid var(--line); padding-top: 12px; }
+.review-round { border-bottom: 1px solid var(--line); margin: 0; color: inherit; }
+.review-round:last-child { border-bottom: 0; }
+.review-round > summary { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 12px 4px; cursor: pointer; list-style: none; font-size: 17px; text-align: left; }
+.review-round > summary::-webkit-details-marker { display: none; }
+.review-round > summary::before { content: '▸'; margin-right: 6px; color: var(--muted); }
+.review-round[open] > summary::before { content: '▾'; }
+.review-round > summary strong { flex: 1; }
+.review-round[open] > summary { background: #f6f3ef; border-radius: 10px; padding: 12px 10px; }
+.review-round .review-item { display: flex; gap: 8px; align-items: flex-start; border: 0; border-bottom: 1px solid #f0f0f0; border-radius: 0; margin: 0; padding: 10px 4px 10px 14px; }
+.review-main { flex: 1; min-width: 0; }
+.review-q { font-weight: 600; }
+.review-a { font-weight: 600; font-size: 14px; margin: 2px 0; }
+.star-btn { background: none; border: 0; font-size: 28px; line-height: 1; color: #b8b8b8; padding: 2px 6px; min-height: 0; cursor: pointer; box-shadow: none; }
+.star-btn.on { color: var(--gold); }
+.star-count { font-size: 14px; font-weight: 700; color: #9a6b00; white-space: nowrap; }
+.final-card .podium { margin-top: 12px; }
+.my-final { background: #fff7e0; border: 2px solid var(--gold); border-radius: 12px; padding: 10px 12px; font-size: 20px; margin: 12px auto 4px; max-width: 480px; }
+.my-final .muted { font-size: 16px; }
+.my-final.lantern { background: #ffe3e3; border-color: var(--bad); }
+.full-result { border-top: 1px solid var(--line); margin-top: 10px; text-align: left; }
+.full-result > summary { display: flex; justify-content: space-between; padding: 12px 4px 4px; cursor: pointer; list-style: none; }
+.full-result > summary::-webkit-details-marker { display: none; }
+.full-result > summary::before { content: '▸'; margin-right: 6px; color: var(--muted); }
+.full-result[open] > summary::before { content: '▾'; }
+.full-result > summary strong { flex: 1; }
+button.share-result { display: block; width: 100%; margin: 0 0 14px; }
+.install-banner { display: flex; gap: 12px; align-items: center; background: #fff8ee; }
+.install-banner img { border-radius: 10px; flex: none; }
+.ib-body { flex: 1; font-size: 15px; }
+.ib-btn { margin-top: 8px; background: var(--gold); color: #14213d; font-weight: 800; font-size: 17px; padding: 10px 20px; border: 0; border-radius: 10px; }
+.ib-close { align-self: flex-start; }
+.vote-card .muted { margin-top: 2px; }
+.award-line { margin-top: 10px; padding: 8px 10px; background: #fff7e0; border-radius: 10px; }
+.award-box { background: #fff7e0; border: 2px solid var(--gold); border-radius: 14px; padding: 12px 16px; margin: 10px auto 6px; max-width: 640px; }
+.award-title { font-size: 22px; font-weight: 800; }
+.award-q { font-size: 18px; margin-top: 4px; }
+.award-stars { font-weight: 700; color: #9a6b00; margin-top: 4px; }
+body.tv .award-box { max-width: 900px; }
+body.tv .award-title { font-size: 34px; }
+body.tv .award-q { font-size: 28px; }
+.end-tools { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; align-items: center; margin: 12px 0 4px; }
+.vote-count { width: 100%; text-align: center; }
+.panel-row .vote-count { width: auto; color: #ffffffb0; }
+.invite-modal { max-width: 560px; }
+.invite-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
+.invite-preview { margin: 12px 0; }
+.invite-canvas { width: 100%; height: auto; border-radius: 10px; box-shadow: 0 4px 16px #0003; display: block; }
+.invite-btns { display: flex; flex-wrap: wrap; gap: 8px; }
+.invite-btns button { flex: 1 1 140px; }
+body.view-dark:not(.tv) .review-round[open] > summary { background: #2a2a30; }
+body.view-dark:not(.tv) .my-final, body.view-dark:not(.tv) .award-line, body.view-dark:not(.tv) .award-box, body.view-dark:not(.tv) .install-banner { background: #3a3120; }
+.final-card .step.me .step-name { color: var(--ink); }

@@ -52,3 +52,32 @@ function iosHelp(h, t) {
       h('button', { type: 'button', onclick: () => box.remove() }, t.close))));
   document.body.append(box);
 }
+
+// v10: a calm bar after the quiz ("Leuk gespeeld! Zet Mr Pubquiz op je beginscherm…"). Only when installing is possible
+// and the app is not installed yet. t: { installTitle, installText, installBtn, close }; onClose: the ✕ was tapped.
+export function installBanner(h, lang, t, onClose) {
+  const tx = TXT[lang === 'nl' ? 'nl' : 'en'];
+  const slot = h('div', { class: 'install-banner-slot', 'data-notr': '' });
+  const fill = () => {
+    if (!slot.isConnected && slot.dataset.drawn) { slots.delete(fill); return; }
+    slot.dataset.drawn = '1';
+    const can = !isStandalone() && (deferred || isIOS());
+    if (!can) { slot.replaceChildren(); return; }
+    const go = async () => {
+      if (deferred) {
+        const ev = deferred;
+        ev.prompt();
+        try { await ev.userChoice; } catch { /* ignore */ }
+        deferred = null; redraw();
+      } else iosHelp(h, tx);
+    };
+    slot.replaceChildren(h('div', { class: 'card install-banner' },
+      h('img', { src: 'icons/logo-128.png', alt: '', width: 48, height: 48 }),
+      h('div', { class: 'ib-body' }, h('div', {}, h('strong', {}, t.installTitle), ' ', t.installText),
+        h('button', { type: 'button', class: 'ib-btn', onclick: go }, t.installBtn)),
+      h('button', { type: 'button', class: 'ghost small ib-close', title: t.close, 'aria-label': t.close, onclick: () => { slot.replaceChildren(); onClose?.(); } }, '✕')));
+  };
+  slots.add(fill);
+  fill();
+  return slot;
+}

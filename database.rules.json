@@ -109,6 +109,14 @@
           "claimedBy": {
             ".write": "auth != null && !data.exists() && newData.val() === auth.uid && data.parent().child('until').val() > now && !data.parent().parent().child('players/' + auth.uid).exists() && !data.parent().parent().child('kicked/' + auth.uid).exists()"
           }
+        },
+        "votes": {
+          "$pid": {
+            ".write": "auth != null && auth.uid === $pid && data.parent().parent().child('players/' + $pid).exists() && data.parent().parent().child('state/phase').val() === 'final'",
+            "$key": {
+              ".validate": "newData.isBoolean() && $key.matches(/^[0-9]+_[0-9]+$/)"
+            }
+          }
         }
       }
     },

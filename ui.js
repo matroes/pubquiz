@@ -1,4 +1,4 @@
-import { list, localQuestion, ui, roundName } from './logic.js?v=20261222a';
+import { list, localQuestion, ui, roundName } from './logic.js?v=20261222b';
 // Small DOM helpers. All user text goes in via text nodes, never as HTML.
 export function h(tag, attrs = {}, ...children) {
   const el = document.createElement(tag);
@@ -42,7 +42,7 @@ export function notConfigured() {
 export const revealOrder = (i, n) => (i >= 3 ? n - 1 - i : Math.max(0, n - 3) + (Math.min(n, 3) - 1 - i));
 export const lanternUid = rows => (rows.length >= 3 ? rows[rows.length - 1].uid : null);
 
-export function podium(rows, myUid, t = { pts: 'pnt', lantern: 'Rode lantaarn' }, shown = Infinity) {
+export function podium(rows, myUid, t = { pts: 'pnt', lantern: 'Rode lantaarn' }, shown = Infinity, opts = {}) {
   const n = rows.length;
   const lastUid = lanternUid(rows);
   const visible = i => revealOrder(i, n) < shown;
@@ -53,11 +53,11 @@ export function podium(rows, myUid, t = { pts: 'pnt', lantern: 'Rode lantaarn' }
       h('div', { class: 'step-name' }, '❓'), h('div', { class: 'step-score' }, '\u00a0'),
       h('div', { class: 'step-block' }, h('span', {}, String(pos))));
     return h('div', { class: `step step-${pos} shown` + (row.uid === myUid ? ' me' : '') },
-      h('div', { class: 'step-name' }, row.name, row.uid === lastUid ? ' 🏮' : ''),
+      h('div', { class: 'step-name' }, row.uid === myUid && myUid && t.you ? `${t.you} (${row.name})` : row.name, row.uid === lastUid ? ' 🏮' : ''),
       h('div', { class: 'step-score' }, `${row.score} ${t.pts}`),
       h('div', { class: 'step-block' }, h('span', {}, String(row.rank))));
   };
-  const rest = rows.slice(3).map((row, k) => ({ row, i: k + 3 })).filter(x => visible(x.i));
+  const rest = opts.top3Only ? [] : rows.slice(3).map((row, k) => ({ row, i: k + 3 })).filter(x => visible(x.i));
   return h('div', { class: 'podium-wrap', 'data-notr': '' },
     h('div', { class: 'podium' }, place(rows[1], 2), place(rows[0], 1), place(rows[2], 3)),
     rest.length ? h('ol', { class: 'rest' }, rest.map(({ row }) =>
@@ -66,7 +66,7 @@ export function podium(rows, myUid, t = { pts: 'pnt', lantern: 'Rode lantaarn' }
         h('span', { class: 'nm' }, row.name),
         h('span', { class: 'sc' }, `${row.score} ${t.pts}`),
         row.uid === lastUid ? h('span', { class: 'lantern-tag' }, `🏮 ${t.lantern}`) : null))) : null,
-    n === 3 && visible(2) ? h('p', { class: 'muted center' }, `🏮 ${t.lantern}: ${rows[2].name}`) : null);
+    n === 3 && visible(2) && !opts.top3Only ? h('p', { class: 'muted center' }, `🏮 ${t.lantern}: ${rows[2].name}`) : null);
 }
 
 // The big line above the podium during the reveal: who was just revealed.
@@ -152,21 +152,24 @@ export function countdown(deadline, label = 'sec') {
 
 // ---------- Review after the quiz ----------
 // opts: { lang, myUid, answers, players, showNames, t, structure }
+// v10: one block with the rounds below each other, all folded in by default. Per round the own score (players)
+// or the number of questions. opts.openRounds (a Set) keeps which rounds are open across redraws.
+// opts.votes / opts.onVote: the ☆/★ behind every question to vote for the nicest question (players, at the end).
 export function reviewList(items, opts) {
   const t = opts.t || ui(opts.lang || 'nl');
   const lang = opts.lang || 'nl';
-  let lastRound = -1;
-  const out = [];
+  const open = opts.openRounds || new Set();
+  const groups = [];
   list(items).forEach((it, i) => {
-    if (it.r !== lastRound) {
-      lastRound = it.r;
-      const s = (opts.structure || [])[it.r] || {};
-      out.push(h('h3', { class: 'review-round' }, [`${t.round} ${it.r + 1}`, roundName((s.tr && s.tr[lang]) || s.title)].filter(Boolean).join(': ')));
-    }
+    if (!groups.length || groups[groups.length - 1].r !== it.r) groups.push({ r: it.r, rows: [] });
+    groups[groups.length - 1].rows.push({ it, i });
+  });
+  const item = ({ it, i }) => {
     const q = localQuestion(it.question, lang);
     const rv = (it.reveal.tr && it.reveal.tr[lang]) || it.reveal;
     const pts = it.pts || {};
-    const mine = opts.myUid ? opts.answers?.[`${it.r}_${it.q}`]?.[opts.myUid] : undefined;
+    const key = `${it.r}_${it.q}`;
+    const mine = opts.myUid ? opts.answers?.[key]?.[opts.myUid] : undefined;
     let mineLabel = null;
     if (opts.myUid) {
       let txt = t.noAnswer;
@@ -179,14 +182,29 @@ export function reviewList(items, opts) {
       mineLabel = h('div', { class: 'review-mine ' + (pts[opts.myUid] ? 'good' : 'bad') }, `${pts[opts.myUid] ? '✅' : '❌'} ${t.yousaid}: ${txt}${tag}`);
     }
     const right = Object.keys(pts);
-    out.push(h('div', { class: 'review-item' },
-      h('div', { class: 'review-q' }, `${i + 1}. `, q.text),
-      h('div', { class: 'review-a' }, `✔ ${rv.answerText}`),
-      mineLabel,
-      opts.showNames ? h('div', { class: 'muted' }, `${q.type === 'estimate' ? (it.reveal.exact ? t.exact : t.closest) : t.rightBy}: ${right.map(u => opts.players?.[u]?.name || '?').join(', ') || t.nobody}`) : null,
-      rv.explanation ? h('div', { class: 'explanation' }, '💡 ', rv.explanation) : null));
+    const voted = !!opts.votes?.[key];
+    return h('div', { class: 'review-item' },
+      h('div', { class: 'review-main' },
+        h('div', { class: 'review-q' }, `${i + 1}. `, q.text),
+        mineLabel,
+        h('div', { class: 'review-a' }, `✔ ${rv.answerText}`),
+        opts.showNames ? h('div', { class: 'muted' }, `${q.type === 'estimate' ? (it.reveal.exact ? t.exact : t.closest) : t.rightBy}: ${right.map(u => opts.players?.[u]?.name || '?').join(', ') || t.nobody}`) : null,
+        rv.explanation ? h('div', { class: 'explanation' }, '💡 ', rv.explanation) : null),
+      opts.onVote ? h('button', { type: 'button', class: 'star-btn' + (voted ? ' on' : ''), 'aria-pressed': voted ? 'true' : 'false', title: t.voteStar, 'aria-label': t.voteStar,
+        onclick: () => opts.onVote(key, !voted) }, voted ? '★' : '☆') : null,
+      opts.stars?.[key] ? h('span', { class: 'star-count' }, `⭐ ${opts.stars[key]}`) : null);
+  };
+  const boxes = groups.map(g => {
+    const s = (opts.structure || [])[g.r] || {};
+    const name = [`${t.round} ${g.r + 1}`, roundName((s.tr && s.tr[lang]) || s.title)].filter(Boolean).join(': ');
+    const good = opts.myUid ? g.rows.filter(({ it }) => (it.pts || {})[opts.myUid]).length : 0;
+    const side = opts.myUid ? t.roundScore.replace('{n}', good).replace('{m}', g.rows.length) : t.questionsN.replace('{n}', g.rows.length);
+    const d = h('details', { class: 'review-round', open: open.has(g.r) ? true : null, ontoggle: e => { if (e.target.open) open.add(g.r); else open.delete(g.r); } },
+      h('summary', {}, h('strong', {}, name), h('span', { class: 'muted' }, side)),
+      g.rows.map(item));
+    return d;
   });
-  return h('details', { class: 'review', open: true, 'data-notr': '' }, h('summary', {}, h('strong', {}, t.review)), out);
+  return h('div', { class: 'review', 'data-notr': '' }, h('h3', { class: 'review-title' }, t.review), boxes);
 }
 
 // ---------- Share the app ----------

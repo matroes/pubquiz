@@ -27,6 +27,30 @@ const EN = {
   '🥁 Onthullen': '🥁 Reveal', 'Volgende ▶': 'Next ▶', '⏩ Alles tonen': '⏩ Show all', 'Geluid aan/uit': 'Sound on/off',
   '🎧 Geluiden testen': '🎧 Test sounds', '🔔 Nieuwe vraag': '🔔 New question', '⏱ Laatste 5 seconden': '⏱ Last 5 seconds', '⏰ Tijd om': "⏰ Time's up",
   '🥁 Antwoord': '🥁 Answer', '🎵 Einde ronde': '🎵 End of round', '🏮 Rode lantaarn': '🏮 Red lantern', '🥉 Podiumplek': '🥉 Podium place', '🏆 Winnaar': '🏆 Winner',
+  // v10
+  "Sterren van spelers: zo vaak vonden spelers dit de leukste vraag": "Stars from players: how often players liked this question best",
+  "Er is nog niet gestemd.": "Nobody has voted yet.",
+  "⭐ Nog niemand heeft gestemd": "⭐ Nobody has voted yet",
+  "Plaatje opgeslagen ✓": "Image saved ✓",
+  "📋 De hele lijst": "📋 The full list",
+  "🏆 Podium en rode lantaarn": "🏆 Podium and red lantern",
+  "Spelers kunnen hun eigen plaatje delen vanaf hun telefoon.": "Players can share their own image from their phone.",
+  "Je bent uitgenodigd voor een pubquiz!": "You're invited to a pub quiz!",
+  "📅 Zet in je agenda": "📅 Add to your calendar",
+  "Alles is optioneel. Je ziet het plaatje meteen veranderen.": "Everything is optional. The image changes as you type.",
+  "bijv. Café De Gouden Leeuw": "e.g. The Golden Lion pub",
+  "bijv. Neem je slimste vrienden mee!": "e.g. Bring your smartest friends!",
+  "Titel van de quiz tonen": "Show the quiz title",
+  "💌 Uitnodiging maken": "💌 Create invitation",
+  "📸 Deel uitslag": "📸 Share result",
+  "⭐ Publieksprijs tonen": "⭐ Show audience award",
+  "⭐ Publieksprijs verbergen": "⭐ Hide audience award",
+  "🏆 Publieksprijs": "🏆 Audience award",
+  "📅 Datum": "📅 Date",
+  "🕗 Tijd": "🕗 Time",
+  "📍 Plek": "📍 Place",
+  "💬 Berichtje": "💬 Message",
+  "📤 Delen": "📤 Share",
   // v9
   "Speel mee met Mr Pubquiz! Gratis pubquiz-app voor op je telefoon 🍺": "Play along with Mr Pubquiz! Free pub quiz app for your phone 🍺",
   "Link gekopieerd ✓": "Link copied ✓",
@@ -602,6 +626,7 @@ const EN = {
 };
 
 const PATTERNS = [
+  [/^Vraag (\d+): $/, 'Question $1: '], [/^⭐ (\d+) speler\(s\) hebben gestemd$/, '⭐ $1 player(s) voted'],
   [/^We gaan verder om (.+)$/, 'We continue at $1'], [/^🧐 Nakijken, ronde (\d+)$/, '🧐 Checking, round $1'], [/^(\d+) min$/, '$1 min'], [/^Naar ronde (\d+)$/, 'To round $1'],
   [/^Naar ronde (\d+)$/, 'To round $1'], [/^✅ Ronde (\d+) is klaar$/, '✅ Round $1 is done'],
   [/^(.+) verwijderen\? Deze speler kan dan niet meer meedoen met deze telefoon\.$/s, 'Remove $1? This player can then no longer play with this phone.'],

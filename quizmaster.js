@@ -1,28 +1,29 @@
 import {
   configured, auth, r, get, set, update, remove, onValue, onAuthStateChanged, loginWithGoogle, signOut, signInAnonymously, serverTimestamp, serverNow,
-} from './fb.js?v=20261222a';
+} from './fb.js?v=20261222b';
 import {
   DIFFICULTIES, TYPES, SCORE_WHEN, SCORE_WHO, difficulty, newQuestion, changeType, list, cleanQuiz,
   validateQuiz, publicQuestion, answerLabel, answerKey, questionPoints, totals, ranking, parseImport, makePrompt, openAccepted, normAnswer,
   LANGUAGES, langName, translationStatus, TIMER_MODES, questionSeconds, isExact, roundName, AUTO_NEXT_SECONDS, revealData, buildReview, roundMax, roundSpread, validTr, makeTranslatePrompt, translationItems, applyTranslations, ui, formatNumber,
   quizMinutes, roundMinutes, fmtMinutes, makeCheckPrompt, applyCheck,
-  tieGroups, applyTiebreak,
-} from './logic.js?v=20261222a';
-import { openPreview } from './preview.js?v=20261222a';
-import { h, mount, toast, notConfigured, podium, podiumAnnounce, confetti, lanternUid, revealOrder, scoreboard, diffBadge, countdown, startTicker, reviewList, shareButton } from './ui.js?v=20261222a';
-import { THEMES, CUSTOM, resolveTheme, applyTheme, themeLabel } from './themes.js?v=20261222a';
-import { play, preview, SOUND_NAMES, setSound, soundOn } from './sounds.js?v=20261222a';
-import { startMusic, stopMusic, musicBlocked } from './music.js?v=20261222a';
-import { setupIdle } from './idle.js?v=20261222a';
-import { deviceInfo } from './device.js?v=20261222a';
+  tieGroups, applyTiebreak, localQuestion,
+} from './logic.js?v=20261222b';
+import { openPreview } from './preview.js?v=20261222b';
+import { h, mount, toast, notConfigured, podium, podiumAnnounce, confetti, lanternUid, revealOrder, scoreboard, diffBadge, countdown, startTicker, reviewList, shareButton } from './ui.js?v=20261222b';
+import { THEMES, CUSTOM, resolveTheme, applyTheme, themeLabel } from './themes.js?v=20261222b';
+import { play, preview, SOUND_NAMES, setSound, soundOn } from './sounds.js?v=20261222b';
+import { startMusic, stopMusic, musicBlocked } from './music.js?v=20261222b';
+import { setupIdle } from './idle.js?v=20261222b';
+import { deviceInfo } from './device.js?v=20261222b';
 import {
   MB, imageBox, compress, readImage, saveUpload, deleteImages, orphanImages, quizzesUsage, addRefs, dropRefs, syncRefs, usedBytes, quizImages, quizImageBytes, fmtBytes, DEFAULT_LIMIT, AVG, DAY_DOWNLOAD,
-} from './images.js?v=20261222a';
-import qrcode from './qrcode.js?v=20261222a';
-import { tr, portalLang, startAutoTranslate, langSwitch } from './i18n.js?v=20261222a';
-import { aaButton } from './a11y.js?v=20261222a';
-import { installSlot } from './pwa.js?v=20261222a';
-import { setupUpdate, maybeUpdate, quietFor } from './update.js?v=20261222a';
+} from './images.js?v=20261222b';
+import qrcode from './qrcode.js?v=20261222b';
+import { tr, portalLang, startAutoTranslate, langSwitch } from './i18n.js?v=20261222b';
+import { aaButton } from './a11y.js?v=20261222b';
+import { installSlot } from './pwa.js?v=20261222b';
+import { resultImage, inviteImage, shareCanvas, saveCanvas, downloadBlob } from './share-img.js?v=20261222b';
+import { setupUpdate, maybeUpdate, quietFor } from './update.js?v=20261222b';
 
 startAutoTranslate();
 // A running quiz always stays connected (timers and test players run here). Otherwise: disconnect after 10 idle minutes.
@@ -578,6 +579,7 @@ function showList() {
 function moreMenu(id) {
   const item = (label, fn, cls = '') => h('button', { class: cls, onclick: () => { closeMenus(); fn(); } }, label);
   const menu = h('div', { class: 'more-menu' },
+    item('💌 Uitnodiging maken', () => inviteModal(id)),
     item('🔗 Delen', () => shareQuiz(id)),
     item('💾 Back-up downloaden', () => downloadBackup(quizzes[id])),
     item('🗑 Quiz verwijderen', () => deleteQuiz(id), 'danger-text'));
@@ -998,7 +1000,8 @@ function questionCard(round, q, qi) {
   const typeInfo = TYPES.find(t => t.key === q.type);
   return h('div', { class: `question diff-border-${q.difficulty}` + (q.check ? ' checked' : ''), 'data-ri': edit.rounds.indexOf(round), 'data-qi': qi },
     h('div', { class: 'row between wrap' },
-      h('div', { class: 'row' }, moveTools('q', edit.rounds.indexOf(round), qi, qs.length), h('strong', {}, `Vraag ${qi + 1}`)),
+      h('div', { class: 'row' }, moveTools('q', edit.rounds.indexOf(round), qi, qs.length), h('strong', {}, `Vraag ${qi + 1}`),
+        Number(q.stars) > 0 ? h('span', { class: 'star-count', title: tr('Sterren van spelers: zo vaak vonden spelers dit de leukste vraag') }, `⭐ ${q.stars}`) : null),
       h('div', { class: 'row wrap' },
         h('select', { onchange: e => { replace(changeType(q, e.target.value)); renderEditor(); scheduleSave(); } },
           TYPES.map(t => h('option', { value: t.key, selected: t.key === q.type ? 'selected' : null }, t.label))),
@@ -1428,7 +1431,9 @@ async function startGame(quiz, settings, quizId = '', test = 0) {
     if (!(await get(r(`games/${code}/host`))).exists()) break;
   }
   const rounds = quiz.rounds.filter(rd => rd.questions.length);
-  const playQuiz = { title: quiz.title, baseLang: quiz.baseLang || 'nl', languages: quiz.languages || [], rounds, tiebreaker: quiz.tiebreaker || null };
+  // v10: quizId and roundMap (the round numbers in the saved quiz) so the stars of the vote can be added to the quiz afterwards.
+  const roundMap = quiz.rounds.map((rd, i) => (rd.questions.length ? i : -1)).filter(i => i >= 0);
+  const playQuiz = { title: quiz.title, baseLang: quiz.baseLang || 'nl', languages: quiz.languages || [], rounds, tiebreaker: quiz.tiebreaker || null, quizId: test ? '' : quizId, roundMap };
   if (settings.secret) settings = { ...settings, scoreWhen: 'end' };
   await set(r(`hosts/${user.uid}/games/${code}`), playQuiz);
   const logId = test ? '' : Date.now().toString(36) + code;
@@ -1472,6 +1477,8 @@ async function showGame(code) {
     localStorage.removeItem('activeGame'); return showList();
   }
   playQuiz = cleanQuiz(qsnap.val());
+  playQuiz.quizId = qsnap.val().quizId || '';
+  playQuiz.roundMap = list(qsnap.val().roundMap);
   if (unsubGame) unsubGame();
   unsubGame = onValue(r(`games/${code}`), snap => {
     game = snap.val();
@@ -1482,6 +1489,157 @@ async function showGame(code) {
 
 // Every step of the quizmaster also stores when the game was last active (see closeForgottenGames).
 const gameUpdate = upd => update(r(`games/${gameCode}`), { ...upd, active: serverTimestamp() });
+
+// ---------- v10: voting for the nicest question, the audience award and sharing the result ----------
+const hostOpenRounds = new Set();
+function voteTally() {
+  const tally = {};
+  let voters = 0;
+  Object.values(game?.votes || {}).forEach(v => {
+    const keys = Object.keys(v || {}).filter(k => v[k]);
+    if (keys.length) voters++;
+    keys.forEach(k => { tally[k] = (tally[k] || 0) + 1; });
+  });
+  return { tally, voters };
+}
+async function showAward() {
+  const { tally } = voteTally();
+  const max = Math.max(0, ...Object.values(tally));
+  if (!max) return toast(tr('Er is nog niet gestemd.'));
+  await gameUpdate({ award: { keys: Object.keys(tally).filter(k => tally[k] === max), stars: max } });
+}
+function awardBox() {
+  const keys = list(game.award?.keys);
+  if (!keys.length) return null;
+  const review = list(game.review);
+  return h('div', { class: 'award-box' },
+    h('div', { class: 'award-title' }, '🏆 Publieksprijs'),
+    keys.map(k => {
+      const i = review.findIndex(it => `${it.r}_${it.q}` === k);
+      return i < 0 ? null : h('div', { class: 'award-q' }, h('span', {}, `Vraag ${i + 1}: `), h('span', { 'data-notr': '' }, localQuestion(review[i].question, playQuiz.baseLang).text));
+    }),
+    h('div', { class: 'award-stars' }, `${game.award.stars} ⭐`));
+}
+// Buttons for the quizmaster at the end: share the result and the audience award. Never on the big screen itself.
+function endTools(small = false) {
+  const { voters } = voteTally();
+  const cls = small ? 'ghost small' : 'ghost';
+  return [
+    h('button', { class: cls, onclick: shareResultModal }, '📸 Deel uitslag'),
+    voters ? h('button', { class: cls, onclick: game.award ? () => gameUpdate({ award: null }) : showAward }, game.award ? '⭐ Publieksprijs verbergen' : '⭐ Publieksprijs tonen') : null,
+    h('span', { class: 'muted small vote-count' }, voters ? `⭐ ${voters} speler(s) hebben gestemd` : '⭐ Nog niemand heeft gestemd'),
+  ];
+}
+function shareResultModal() {
+  const go = async mode => {
+    closeModal();
+    try {
+      const t = PT();
+      const canvas = await resultImage({ title: game.title, date: new Date().toLocaleDateString('nl-NL'), theme: game.theme || {}, rows: list(game.final), mode,
+        t: { result: t.resultTitle, lantern: t.lantern, youLine: t.youLine, ptsLong: t.ptsLong } });
+      const res = await shareCanvas(canvas, mode === 'full' ? 'mr-pubquiz-hele-uitslag.png' : 'mr-pubquiz-uitslag.png', t.shareResultText);
+      if (res === 'saved') toast(tr('Plaatje opgeslagen ✓'));
+    } catch (e) { toast(e.message, 'err'); }
+  };
+  openModal(h('div', { class: 'row between' }, h('h3', {}, '📸 Deel uitslag'), h('button', { class: 'ghost small', onclick: closeModal }, '✕')),
+    h('button', { class: 'big-btn', onclick: () => go('podium') }, '🏆 Podium en rode lantaarn'),
+    h('button', { class: 'ghost big-btn', onclick: () => go('full') }, '📋 De hele lijst'),
+    h('p', { class: 'muted small' }, 'Spelers kunnen hun eigen plaatje delen vanaf hun telefoon.'));
+}
+// When the quiz is closed: add the stars to the questions of the saved quiz (only if the question is still the same).
+async function saveVotes() {
+  if (!game || game.test || !playQuiz?.quizId || !user) return;
+  const { tally } = voteTally();
+  if (!Object.keys(tally).length) return;
+  const base = `hosts/${user.uid}/quizzes/${playQuiz.quizId}`;
+  const rounds = (await get(r(`${base}/rounds`))).val();
+  if (!rounds) return;
+  const upd = {};
+  Object.entries(tally).forEach(([k, n]) => {
+    const [ri, qi] = k.split('_').map(Number);
+    const orig = list(playQuiz.roundMap)[ri] ?? ri;
+    const q = list(list(rounds)[orig]?.questions)[qi];
+    const pq = list(playQuiz.rounds[ri]?.questions)[qi];
+    if (!q || !pq || q.text !== pq.text) return;
+    upd[`rounds/${orig}/questions/${qi}/stars`] = (Number(q.stars) || 0) + n;
+  });
+  if (Object.keys(upd).length) await update(r(base), upd);
+}
+
+// ---------- v10: 💌 invitation ----------
+function themeEmoji(spec) {
+  if (spec?.key === CUSTOM) return String(spec.emoji || '').trim() || '🍻';
+  return (THEMES.find(x => x.key === spec?.key) || THEMES[0]).emoji;
+}
+function inviteModal(id) {
+  const quiz = quizzes[id];
+  if (!quiz) return;
+  const key = 'invite_' + id;
+  let v = {};
+  try { v = JSON.parse(localStorage.getItem(key) || '{}') || {}; } catch { v = {}; }
+  const theme = resolveTheme(quiz.theme);
+  const canvasBox = h('div', { class: 'invite-preview' });
+  const link = new URL('./', location.href).href;
+  const whenText = () => {
+    const parts = [];
+    if (v.date) {
+      const d = new Date(v.date + 'T12:00:00');
+      if (!isNaN(d)) parts.push('📅 ' + d.toLocaleDateString(portalLang === 'nl' ? 'nl-NL' : 'en-GB', { weekday: 'short', day: 'numeric', month: 'long' }));
+    }
+    if (v.time) parts.push('🕗 ' + v.time);
+    return parts.join(' · ');
+  };
+  let drawn = null;
+  let timer = null;
+  const draw = async () => {
+    const c = await inviteImage({ theme, emoji: themeEmoji(quiz.theme), heading: tr('Je bent uitgenodigd voor een pubquiz!'), title: v.showTitle ? quiz.title : '',
+      when: whenText(), place: (v.place || '').trim(), message: (v.msg || '').trim(), link: link.replace(/^https?:\/\//, '').replace(/\/$/, '') });
+    drawn = c;
+    c.className = 'invite-canvas';
+    canvasBox.replaceChildren(c);
+    agendaBtn.style.display = v.date ? '' : 'none';
+  };
+  const change = (k, val) => { v[k] = val; localStorage.setItem(key, JSON.stringify(v)); clearTimeout(timer); timer = setTimeout(draw, 150); };
+  const shareText = () => [tr('Je bent uitgenodigd voor een pubquiz!'), v.showTitle ? `“${quiz.title}”` : '', whenText().replace(/[📅🕗] /gu, ''), v.place ? '📍 ' + v.place : '', v.msg || '', link].filter(Boolean).join('\n');
+  const agendaBtn = h('button', { class: 'ghost', onclick: () => downloadBlob(new Blob([inviteIcs(v, quiz, link)], { type: 'text/calendar' }), 'pubquiz.ics') }, '📅 Zet in je agenda');
+  openModal(
+    h('div', { class: 'row between' }, h('h3', {}, '💌 Uitnodiging maken'), h('button', { class: 'ghost small', onclick: closeModal }, '✕')),
+    h('p', { class: 'muted small' }, 'Alles is optioneel. Je ziet het plaatje meteen veranderen.'),
+    h('div', { class: 'invite-grid' },
+      h('div', {}, h('label', {}, '📅 Datum'), h('input', { type: 'date', value: v.date || '', oninput: e => change('date', e.target.value) })),
+      h('div', {}, h('label', {}, '🕗 Tijd'), h('input', { type: 'time', value: v.time || '', oninput: e => change('time', e.target.value) }))),
+    h('label', {}, '📍 Plek'), h('input', { value: v.place || '', maxlength: 60, placeholder: tr('bijv. Café De Gouden Leeuw'), oninput: e => change('place', e.target.value) }),
+    h('label', {}, '💬 Berichtje'), h('input', { value: v.msg || '', maxlength: 120, placeholder: tr('bijv. Neem je slimste vrienden mee!'), oninput: e => change('msg', e.target.value) }),
+    h('label', { class: 'inline' }, h('input', { type: 'checkbox', checked: !!v.showTitle, onchange: e => change('showTitle', e.target.checked) }), ' ', h('span', {}, 'Titel van de quiz tonen')),
+    canvasBox,
+    h('div', { class: 'invite-btns' },
+      h('button', { onclick: async () => { if (!drawn) return; const res = await shareCanvas(drawn, 'mr-pubquiz-uitnodiging.png', shareText()); if (res === 'saved') toast(tr('Plaatje opgeslagen ✓')); } }, '📤 Delen'),
+      h('button', { class: 'ghost', onclick: () => drawn && saveCanvas(drawn, 'mr-pubquiz-uitnodiging.png') }, '💾 Opslaan'),
+      agendaBtn));
+  modalEl?.querySelector('.modal-body')?.classList.add('invite-modal');
+  draw();
+}
+function inviteIcs(v, quiz, link) {
+  const esc = x => String(x || '').replace(/[\\;,]/g, m => '\\' + m).replace(/\n/g, '\\n');
+  const d = String(v.date || '').replace(/-/g, '');
+  let start, end;
+  if (v.time) {
+    const [hh, mm] = v.time.split(':').map(Number);
+    const s0 = new Date(`${v.date}T${v.time}:00`);
+    const e0 = new Date(s0.getTime() + 3 * 3600 * 1000);
+    const f = x => `${x.getFullYear()}${String(x.getMonth() + 1).padStart(2, '0')}${String(x.getDate()).padStart(2, '0')}T${String(x.getHours()).padStart(2, '0')}${String(x.getMinutes()).padStart(2, '0')}00`;
+    start = `DTSTART:${d}T${String(hh).padStart(2, '0')}${String(mm).padStart(2, '0')}00`;
+    end = `DTEND:${f(e0)}`;
+  } else {
+    const nd = new Date(v.date + 'T12:00:00'); nd.setDate(nd.getDate() + 1);
+    start = `DTSTART;VALUE=DATE:${d}`;
+    end = `DTEND;VALUE=DATE:${nd.getFullYear()}${String(nd.getMonth() + 1).padStart(2, '0')}${String(nd.getDate()).padStart(2, '0')}`;
+  }
+  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Mr Pubquiz//NL', 'BEGIN:VEVENT', `UID:${Date.now()}@mrpubquiz`,
+    `DTSTAMP:${new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '')}`, start, end,
+    `SUMMARY:${esc(v.showTitle ? `Pubquiz: ${quiz.title}` : 'Pubquiz')}`, v.place ? `LOCATION:${esc(v.place)}` : '',
+    `DESCRIPTION:${esc([v.msg, link].filter(Boolean).join('\n'))}`, 'END:VEVENT', 'END:VCALENDAR'].filter(Boolean).join('\r\n');
+}
 
 function stopGame() {
   closeModal();
@@ -2130,6 +2288,7 @@ function gearMenu() {
 }
 async function endQuiz() {
   if (!(await askConfirm(tr('Quiz afsluiten? Spelers worden eruit gegooid.'), 'Ja, afsluiten', true))) return;
+  try { await saveVotes(); } catch { /* the stars are a nice extra */ }
   await remove(r(`games/${gameCode}`));
   await remove(r(`hosts/${user.uid}/games/${gameCode}`));
   stopGame();
@@ -2167,7 +2326,8 @@ function renderRemote() {
     st.phase === 'judge' ? [h('p', { class: 'muted' }, `Goede antwoord: ${answerLabel(q, q.answer, playQuiz.baseLang)}${q.alternatives ? ` (ook goed: ${q.alternatives})` : ''}`), judgeList(q, (game.answers || {})[st.key] || {}, true)] : null) : null;
   const lobbyBox = st.phase === 'lobby' ? h('div', { class: 'remote-code' }, h('span', {}, 'Spelcode'), ' ', h('strong', { 'data-notr': '' }, gameCode),
     h('div', { class: 'muted small' }, 'Spelers scannen de QR-code op het grote scherm.')) : null;
-  const finalBox = st.phase === 'final' ? h('p', { class: 'muted' }, shown >= list(game.final).length ? 'Het podium is helemaal onthuld. 🎉' : `Podium: ${shown} van ${list(game.final).length} getoond`) : null;
+  const finalBox = st.phase === 'final' ? [h('p', { class: 'muted' }, shown >= list(game.final).length ? 'Het podium is helemaal onthuld. 🎉' : `Podium: ${shown} van ${list(game.final).length} getoond`),
+    shown >= list(game.final).length ? h('div', { class: 'end-tools' }, endTools()) : null] : null;
   const controls = h('div', { class: 'remote-controls' },
     h('div', { class: 'remote-small' },
       h('button', { class: 'ghost', disabled: canGoBack() ? null : true, onclick: goBack }, '◀ Terug'),
@@ -2232,6 +2392,7 @@ function screenPanel() {
         h('button', { class: 'ghost', disabled: game.state.phase === 'final' && !game.pause ? true : null, onclick: togglePause }, game.pause ? '▶ Verder' : '⏸️ Pauze'),
         act ? h('button', { class: 'panel-next', disabled: act.disabled ? true : null, onclick: act.fn }, act.label) : null),
       game.pause ? h('div', { class: 'panel-row' }, pauseControls()) : null,
+      !screenMode && game.state.phase === 'final' && (game.podiumStep ?? list(game.final).length) >= list(game.final).length ? h('div', { class: 'panel-row' }, endTools(true)) : null,
       h('div', { class: 'panel-row' },
         h('button', { class: 'ghost small', title: tr('Geluid aan/uit'), onclick: () => (screenMode ? update(r(`games/${gameCode}/settings`), { sounds: game.settings.sounds === false }) : (setSound(!soundOn()), renderGame())) }, soundOn() ? '🔊' : '🔇'),
         h('button', { class: 'ghost small', onclick: fs }, '⛶ Volledig scherm'),
@@ -2595,11 +2756,13 @@ function renderGame() {
       h('h2', {}, '🏁 Eindstand'),
       done && rows.length ? null : podiumAnnounce(rows, shown, PT()),
       done && rows[0] ? h('div', { class: 'announce winner', 'data-notr': '' }, PT().winner.replace('{name}', rows.filter(x => x.rank === 1).map(x => x.name).join(' & '))) : null,
+      done ? awardBox() : null,
       podium(rows, null, PT(), shown),
       !done ? h('div', { class: 'row center-row' },
         h('button', { class: 'big', 'data-primary': '', onclick: () => setPodiumStep(nextPodiumStep(shown, rows.length)) }, shown === 0 ? '🥁 Onthullen' : 'Volgende ▶'),
         h('button', { class: 'ghost small host-only', onclick: () => setPodiumStep(rows.length) }, '⏩ Alles tonen')) : null,
-      done && game.review ? reviewList(game.review, { lang: playQuiz.baseLang, t: PT(), players: players(), showNames: true, structure: s }) : null);
+      done && !screenMode ? h('div', { class: 'host-only end-tools' }, endTools()) : null,
+      done && game.review ? reviewList(game.review, { lang: playQuiz.baseLang, t: PT(), players: players(), showNames: true, structure: s, openRounds: hostOpenRounds, stars: voteTally().tally }) : null);
   }
   const manageBtn = h('button', { class: 'ghost', onclick: managePlayers }, '👥 Spelers beheren');
   const ctrlRow = !isTvLike() ? h('div', { class: 'row center-row host-only game-ctrl' },

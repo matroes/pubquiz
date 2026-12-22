@@ -352,3 +352,15 @@ Je kunt ook eerst de quiz op je telefoon starten en daarna in de wachtkamer het 
 **📐 Beeld passend maken.** Valt er op de tv een rand van het beeld af, klik dan op "📐 Beeld passend" (in het ⚙️-paneel of op het QR-scherm) of op je telefoon onder ⚙️ "📐 Beeld passend maken (tv)". Er verschijnen vier hoekjes. Maak het beeld kleiner tot je alle hoekjes ziet en klik op Klaar. Met het toetsenbord werken de pijltjes en + en −, en Enter sluit. De tv onthoudt het. Tip: zet in het beeldmenu van je tv het beeldformaat op "Just Scan", "Schermpassend" of "Origineel"; dan is het vaak niet eens nodig. Past de quiz niet helemaal op het scherm, dan maakt de app hem vanzelf een beetje kleiner.
 
 **🔗 App delen.** Op het spelersscherm en onderaan Mijn quizzen staat een knop om de app te delen. Op de telefoon opent het deelmenu (WhatsApp enzovoort), op de laptop wordt de link gekopieerd. In WhatsApp verschijnt een plaatje met het logo en "Mr Pubquiz". Heb je de link eerder gedeeld, dan kan WhatsApp nog even het oude voorbeeld laten zien.
+
+## Uitnodiging, uitslag delen en stemmen (versie 10)
+
+**💌 Uitnodiging.** Achter elke quiz staat in het ⋯-menu "💌 Uitnodiging maken". Vul (als je wilt) een datum, tijd, plek en berichtje in. Met het vinkje "Titel van de quiz tonen" komt de naam van de quiz erop; standaard staat dat uit, zodat het een verrassing blijft. Het plaatje krijgt de kleuren en emoji van je thema. Met 📤 Delen stuur je het via WhatsApp en dergelijke (op de laptop wordt het gedownload), met 💾 Opslaan bewaar je het plaatje, en met 📅 Zet in je agenda (alleen als er een datum is) krijg je een agendabestandje. Wat je invult, onthoudt je apparaat per quiz.
+
+**Het einde voor spelers.** Na het podium zien spelers bovenaan de uitslag met het podium, hun eigen plek in een geel vak en de rode lantaarn. De hele lijst staat ingeklapt onder "Toon de hele uitslag". Daaronder staan "📸 Deel uitslag", een balk om Mr Pubquiz op het beginscherm te zetten (alleen als dat kan en de app nog niet geïnstalleerd is; met ✕ weg voor deze quiz), het stemblok en de vragen met antwoorden en uitleg, per ronde ingeklapt met de eigen score per ronde.
+
+**📸 Deel uitslag.** Spelers krijgen een plaatje met het podium, de rode lantaarn en hun eigen plek. Jij kiest op het eindscherm (laptop, telefoon of het ⚙️-paneel) tussen "🏆 Podium en rode lantaarn" of "📋 De hele lijst". Op de tv zelf staat de knop nooit.
+
+**⭐ Stemmen op de leukste vraag.** Spelers tikken het sterretje naast de vragen die ze leuk vonden; meerdere mag, en het hoeft niet. Jij ziet hoeveel spelers gestemd hebben en kunt met "⭐ Publieksprijs tonen" de winnende vraag op de tv laten zien. Als je de quiz afsluit met "Quiz afsluiten", worden de sterren bij je quiz opgeteld: in de editor staat dan achter een vraag bijvoorbeeld "⭐ 7". Wie stemt nadat je hebt afgesloten, telt niet meer mee.
+
+**Nieuwe databaseregels.** Voor het stemmen zijn de regels aangepast: plak `database.rules.json` in Firebase bij Realtime Database → Rules en klik op Publish.
