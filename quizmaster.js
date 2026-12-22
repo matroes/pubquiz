@@ -1,29 +1,29 @@
 import {
   configured, auth, r, get, set, update, remove, onValue, onAuthStateChanged, loginWithGoogle, signOut, signInAnonymously, serverTimestamp, serverNow,
-} from './fb.js?v=20261222b';
+} from './fb.js?v=20261222c';
 import {
   DIFFICULTIES, TYPES, SCORE_WHEN, SCORE_WHO, difficulty, newQuestion, changeType, list, cleanQuiz,
   validateQuiz, publicQuestion, answerLabel, answerKey, questionPoints, totals, ranking, parseImport, makePrompt, openAccepted, normAnswer,
   LANGUAGES, langName, translationStatus, TIMER_MODES, questionSeconds, isExact, roundName, AUTO_NEXT_SECONDS, revealData, buildReview, roundMax, roundSpread, validTr, makeTranslatePrompt, translationItems, applyTranslations, ui, formatNumber,
   quizMinutes, roundMinutes, fmtMinutes, makeCheckPrompt, applyCheck,
   tieGroups, applyTiebreak, localQuestion,
-} from './logic.js?v=20261222b';
-import { openPreview } from './preview.js?v=20261222b';
-import { h, mount, toast, notConfigured, podium, podiumAnnounce, confetti, lanternUid, revealOrder, scoreboard, diffBadge, countdown, startTicker, reviewList, shareButton } from './ui.js?v=20261222b';
-import { THEMES, CUSTOM, resolveTheme, applyTheme, themeLabel } from './themes.js?v=20261222b';
-import { play, preview, SOUND_NAMES, setSound, soundOn } from './sounds.js?v=20261222b';
-import { startMusic, stopMusic, musicBlocked } from './music.js?v=20261222b';
-import { setupIdle } from './idle.js?v=20261222b';
-import { deviceInfo } from './device.js?v=20261222b';
+} from './logic.js?v=20261222c';
+import { openPreview } from './preview.js?v=20261222c';
+import { h, mount, toast, notConfigured, podium, podiumAnnounce, confetti, lanternUid, revealOrder, scoreboard, diffBadge, countdown, startTicker, reviewList, shareButton } from './ui.js?v=20261222c';
+import { THEMES, CUSTOM, resolveTheme, applyTheme, themeLabel } from './themes.js?v=20261222c';
+import { play, preview, SOUND_NAMES, setSound, soundOn } from './sounds.js?v=20261222c';
+import { startMusic, stopMusic, musicBlocked } from './music.js?v=20261222c';
+import { setupIdle } from './idle.js?v=20261222c';
+import { deviceInfo } from './device.js?v=20261222c';
 import {
   MB, imageBox, compress, readImage, saveUpload, deleteImages, orphanImages, quizzesUsage, addRefs, dropRefs, syncRefs, usedBytes, quizImages, quizImageBytes, fmtBytes, DEFAULT_LIMIT, AVG, DAY_DOWNLOAD,
-} from './images.js?v=20261222b';
-import qrcode from './qrcode.js?v=20261222b';
-import { tr, portalLang, startAutoTranslate, langSwitch } from './i18n.js?v=20261222b';
-import { aaButton } from './a11y.js?v=20261222b';
-import { installSlot } from './pwa.js?v=20261222b';
-import { resultImage, inviteImage, shareCanvas, saveCanvas, downloadBlob } from './share-img.js?v=20261222b';
-import { setupUpdate, maybeUpdate, quietFor } from './update.js?v=20261222b';
+} from './images.js?v=20261222c';
+import qrcode from './qrcode.js?v=20261222c';
+import { tr, portalLang, startAutoTranslate, langSwitch } from './i18n.js?v=20261222c';
+import { aaButton } from './a11y.js?v=20261222c';
+import { installSlot } from './pwa.js?v=20261222c';
+import { resultImage, inviteImage, shareCanvas, saveCanvas, downloadBlob } from './share-img.js?v=20261222c';
+import { setupUpdate, maybeUpdate, quietFor } from './update.js?v=20261222c';
 
 startAutoTranslate();
 // A running quiz always stays connected (timers and test players run here). Otherwise: disconnect after 10 idle minutes.
@@ -1602,6 +1602,16 @@ function inviteModal(id) {
   const change = (k, val) => { v[k] = val; localStorage.setItem(key, JSON.stringify(v)); clearTimeout(timer); timer = setTimeout(draw, 150); };
   const shareText = () => [tr('Je bent uitgenodigd voor een pubquiz!'), v.showTitle ? `“${quiz.title}”` : '', whenText().replace(/[📅🕗] /gu, ''), v.place ? '📍 ' + v.place : '', v.msg || '', link].filter(Boolean).join('\n');
   const agendaBtn = h('button', { class: 'ghost', onclick: () => downloadBlob(new Blob([inviteIcs(v, quiz, link)], { type: 'text/calendar' }), 'pubquiz.ics') }, '📅 Zet in je agenda');
+  // A wide tile with a switch: off = surprise, on = the quiz name is on the image.
+  const tileSub = h('div', { class: 'tt-sub' });
+  const titleTile = h('button', { type: 'button', class: 'toggle-tile', role: 'switch', onclick: () => { change('showTitle', !v.showTitle); paintTile(); } },
+    h('div', { class: 'tt-text' }, h('strong', {}, '🏷️ Titel van de quiz tonen'), tileSub), h('span', { class: 'tt-switch', 'aria-hidden': 'true' }));
+  const paintTile = () => {
+    titleTile.classList.toggle('on', !!v.showTitle);
+    titleTile.setAttribute('aria-checked', v.showTitle ? 'true' : 'false');
+    tileSub.textContent = tr(v.showTitle ? 'Aan: de naam staat op het plaatje' : 'Uit: het blijft een verrassing');
+  };
+  paintTile();
   openModal(
     h('div', { class: 'row between' }, h('h3', {}, '💌 Uitnodiging maken'), h('button', { class: 'ghost small', onclick: closeModal }, '✕')),
     h('p', { class: 'muted small' }, 'Alles is optioneel. Je ziet het plaatje meteen veranderen.'),
@@ -1610,7 +1620,7 @@ function inviteModal(id) {
       h('div', {}, h('label', {}, '🕗 Tijd'), h('input', { type: 'time', value: v.time || '', oninput: e => change('time', e.target.value) }))),
     h('label', {}, '📍 Plek'), h('input', { value: v.place || '', maxlength: 60, placeholder: tr('bijv. Café De Gouden Leeuw'), oninput: e => change('place', e.target.value) }),
     h('label', {}, '💬 Berichtje'), h('input', { value: v.msg || '', maxlength: 120, placeholder: tr('bijv. Neem je slimste vrienden mee!'), oninput: e => change('msg', e.target.value) }),
-    h('label', { class: 'inline' }, h('input', { type: 'checkbox', checked: !!v.showTitle, onchange: e => change('showTitle', e.target.checked) }), ' ', h('span', {}, 'Titel van de quiz tonen')),
+    titleTile,
     canvasBox,
     h('div', { class: 'invite-btns' },
       h('button', { onclick: async () => { if (!drawn) return; const res = await shareCanvas(drawn, 'mr-pubquiz-uitnodiging.png', shareText()); if (res === 'saved') toast(tr('Plaatje opgeslagen ✓')); } }, '📤 Delen'),

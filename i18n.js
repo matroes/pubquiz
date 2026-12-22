@@ -28,6 +28,9 @@ const EN = {
   '🎧 Geluiden testen': '🎧 Test sounds', '🔔 Nieuwe vraag': '🔔 New question', '⏱ Laatste 5 seconden': '⏱ Last 5 seconds', '⏰ Tijd om': "⏰ Time's up",
   '🥁 Antwoord': '🥁 Answer', '🎵 Einde ronde': '🎵 End of round', '🏮 Rode lantaarn': '🏮 Red lantern', '🥉 Podiumplek': '🥉 Podium place', '🏆 Winnaar': '🏆 Winner',
   // v10
+  "🏷️ Titel van de quiz tonen": "🏷️ Show the quiz title",
+  "Aan: de naam staat op het plaatje": "On: the name is on the image",
+  "Uit: het blijft een verrassing": "Off: it stays a surprise",
   "Sterren van spelers: zo vaak vonden spelers dit de leukste vraag": "Stars from players: how often players liked this question best",
   "Er is nog niet gestemd.": "Nobody has voted yet.",
   "⭐ Nog niemand heeft gestemd": "⭐ Nobody has voted yet",

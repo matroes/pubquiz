@@ -364,3 +364,5 @@ Je kunt ook eerst de quiz op je telefoon starten en daarna in de wachtkamer het 
 **⭐ Stemmen op de leukste vraag.** Spelers tikken het sterretje naast de vragen die ze leuk vonden; meerdere mag, en het hoeft niet. Jij ziet hoeveel spelers gestemd hebben en kunt met "⭐ Publieksprijs tonen" de winnende vraag op de tv laten zien. Als je de quiz afsluit met "Quiz afsluiten", worden de sterren bij je quiz opgeteld: in de editor staat dan achter een vraag bijvoorbeeld "⭐ 7". Wie stemt nadat je hebt afgesloten, telt niet meer mee.
 
 **Nieuwe databaseregels.** Voor het stemmen zijn de regels aangepast: plak `database.rules.json` in Firebase bij Realtime Database → Rules en klik op Publish.
+
+**Mini-update (20261222c).** In de uitnodiging is "Titel van de quiz tonen" nu een brede tegel met een schuifje. Uit (standaard) blijft de naam een verrassing; aan kleurt de tegel geel en staat de naam op het plaatje. Je kunt op de hele tegel tikken.

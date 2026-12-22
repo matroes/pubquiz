@@ -796,3 +796,15 @@ body.tv .award-q { font-size: 28px; }
 body.view-dark:not(.tv) .review-round[open] > summary { background: #2a2a30; }
 body.view-dark:not(.tv) .my-final, body.view-dark:not(.tv) .award-line, body.view-dark:not(.tv) .award-box, body.view-dark:not(.tv) .install-banner { background: #3a3120; }
 .final-card .step.me .step-name { color: var(--ink); }
+/* v10 mini: title choice on the invitation as a tile with a switch */
+.toggle-tile { display: flex; align-items: center; gap: 12px; width: 100%; margin: 14px 0 0; padding: 12px 14px; border: 1px solid #d1d5db; border-radius: 12px; background: #fff; color: var(--ink); text-align: left; cursor: pointer; box-shadow: none; font: inherit; }
+.toggle-tile .tt-text { flex: 1; }
+.toggle-tile strong { font-size: 16px; }
+.tt-sub { font-size: 13px; color: var(--muted); margin-top: 2px; }
+.tt-switch { width: 50px; height: 28px; border-radius: 14px; background: #d1d5db; position: relative; flex: none; transition: background .2s; }
+.tt-switch::after { content: ''; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px #0004; transition: left .2s; }
+.toggle-tile.on { border-color: var(--gold); background: #fff8e1; }
+.toggle-tile.on .tt-switch { background: var(--gold); }
+.toggle-tile.on .tt-switch::after { left: 25px; }
+body.view-dark:not(.tv) .toggle-tile { background: #23232a; color: #eee; }
+body.view-dark:not(.tv) .toggle-tile.on { background: #3a3120; }
