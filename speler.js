@@ -1,13 +1,13 @@
-import { configured, auth, r, get, set, update, onValue, onAuthStateChanged, signInAnonymously, serverNow } from './fb.js?v=20261222d';
-import { difficulty, list, ranking, formatNumber, localQuestion, langName, ui, roundName, normAnswer } from './logic.js?v=20261222d';
-import { h, mount, toast, notConfigured, podium, podiumAnnounce, confetti, scoreboard, countdown, startTicker, reviewList, shareButton } from './ui.js?v=20261222d';
-import { setupIdle } from './idle.js?v=20261222d';
-import { applyTheme } from './themes.js?v=20261222d';
-import { imageBox } from './images.js?v=20261222d';
-import { aaButton } from './a11y.js?v=20261222d';
-import { installSlot, installBanner } from './pwa.js?v=20261222d';
-import { resultImage, shareCanvas } from './share-img.js?v=20261222d';
-import { setupUpdate, maybeUpdate } from './update.js?v=20261222d';
+import { configured, auth, r, get, set, update, onValue, onAuthStateChanged, signInAnonymously, serverNow } from './fb.js?v=20261222e';
+import { difficulty, list, ranking, formatNumber, localQuestion, langName, ui, roundName, normAnswer } from './logic.js?v=20261222e';
+import { h, mount, toast, notConfigured, podium, podiumAnnounce, confetti, scoreboard, countdown, startTicker, reviewList, shareButton } from './ui.js?v=20261222e';
+import { setupIdle } from './idle.js?v=20261222e';
+import { applyTheme } from './themes.js?v=20261222e';
+import { imageBox } from './images.js?v=20261222e';
+import { aaButton } from './a11y.js?v=20261222e';
+import { installSlot, installBanner } from './pwa.js?v=20261222e';
+import { resultImage, shareCanvas } from './share-img.js?v=20261222e';
+import { setupUpdate, maybeUpdate } from './update.js?v=20261222e';
 
 const app = document.getElementById('app');
 let uid = null;
@@ -280,7 +280,7 @@ async function shareResult(rows) {
 const roundTitle = i => { const s = (game.structure || [])[i] || {}; return roundName((s.tr && s.tr[lang]) || s.title); };
 
 let lastBoard = '';
-function myScoreBox() {
+function myScoreBox(withMove = false) {
   const t = T();
   if (!game.scores) return null;
   const label = scoresLabel();
@@ -288,6 +288,8 @@ function myScoreBox() {
     // ▲▼ compared with the previous standings; the rows slide only the first time.
     const rows = ranking(game.scores, game.players);
     const prev = game.prevScores ? Object.fromEntries(ranking(game.prevScores, game.players).map(x => [x.uid, x.rank])) : null;
+    // Only at the end of a round (withMove): the arrows, the slide and "you moved up". After a question just the standings.
+    if (!withMove) return h('div', {}, h('h3', {}, label), scoreboard(rows, uid, t));
     const k = code + '|' + game.scoresLabel;
     const animate = k !== lastBoard; lastBoard = k;
     const now = rows.find(x => x.uid === uid)?.rank;
@@ -464,7 +466,7 @@ function render() {
   } else if (st.phase === 'roundEnd') {
     body = h('div', { class: 'card center' },
       h('h2', {}, `${t.roundEnd} ${st.r + 1}`),
-      game.settings.scoreWhen === 'end' ? h('p', {}, t.secret) : myScoreBox(),
+      game.settings.scoreWhen === 'end' ? h('p', {}, t.secret) : myScoreBox(true),
       h('p', { class: 'muted' }, t.waitNext));
   } else if (st.phase === 'final') {
     const rows = list(game.final);

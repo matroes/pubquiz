@@ -365,6 +365,8 @@ Je kunt ook eerst de quiz op je telefoon starten en daarna in de wachtkamer het 
 
 **Nieuwe databaseregels.** Voor het stemmen zijn de regels aangepast: plak `database.rules.json` in Firebase bij Realtime Database → Rules en klik op Publish.
 
-**Mini-update (20261222d).** In de uitnodiging is "Titel van de quiz tonen" nu een brede tegel met een schuifje. Uit (standaard) blijft de naam een verrassing; aan kleurt de tegel geel en staat de naam op het plaatje. Je kunt op de hele tegel tikken.
+**Mini-update (20261222e).** In de uitnodiging is "Titel van de quiz tonen" nu een brede tegel met een schuifje. Uit (standaard) blijft de naam een verrassing; aan kleurt de tegel geel en staat de naam op het plaatje. Je kunt op de hele tegel tikken.
 
-**Mini-update (20261222d).** Op de uitnodiging staat de naam van de quiz (als je hem aanzet) groot en vetgedrukt in de themakleur. Het venster van de uitnodiging valt op de telefoon niet meer boven van het scherm af: de titel met het ✕ blijft bovenaan staan, ook als je naar beneden scrolt. Ook andere vensters (zoals "Weet je het zeker?") passen nu altijd op het scherm.
+**Mini-update (20261222e).** Op de uitnodiging staat de naam van de quiz (als je hem aanzet) groot en vetgedrukt in de themakleur. Het venster van de uitnodiging valt op de telefoon niet meer boven van het scherm af: de titel met het ✕ blijft bovenaan staan, ook als je naar beneden scrolt. Ook andere vensters (zoals "Weet je het zeker?") passen nu altijd op het scherm.
+
+**Mini-update (20261222e).** Na een vraag zien spelers alleen hun score en de stand, zonder pijltjes en zonder "je bent gestegen". De pijltjes en die melding komen alleen nog bij de tussenstand aan het einde van een ronde. Bij een open vraag staat op het grote scherm alleen "🧐 De quizmaster kijkt de antwoorden na…"; de antwoorden en ✓/✗ zie jij op je telefoon. In de tv-modus (alleen de laptop aan de tv) open je het nakijken via ⚙️ → "🧐 Nakijken" (let op: dat is dan wel even op de tv te zien), of je koppelt je telefoon via ⚙️ → "📱 Koppel je telefoon" en kijkt daar na. De laptop blijft dan gewoon het tv-scherm.

@@ -1,29 +1,29 @@
 import {
   configured, auth, r, get, set, update, remove, onValue, onAuthStateChanged, loginWithGoogle, signOut, signInAnonymously, serverTimestamp, serverNow,
-} from './fb.js?v=20261222d';
+} from './fb.js?v=20261222e';
 import {
   DIFFICULTIES, TYPES, SCORE_WHEN, SCORE_WHO, difficulty, newQuestion, changeType, list, cleanQuiz,
   validateQuiz, publicQuestion, answerLabel, answerKey, questionPoints, totals, ranking, parseImport, makePrompt, openAccepted, normAnswer,
   LANGUAGES, langName, translationStatus, TIMER_MODES, questionSeconds, isExact, roundName, AUTO_NEXT_SECONDS, revealData, buildReview, roundMax, roundSpread, validTr, makeTranslatePrompt, translationItems, applyTranslations, ui, formatNumber,
   quizMinutes, roundMinutes, fmtMinutes, makeCheckPrompt, applyCheck,
   tieGroups, applyTiebreak, localQuestion,
-} from './logic.js?v=20261222d';
-import { openPreview } from './preview.js?v=20261222d';
-import { h, mount, toast, notConfigured, podium, podiumAnnounce, confetti, lanternUid, revealOrder, scoreboard, diffBadge, countdown, startTicker, reviewList, shareButton } from './ui.js?v=20261222d';
-import { THEMES, CUSTOM, resolveTheme, applyTheme, themeLabel } from './themes.js?v=20261222d';
-import { play, preview, SOUND_NAMES, setSound, soundOn } from './sounds.js?v=20261222d';
-import { startMusic, stopMusic, musicBlocked } from './music.js?v=20261222d';
-import { setupIdle } from './idle.js?v=20261222d';
-import { deviceInfo } from './device.js?v=20261222d';
+} from './logic.js?v=20261222e';
+import { openPreview } from './preview.js?v=20261222e';
+import { h, mount, toast, notConfigured, podium, podiumAnnounce, confetti, lanternUid, revealOrder, scoreboard, diffBadge, countdown, startTicker, reviewList, shareButton } from './ui.js?v=20261222e';
+import { THEMES, CUSTOM, resolveTheme, applyTheme, themeLabel } from './themes.js?v=20261222e';
+import { play, preview, SOUND_NAMES, setSound, soundOn } from './sounds.js?v=20261222e';
+import { startMusic, stopMusic, musicBlocked } from './music.js?v=20261222e';
+import { setupIdle } from './idle.js?v=20261222e';
+import { deviceInfo } from './device.js?v=20261222e';
 import {
   MB, imageBox, compress, readImage, saveUpload, deleteImages, orphanImages, quizzesUsage, addRefs, dropRefs, syncRefs, usedBytes, quizImages, quizImageBytes, fmtBytes, DEFAULT_LIMIT, AVG, DAY_DOWNLOAD,
-} from './images.js?v=20261222d';
-import qrcode from './qrcode.js?v=20261222d';
-import { tr, portalLang, startAutoTranslate, langSwitch } from './i18n.js?v=20261222d';
-import { aaButton } from './a11y.js?v=20261222d';
-import { installSlot } from './pwa.js?v=20261222d';
-import { resultImage, inviteImage, shareCanvas, saveCanvas, downloadBlob } from './share-img.js?v=20261222d';
-import { setupUpdate, maybeUpdate, quietFor } from './update.js?v=20261222d';
+} from './images.js?v=20261222e';
+import qrcode from './qrcode.js?v=20261222e';
+import { tr, portalLang, startAutoTranslate, langSwitch } from './i18n.js?v=20261222e';
+import { aaButton } from './a11y.js?v=20261222e';
+import { installSlot } from './pwa.js?v=20261222e';
+import { resultImage, inviteImage, shareCanvas, saveCanvas, downloadBlob } from './share-img.js?v=20261222e';
+import { setupUpdate, maybeUpdate, quietFor } from './update.js?v=20261222e';
 
 startAutoTranslate();
 // A running quiz always stays connected (timers and test players run here). Otherwise: disconnect after 10 idle minutes.
@@ -201,6 +201,8 @@ async function claimPair(id) {
     if (host !== user.uid) { notYourQuiz(); return true; }
     await update(r(`pair/${id}`), { host: user.uid });
     localStorage.setItem('activeGame', p.game);
+    // Paired from the ⚙️ panel of a laptop in tv mode: this phone helps (remote), the laptop stays the screen.
+    if ((await get(r(`games/${p.game}/settings/display`))).val() !== 'two') sessionStorage.setItem('helperGame', p.game);
     toast(tr('📺 Groot scherm gekoppeld'));
     showGame(p.game);
     return true;
@@ -1651,6 +1653,24 @@ function inviteIcs(v, quiz, link) {
     `DESCRIPTION:${esc([v.msg, link].filter(Boolean).join('\n'))}`, 'END:VEVENT', 'END:VCALENDAR'].filter(Boolean).join('\r\n');
 }
 
+// ---------- Tv mode (one screen): judging open answers in a window, only when the quizmaster opens it ----------
+let judgeModalOpen = false;
+function openJudgeModal() { judgeModalOpen = true; drawJudgeModal(); }
+function drawJudgeModal() {
+  const st = game?.state;
+  if (!st || (st.phase !== 'judge' && st.phase !== 'roundJudge')) { if (judgeModalOpen) { judgeModalOpen = false; closeModal(); } return; }
+  const keep = modalEl?.scrollTop || 0;
+  const close = () => { judgeModalOpen = false; closeModal(); };
+  const q = st.phase === 'judge' ? cur() : null;
+  openModal(
+    h('div', { class: 'row between modal-head' }, h('h3', {}, '🧐 Antwoorden nakijken'), h('button', { class: 'ghost small modal-x', title: tr('Sluiten'), 'aria-label': tr('Sluiten'), onclick: close }, '✕')),
+    q ? [h('p', { class: 'muted' }, `Goede antwoord: ${answerLabel(q, q.answer, playQuiz.baseLang)}${q.alternatives ? ` (ook goed: ${q.alternatives})` : ''}`), judgeList(q, (game.answers || {})[st.key] || {}, true)] : roundJudgeList(),
+    h('button', { class: 'big-btn', onclick: () => { close(); if (st.phase === 'judge') revealAnswer(); else nextRound(); } }, st.phase === 'judge' ? 'Toon het antwoord' : 'Klaar met nakijken →'),
+    h('button', { class: 'ghost big-btn', onclick: close }, 'Sluiten'));
+  modalEl.querySelector('.modal-body')?.classList.add('judge-modal');
+  modalEl.scrollTop = keep;
+}
+
 function stopGame() {
   closeModal();
   stopMusic();
@@ -1670,7 +1690,10 @@ function stopGame() {
 }
 
 // The phone is the remote control when the quiz is played with two screens.
-const isRemote = () => !screenMode && game?.settings?.display === 'two';
+// helperCode: this phone was paired to a quiz in tv mode on the laptop (one screen). It works as a remote
+// (judging open answers, next step), but the laptop keeps the timers and test players.
+const isHelper = () => !!game && sessionStorage.getItem('helperGame') === gameCode;
+const isRemote = () => !screenMode && (game?.settings?.display === 'two' || isHelper());
 // The big screen and the tv mode show the quiz without any quizmaster information, with a small ⚙️ panel.
 const isTvLike = () => screenMode || tvMode;
 
@@ -1703,7 +1726,9 @@ function publishScores(lastR, lastQ, label) {
 const rankMap = sc => (sc ? Object.fromEntries(ranking(sc, players()).map(x => [x.uid, x.rank])) : null);
 let lastBoardAnim = '';
 // The standings everyone sees, with arrows; the rows slide only the first time these standings appear.
-function publicBoard() {
+function publicBoard(withMove = true) {
+  // After a question only the standings; the arrows and the slide only at the end of a round.
+  if (!withMove) return scoreboard(ranking(game.scores, players()), null, PT());
   const k = gameCode + '|' + game.scoresLabel;
   const animate = k !== lastBoardAnim;
   lastBoardAnim = k;
@@ -2328,7 +2353,7 @@ function renderRemote() {
     answersNow ? h('span', {}, ' · ', `${Object.keys(answersNow).length} van ${playerCount()} hebben geantwoord`) : null,
     answersNow && st.phase === 'question' && st.duration && st.startedAt && !game.pause ? [' · ', h('span', { class: 'remote-clock', 'data-deadline': String(st.startedAt + st.duration * 1000) }, h('span', { class: 'num' }, ''), ' sec')] : null,
     st.phase === 'locked' && !st.closed ? ' · ⏰' : null);
-  const screenNote = game.screen ? h('p', { class: 'screen-ok' }, '📺 Groot scherm gekoppeld')
+  const screenNote = game.screen || isHelper() ? h('p', { class: 'screen-ok' }, '📺 Groot scherm gekoppeld')
     : h('p', { class: 'warn-inline' }, '📺 Nog geen groot scherm. Open op de laptop of tv deze site, kies QuizMstR → "📺 Groot scherm" en scan de QR-code met deze telefoon.');
   const qBox = q ? h('div', { class: 'remote-q' },
     h('div', { class: 'remote-qtext', 'data-notr': '' }, q.text),
@@ -2403,11 +2428,14 @@ function screenPanel() {
         act ? h('button', { class: 'panel-next', disabled: act.disabled ? true : null, onclick: act.fn }, act.label) : null),
       game.pause ? h('div', { class: 'panel-row' }, pauseControls()) : null,
       !screenMode && game.state.phase === 'final' && (game.podiumStep ?? list(game.final).length) >= list(game.final).length ? h('div', { class: 'panel-row' }, endTools(true)) : null,
+      !screenMode && (game.state.phase === 'judge' || game.state.phase === 'roundJudge') ? h('div', { class: 'panel-row' },
+        h('button', { class: 'ghost small', onclick: openJudgeModal }, '🧐 Nakijken'), h('span', { class: 'muted small vote-count' }, 'Let op: dit is ook op de tv te zien.')) : null,
       h('div', { class: 'panel-row' },
         h('button', { class: 'ghost small', title: tr('Geluid aan/uit'), onclick: () => (screenMode ? update(r(`games/${gameCode}/settings`), { sounds: game.settings.sounds === false }) : (setSound(!soundOn()), renderGame())) }, soundOn() ? '🔊' : '🔇'),
         h('button', { class: 'ghost small', onclick: fs }, '⛶ Volledig scherm'),
         h('button', { class: 'ghost small', onclick: () => openFit() }, '📐 Beeld passend'),
-        screenMode ? h('button', { class: 'ghost small', onclick: pairPhone }, '📱 Koppel je telefoon') : h('button', { class: 'ghost small', onclick: toggleTv }, '✕ Tv-modus uit'),
+        h('button', { class: 'ghost small', onclick: pairPhone }, '📱 Koppel je telefoon'),
+        screenMode ? null : h('button', { class: 'ghost small', onclick: toggleTv }, '✕ Tv-modus uit'),
         h('button', { class: 'ghost small pin' + (panelPinned ? ' on' : ''), title: tr(panelPinned ? 'Losmaken' : 'Vastpinnen'), 'aria-pressed': panelPinned ? 'true' : 'false',
           onclick: () => { panelPinned = !panelPinned; localStorage.setItem('panelPin', panelPinned ? '1' : '0'); renderGame(); if (!panelPinned) showPanel(); } }, '📌'))),
     h('button', { class: 'screen-gear', title: tr('Bediening'), onclick: () => { if (panelShown || panelPinned) { panelShown = false; panelPinned = false; localStorage.setItem('panelPin', '0'); renderGame(); } else showPanel(); } }, '⚙️'));
@@ -2621,8 +2649,8 @@ function renderGame() {
   const st = game.state;
   applyTheme(game.theme);
   if (!isRemote()) gameSounds();
-  if (!screenMode) { runBots(); processReclaim(); }
-  syncTimers();
+  if (!screenMode && !isHelper()) { runBots(); processReclaim(); }
+  if (!isHelper()) syncTimers();
   syncPauseMusic();
   startTicker(serverNow);
   if (screenMode) handleFitCommand();
@@ -2720,7 +2748,9 @@ function renderGame() {
       q.type === 'estimate' && q.unit ? h('p', { class: 'unit-big', 'data-notr': '' }, `${PT().unitHint} `, h('strong', {}, q.unit)) : null,
       q.type === 'estimate' ? h('p', { class: 'muted' }, `🎯 Schatvraag${q.unit ? ` (in ${q.unit})` : ''}: exact goed = punten. Heeft niemand het exact, dan krijgt wie het dichtstbij zit de punten (bij gelijke afstand iedereen).`) : null,
       q.type === 'open' && st.phase !== 'reveal' && st.phase !== 'judge' ? h('p', { class: 'muted' }, '✍️ Open vraag: spelers typen hun antwoord.') : null,
-      st.phase === 'judge'
+      st.phase === 'judge' && isTvLike()
+        ? h('div', { class: 'judge-wait' }, h('h3', {}, '🧐 De quizmaster kijkt de antwoorden na…'))
+        : st.phase === 'judge'
         ? h('div', { class: 'judge' },
           h('h3', {}, '🧐 Antwoorden nakijken'),
           h('p', { class: 'muted host-only' }, 'Gelijke antwoorden staan bij elkaar. Het goede antwoord en de "ook goed"-antwoorden zijn al goedgekeurd. Klik op ✓ of ✗ om dat te veranderen.'),
@@ -2743,7 +2773,7 @@ function renderGame() {
           h('p', { class: 'muted' + (q.type === 'estimate' && game.settings.showClosest !== false ? '' : ' host-only') }, q.type === 'estimate'
             ? `${isExact(q, answers) ? 'Exact goed' : 'Dichtstbij'}: ${Object.keys(pts).map(u => `${players()[u]?.name} (${answerLabel(q, answers[u], playQuiz.baseLang)})`).join(', ') || 'niemand'}`
             : `${right} van ${answered} hadden het goed`),
-          showPublicBoard ? h('div', {}, h('h3', {}, 'Tussenstand'), publicBoard()) : null,
+          showPublicBoard ? h('div', {}, h('h3', {}, 'Tussenstand'), publicBoard(false)) : null,
           game.settings.timer?.mode === 'auto' && autoNextAt && !autoPaused
             ? h('p', { class: 'muted' }, h('span', { 'data-deadline': String(autoNextAt - Date.now() + serverNow()) }, 'Gaat vanzelf verder over ', h('span', { class: 'num' }, ''), ' sec '),
               h('button', { class: 'ghost small', onclick: () => { autoPaused = true; clearTimeout(autoNextHandle); autoNextAt = 0; renderGame(); } }, '⏸ Wacht even'))
@@ -2788,5 +2818,6 @@ function renderGame() {
       tvMode ? screenPanel() : null);
   }
   fitSoon();
+  if (judgeModalOpen) drawJudgeModal();
   if (st.phase === 'final') clearTimers();
 }
