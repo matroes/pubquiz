@@ -1,15 +1,15 @@
 import {
   configured, auth, r, get, set, update, remove, onAuthStateChanged, loginWithGoogle, signOut,
-} from './fb.js?v=20261222c';
-import { list, cleanQuiz, answerLabel, difficulty, roundName } from './logic.js?v=20261222c';
-import { h, mount, toast, notConfigured } from './ui.js?v=20261222c';
-import { tr, startAutoTranslate, langSwitch } from './i18n.js?v=20261222c';
-import { setupIdle } from './idle.js?v=20261222c';
-import { aaButton } from './a11y.js?v=20261222c';
-import { setupUpdate, quietFor } from './update.js?v=20261222c';
-import { TYPE_ICON, TYPE_NAME } from './device.js?v=20261222c';
-import { firebaseConfig } from './config.js?v=20261222c';
-import { usedBytes, DEFAULT_LIMIT, DAY_DOWNLOAD, MB, AVG, quizImages, refKey, quizzesUsage } from './images.js?v=20261222c';
+} from './fb.js?v=20261222d';
+import { list, cleanQuiz, answerLabel, difficulty, roundName } from './logic.js?v=20261222d';
+import { h, mount, toast, notConfigured } from './ui.js?v=20261222d';
+import { tr, startAutoTranslate, langSwitch } from './i18n.js?v=20261222d';
+import { setupIdle } from './idle.js?v=20261222d';
+import { aaButton } from './a11y.js?v=20261222d';
+import { setupUpdate, quietFor } from './update.js?v=20261222d';
+import { TYPE_ICON, TYPE_NAME } from './device.js?v=20261222d';
+import { firebaseConfig } from './config.js?v=20261222d';
+import { usedBytes, DEFAULT_LIMIT, DAY_DOWNLOAD, MB, AVG, quizImages, refKey, quizzesUsage } from './images.js?v=20261222d';
 
 startAutoTranslate();
 setupIdle({ text: () => tr('💤 Verbinding gepauzeerd na 10 minuten zonder activiteit. Klik hier om verder te gaan.') });

@@ -1,29 +1,29 @@
 import {
   configured, auth, r, get, set, update, remove, onValue, onAuthStateChanged, loginWithGoogle, signOut, signInAnonymously, serverTimestamp, serverNow,
-} from './fb.js?v=20261222c';
+} from './fb.js?v=20261222d';
 import {
   DIFFICULTIES, TYPES, SCORE_WHEN, SCORE_WHO, difficulty, newQuestion, changeType, list, cleanQuiz,
   validateQuiz, publicQuestion, answerLabel, answerKey, questionPoints, totals, ranking, parseImport, makePrompt, openAccepted, normAnswer,
   LANGUAGES, langName, translationStatus, TIMER_MODES, questionSeconds, isExact, roundName, AUTO_NEXT_SECONDS, revealData, buildReview, roundMax, roundSpread, validTr, makeTranslatePrompt, translationItems, applyTranslations, ui, formatNumber,
   quizMinutes, roundMinutes, fmtMinutes, makeCheckPrompt, applyCheck,
   tieGroups, applyTiebreak, localQuestion,
-} from './logic.js?v=20261222c';
-import { openPreview } from './preview.js?v=20261222c';
-import { h, mount, toast, notConfigured, podium, podiumAnnounce, confetti, lanternUid, revealOrder, scoreboard, diffBadge, countdown, startTicker, reviewList, shareButton } from './ui.js?v=20261222c';
-import { THEMES, CUSTOM, resolveTheme, applyTheme, themeLabel } from './themes.js?v=20261222c';
-import { play, preview, SOUND_NAMES, setSound, soundOn } from './sounds.js?v=20261222c';
-import { startMusic, stopMusic, musicBlocked } from './music.js?v=20261222c';
-import { setupIdle } from './idle.js?v=20261222c';
-import { deviceInfo } from './device.js?v=20261222c';
+} from './logic.js?v=20261222d';
+import { openPreview } from './preview.js?v=20261222d';
+import { h, mount, toast, notConfigured, podium, podiumAnnounce, confetti, lanternUid, revealOrder, scoreboard, diffBadge, countdown, startTicker, reviewList, shareButton } from './ui.js?v=20261222d';
+import { THEMES, CUSTOM, resolveTheme, applyTheme, themeLabel } from './themes.js?v=20261222d';
+import { play, preview, SOUND_NAMES, setSound, soundOn } from './sounds.js?v=20261222d';
+import { startMusic, stopMusic, musicBlocked } from './music.js?v=20261222d';
+import { setupIdle } from './idle.js?v=20261222d';
+import { deviceInfo } from './device.js?v=20261222d';
 import {
   MB, imageBox, compress, readImage, saveUpload, deleteImages, orphanImages, quizzesUsage, addRefs, dropRefs, syncRefs, usedBytes, quizImages, quizImageBytes, fmtBytes, DEFAULT_LIMIT, AVG, DAY_DOWNLOAD,
-} from './images.js?v=20261222c';
-import qrcode from './qrcode.js?v=20261222c';
-import { tr, portalLang, startAutoTranslate, langSwitch } from './i18n.js?v=20261222c';
-import { aaButton } from './a11y.js?v=20261222c';
-import { installSlot } from './pwa.js?v=20261222c';
-import { resultImage, inviteImage, shareCanvas, saveCanvas, downloadBlob } from './share-img.js?v=20261222c';
-import { setupUpdate, maybeUpdate, quietFor } from './update.js?v=20261222c';
+} from './images.js?v=20261222d';
+import qrcode from './qrcode.js?v=20261222d';
+import { tr, portalLang, startAutoTranslate, langSwitch } from './i18n.js?v=20261222d';
+import { aaButton } from './a11y.js?v=20261222d';
+import { installSlot } from './pwa.js?v=20261222d';
+import { resultImage, inviteImage, shareCanvas, saveCanvas, downloadBlob } from './share-img.js?v=20261222d';
+import { setupUpdate, maybeUpdate, quietFor } from './update.js?v=20261222d';
 
 startAutoTranslate();
 // A running quiz always stays connected (timers and test players run here). Otherwise: disconnect after 10 idle minutes.
@@ -1613,7 +1613,7 @@ function inviteModal(id) {
   };
   paintTile();
   openModal(
-    h('div', { class: 'row between' }, h('h3', {}, '💌 Uitnodiging maken'), h('button', { class: 'ghost small', onclick: closeModal }, '✕')),
+    h('div', { class: 'row between modal-head' }, h('h3', {}, '💌 Uitnodiging maken'), h('button', { class: 'ghost small modal-x', title: tr('Sluiten'), 'aria-label': tr('Sluiten'), onclick: closeModal }, '✕')),
     h('p', { class: 'muted small' }, 'Alles is optioneel. Je ziet het plaatje meteen veranderen.'),
     h('div', { class: 'invite-grid' },
       h('div', {}, h('label', {}, '📅 Datum'), h('input', { type: 'date', value: v.date || '', oninput: e => change('date', e.target.value) })),

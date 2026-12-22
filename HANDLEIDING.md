@@ -365,4 +365,6 @@ Je kunt ook eerst de quiz op je telefoon starten en daarna in de wachtkamer het 
 
 **Nieuwe databaseregels.** Voor het stemmen zijn de regels aangepast: plak `database.rules.json` in Firebase bij Realtime Database → Rules en klik op Publish.
 
-**Mini-update (20261222c).** In de uitnodiging is "Titel van de quiz tonen" nu een brede tegel met een schuifje. Uit (standaard) blijft de naam een verrassing; aan kleurt de tegel geel en staat de naam op het plaatje. Je kunt op de hele tegel tikken.
+**Mini-update (20261222d).** In de uitnodiging is "Titel van de quiz tonen" nu een brede tegel met een schuifje. Uit (standaard) blijft de naam een verrassing; aan kleurt de tegel geel en staat de naam op het plaatje. Je kunt op de hele tegel tikken.
+
+**Mini-update (20261222d).** Op de uitnodiging staat de naam van de quiz (als je hem aanzet) groot en vetgedrukt in de themakleur. Het venster van de uitnodiging valt op de telefoon niet meer boven van het scherm af: de titel met het ✕ blijft bovenaan staan, ook als je naar beneden scrolt. Ook andere vensters (zoals "Weet je het zeker?") passen nu altijd op het scherm.

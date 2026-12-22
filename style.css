@@ -808,3 +808,11 @@ body.view-dark:not(.tv) .my-final, body.view-dark:not(.tv) .award-line, body.vie
 .toggle-tile.on .tt-switch::after { left: 25px; }
 body.view-dark:not(.tv) .toggle-tile { background: #23232a; color: #eee; }
 body.view-dark:not(.tv) .toggle-tile.on { background: #3a3120; }
+/* v10 mini: a tall window (sheet) never falls off the top of the screen; the invitation keeps its ✕ in view */
+.modal.sheet { align-items: flex-start; }
+.modal.sheet .modal-body { margin: auto 0; }
+.invite-modal { text-align: left; }
+.invite-modal .modal-head { position: sticky; top: -20px; z-index: 2; background: var(--card); margin: -18px -18px 0; padding: 14px 18px 8px; border-radius: 16px 16px 0 0; }
+.modal-x { font-size: 20px; min-width: 44px; min-height: 44px; }
+body.view-dark:not(.tv) .invite-modal .modal-head { background: inherit; }
+.invite-modal label, .invite-modal p { text-align: left; }

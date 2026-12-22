@@ -160,8 +160,8 @@ export async function inviteImage({ theme = {}, emoji = '🍻', heading, title, 
   const head = lines(ctx, heading, W - 160);
   head.forEach(l => parts.push({ h: 84, draw: y => text(ctx, l, W / 2, y + 70, `bold 70px ${FONT}`) }));
   if (title) {
-    ctx.font = `italic 600 44px ${FONT}`;
-    lines(ctx, `“${title}”`, W - 200).slice(0, 2).forEach((l, i) => parts.push({ h: i ? 54 : 74, draw: y => text(ctx, l, W / 2, y + (i ? 46 : 66), `italic 600 44px ${FONT}`, '#ffffffe0') }));
+    ctx.font = `800 62px ${FONT}`;
+    lines(ctx, title, W - 180).slice(0, 2).forEach((l, i) => parts.push({ h: i ? 72 : 96, draw: y => text(ctx, l, W / 2, y + (i ? 62 : 84), `800 62px ${FONT}`, accent) }));
   }
   if (when) parts.push({ h: 84, draw: y => { ctx.font = `bold 46px ${FONT}`; text(ctx, fit(ctx, when, W - 160), W / 2, y + 72, `bold 46px ${FONT}`, accent); } });
   if (place) parts.push({ h: 62, draw: y => { ctx.font = `42px ${FONT}`; text(ctx, fit(ctx, '📍 ' + place, W - 160), W / 2, y + 52, `42px ${FONT}`); } });
