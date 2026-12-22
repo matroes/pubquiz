@@ -1,29 +1,29 @@
 import {
   configured, auth, r, get, set, update, remove, onValue, onAuthStateChanged, loginWithGoogle, signOut, signInAnonymously, serverTimestamp, serverNow,
-} from './fb.js?v=20261222k';
+} from './fb.js?v=20261222l';
 import {
   DIFFICULTIES, TYPES, SCORE_WHEN, SCORE_WHO, difficulty, newQuestion, changeType, list, cleanQuiz,
   validateQuiz, publicQuestion, answerLabel, answerKey, questionPoints, totals, ranking, parseImport, makePrompt, openAccepted, normAnswer,
   LANGUAGES, langName, translationStatus, TIMER_MODES, questionSeconds, isExact, roundName, AUTO_NEXT_SECONDS, revealData, buildReview, roundMax, roundSpread, validTr, makeTranslatePrompt, translationItems, applyTranslations, ui, formatNumber,
   quizMinutes, roundMinutes, fmtMinutes, makeCheckPrompt, applyCheck,
   tieGroups, applyTiebreak, localQuestion,
-} from './logic.js?v=20261222k';
-import { openPreview } from './preview.js?v=20261222k';
-import { h, mount, toast, notConfigured, podium, podiumAnnounce, confetti, lanternUid, revealOrder, scoreboard, diffBadge, countdown, startTicker, reviewList, shareButton } from './ui.js?v=20261222k';
-import { THEMES, CUSTOM, resolveTheme, applyTheme, themeLabel } from './themes.js?v=20261222k';
-import { play, preview, SOUND_NAMES, setSound, soundOn } from './sounds.js?v=20261222k';
-import { startMusic, stopMusic, musicBlocked } from './music.js?v=20261222k';
-import { setupIdle } from './idle.js?v=20261222k';
-import { deviceInfo } from './device.js?v=20261222k';
+} from './logic.js?v=20261222l';
+import { openPreview } from './preview.js?v=20261222l';
+import { h, mount, toast, notConfigured, podium, podiumAnnounce, confetti, lanternUid, revealOrder, scoreboard, diffBadge, countdown, startTicker, reviewList, shareButton } from './ui.js?v=20261222l';
+import { THEMES, CUSTOM, resolveTheme, applyTheme, themeLabel } from './themes.js?v=20261222l';
+import { play, preview, SOUND_NAMES, setSound, soundOn } from './sounds.js?v=20261222l';
+import { startMusic, stopMusic, musicBlocked } from './music.js?v=20261222l';
+import { setupIdle } from './idle.js?v=20261222l';
+import { deviceInfo } from './device.js?v=20261222l';
 import {
   MB, imageBox, compress, readImage, saveUpload, deleteImages, orphanImages, quizzesUsage, addRefs, dropRefs, syncRefs, usedBytes, quizImages, quizImageBytes, fmtBytes, DEFAULT_LIMIT, AVG, DAY_DOWNLOAD,
-} from './images.js?v=20261222k';
-import qrcode from './qrcode.js?v=20261222k';
-import { tr, portalLang, startAutoTranslate, langSwitch } from './i18n.js?v=20261222k';
-import { aaButton } from './a11y.js?v=20261222k';
-import { installSlot } from './pwa.js?v=20261222k';
-import { resultImage, inviteImage, shareCanvas, saveCanvas, downloadBlob } from './share-img.js?v=20261222k';
-import { setupUpdate, maybeUpdate, quietFor } from './update.js?v=20261222k';
+} from './images.js?v=20261222l';
+import qrcode from './qrcode.js?v=20261222l';
+import { tr, portalLang, startAutoTranslate, langSwitch } from './i18n.js?v=20261222l';
+import { aaButton } from './a11y.js?v=20261222l';
+import { installSlot } from './pwa.js?v=20261222l';
+import { resultImage, inviteImage, shareCanvas, saveCanvas, downloadBlob } from './share-img.js?v=20261222l';
+import { setupUpdate, maybeUpdate, quietFor } from './update.js?v=20261222l';
 
 startAutoTranslate();
 // A running quiz always stays connected (timers and test players run here). Otherwise: disconnect after 10 idle minutes.
@@ -2355,7 +2355,6 @@ function hostGearMenu() {
     h('div', { class: 'gear-list' },
       h('button', { class: 'ghost', onclick: () => { closeModal(); setSound(!soundOn()); renderGame(); } },
         soundOn() ? '🔊 Geluid is aan (tik om uit te zetten)' : '🔇 Geluid is uit (tik om aan te zetten)'),
-      h('button', { class: 'ghost', onclick: () => { closeModal(); managePlayers(); } }, '👥 Spelers beheren'),
       h('button', { class: 'ghost', onclick: () => { closeModal(); toggleTv(); } }, '📺 Tv-modus'),
       h('div', { class: 'gear-row' }, h('span', {}, '🌐 Taal'), langSwitch(h, () => location.reload())),
       h('div', { class: 'gear-row' }, h('span', {}, '🔠 Tekstgrootte en contrast'), aa),
