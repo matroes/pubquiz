@@ -1,29 +1,29 @@
 import {
   configured, auth, r, get, set, update, remove, onValue, onAuthStateChanged, loginWithGoogle, signOut, signInAnonymously, serverTimestamp, serverNow,
-} from './fb.js?v=20261222h';
+} from './fb.js?v=20261222j';
 import {
   DIFFICULTIES, TYPES, SCORE_WHEN, SCORE_WHO, difficulty, newQuestion, changeType, list, cleanQuiz,
   validateQuiz, publicQuestion, answerLabel, answerKey, questionPoints, totals, ranking, parseImport, makePrompt, openAccepted, normAnswer,
   LANGUAGES, langName, translationStatus, TIMER_MODES, questionSeconds, isExact, roundName, AUTO_NEXT_SECONDS, revealData, buildReview, roundMax, roundSpread, validTr, makeTranslatePrompt, translationItems, applyTranslations, ui, formatNumber,
   quizMinutes, roundMinutes, fmtMinutes, makeCheckPrompt, applyCheck,
   tieGroups, applyTiebreak, localQuestion,
-} from './logic.js?v=20261222h';
-import { openPreview } from './preview.js?v=20261222h';
-import { h, mount, toast, notConfigured, podium, podiumAnnounce, confetti, lanternUid, revealOrder, scoreboard, diffBadge, countdown, startTicker, reviewList, shareButton } from './ui.js?v=20261222h';
-import { THEMES, CUSTOM, resolveTheme, applyTheme, themeLabel } from './themes.js?v=20261222h';
-import { play, preview, SOUND_NAMES, setSound, soundOn } from './sounds.js?v=20261222h';
-import { startMusic, stopMusic, musicBlocked } from './music.js?v=20261222h';
-import { setupIdle } from './idle.js?v=20261222h';
-import { deviceInfo } from './device.js?v=20261222h';
+} from './logic.js?v=20261222j';
+import { openPreview } from './preview.js?v=20261222j';
+import { h, mount, toast, notConfigured, podium, podiumAnnounce, confetti, lanternUid, revealOrder, scoreboard, diffBadge, countdown, startTicker, reviewList, shareButton } from './ui.js?v=20261222j';
+import { THEMES, CUSTOM, resolveTheme, applyTheme, themeLabel } from './themes.js?v=20261222j';
+import { play, preview, SOUND_NAMES, setSound, soundOn } from './sounds.js?v=20261222j';
+import { startMusic, stopMusic, musicBlocked } from './music.js?v=20261222j';
+import { setupIdle } from './idle.js?v=20261222j';
+import { deviceInfo } from './device.js?v=20261222j';
 import {
   MB, imageBox, compress, readImage, saveUpload, deleteImages, orphanImages, quizzesUsage, addRefs, dropRefs, syncRefs, usedBytes, quizImages, quizImageBytes, fmtBytes, DEFAULT_LIMIT, AVG, DAY_DOWNLOAD,
-} from './images.js?v=20261222h';
-import qrcode from './qrcode.js?v=20261222h';
-import { tr, portalLang, startAutoTranslate, langSwitch } from './i18n.js?v=20261222h';
-import { aaButton } from './a11y.js?v=20261222h';
-import { installSlot } from './pwa.js?v=20261222h';
-import { resultImage, inviteImage, shareCanvas, saveCanvas, downloadBlob } from './share-img.js?v=20261222h';
-import { setupUpdate, maybeUpdate, quietFor } from './update.js?v=20261222h';
+} from './images.js?v=20261222j';
+import qrcode from './qrcode.js?v=20261222j';
+import { tr, portalLang, startAutoTranslate, langSwitch } from './i18n.js?v=20261222j';
+import { aaButton } from './a11y.js?v=20261222j';
+import { installSlot } from './pwa.js?v=20261222j';
+import { resultImage, inviteImage, shareCanvas, saveCanvas, downloadBlob } from './share-img.js?v=20261222j';
+import { setupUpdate, maybeUpdate, quietFor } from './update.js?v=20261222j';
 
 startAutoTranslate();
 // A running quiz always stays connected (timers and test players run here). Otherwise: disconnect after 10 idle minutes.
@@ -1828,7 +1828,8 @@ async function revealAnswer() {
 // ---------- Back: one step back. A question that was closed never opens again (everyone may have seen the answer). ----------
 const lastQ = ri => playQuiz.rounds[ri].questions.length - 1;
 // Secret standings: there is nothing to show at the end of a round, so the quiz skips that screen.
-const skipRoundEnd = () => game.settings.scoreWhen === 'end';
+// No "end of round" screen when the standings stay secret, and never after the last round: then straight on to the podium.
+const skipRoundEnd = (r = game.state.r) => game.settings.scoreWhen === 'end' || r + 1 >= (game.structure || playQuiz.rounds || []).length;
 const afterRoundLabel = r => (r + 1 >= (game.structure || []).length ? '🏆 Naar de uitslag' : `Naar ronde ${r + 2}`);
 function showRevealOf(ri, qi) {
   const q = playQuiz.rounds[ri].questions[qi];
@@ -1857,7 +1858,7 @@ async function goBack() {
   if (!canGoBack()) return;
   const st = game.state;
   clearTimers();
-  if (st.phase === 'roundIntro') return skipRoundEnd() ? showAgain(st.r - 1, lastQ(st.r - 1)) : showRoundEndOf(st.r - 1);
+  if (st.phase === 'roundIntro') return skipRoundEnd(st.r - 1) ? showAgain(st.r - 1, lastQ(st.r - 1)) : showRoundEndOf(st.r - 1);
   if (st.phase === 'roundJudge') return showLockedOf(st.r, lastQ(st.r));
   if (st.phase === 'question' || st.phase === 'locked') {
     if (st.q > 0) return showAgain(st.r, st.q - 1);
@@ -1870,7 +1871,7 @@ async function goBack() {
     const shown = game.podiumStep ?? n;
     if (shown > 0) return setPodiumStep(prevPodiumStep(shown, n));
     const lr = playQuiz.rounds.length - 1;
-    return skipRoundEnd() ? showAgain(lr, lastQ(lr)) : showRoundEndOf(lr);
+    return skipRoundEnd(lr) ? showAgain(lr, lastQ(lr)) : showRoundEndOf(lr);
   }
 }
 
@@ -2695,8 +2696,22 @@ function buzzAllIn() {
   if (k && allInKey !== null && k !== allInKey && !screenMode && !tvMode) { try { navigator.vibrate?.([150, 80, 150]); } catch { /* not supported */ } }
   allInKey = k || '';
 }
+// The screen stays on during the game: the big screen (laptop or tv browser) and the quizmaster's phone or laptop.
+let screenLock = null;
+async function keepScreenOn() {
+  const want = currentView === 'game' && !!game && document.visibilityState === 'visible';
+  try {
+    if (want && !screenLock && 'wakeLock' in navigator) { screenLock = 'busy'; screenLock = await navigator.wakeLock.request('screen'); screenLock.addEventListener('release', () => { screenLock = null; }); }
+    else if (!want && screenLock && screenLock !== 'busy') { const l = screenLock; screenLock = null; await l.release(); }
+  } catch { screenLock = null; }
+}
+document.addEventListener('visibilitychange', () => { if (game) keepScreenOn(); });
+// Every redraw makes new elements: start their slow drift where the old ones were, so nothing jumps.
+const syncDrift = () => document.body.style.setProperty('--tv-drift-at', `-${((performance.now() / 1000) % 240).toFixed(2)}s`);
 function renderGame() {
   const st = game.state;
+  syncDrift();
+  keepScreenOn();
   applyTheme(game.theme);
   if (!isRemote()) gameSounds();
   if (!screenMode && !isHelper()) { runBots(); processReclaim(); }
@@ -2763,7 +2778,7 @@ function renderGame() {
     const rs = s[st.r] || {};
     const jk = Object.entries(game.jokers || {}).filter(([u, ri]) => ri === st.r && players()[u]);
     body = h('div', { class: 'card center stage round-intro' },
-      st.r > 0 && skipRoundEnd() ? h('p', { class: 'round-done' }, `✅ Ronde ${st.r} is klaar`) : null,
+      st.r > 0 && skipRoundEnd(st.r - 1) ? h('p', { class: 'round-done' }, `✅ Ronde ${st.r} is klaar`) : null,
       h('div', { class: 'muted' }, `Ronde ${st.r + 1} van ${s.length}`),
       h('h2', { class: 'round-title', 'data-notr': '' }, roundName(rs.title) || `Ronde ${st.r + 1}`),
       h('p', { class: 'round-meta' }, `${rs.count} vragen · maximaal ${rs.max ?? '?'} punten`),

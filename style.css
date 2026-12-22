@@ -830,3 +830,11 @@ button.all-in { background: #1f9d55; color: #fff; animation: allin-pulse 1.4s ea
 .estimate.long-unit > button { width: 100%; padding: 14px; font-size: 20px; }
 .estimate.long-unit input::placeholder { font-size: 16px; }
 .estimate.long-unit .est-unit { padding: 0 10px; }
+
+/* v10 mini j: OLED tvs switch to a screensaver on a still picture. On the big screen (and in tv mode) the picture
+   drifts a few pixels very slowly and the brightness breathes a tiny bit; nobody notices, the tv sees a moving picture. */
+@keyframes tv-drift { 0%, 100% { translate: 0 0; } 25% { translate: 3px -2px; } 50% { translate: -2px 3px; } 75% { translate: -3px -2px; } }
+@keyframes tv-breath { 0%, 100% { opacity: 0; } 50% { opacity: .06; } }
+body.tv #app > *:not(.screen-gear-wrap) { animation: tv-drift 240s ease-in-out infinite; animation-delay: var(--tv-drift-at, 0s); }
+body.tv::before { content: ''; position: fixed; inset: 0; background: #000; pointer-events: none; z-index: 2147483000; animation: tv-breath 150s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { body.tv #app > * { animation: none; } }
