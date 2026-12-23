@@ -1,30 +1,30 @@
 import {
   configured, auth, r, get, set, update, remove, onValue, onAuthStateChanged, loginWithGoogle, signOut, signInAnonymously, serverTimestamp, serverNow,
-} from './fb.js?v=20261223b';
+} from './fb.js?v=20261223d';
 import {
   DIFFICULTIES, TYPES, SCORE_WHEN, SCORE_WHO, difficulty, newQuestion, changeType, list, cleanQuiz,
   validateQuiz, publicQuestion, answerLabel, answerKey, questionPoints, totals, ranking, parseImport, makePrompt, openAccepted, normAnswer,
   LANGUAGES, langName, translationStatus, TIMER_MODES, questionSeconds, isExact, roundName, AUTO_NEXT_SECONDS, revealData, buildReview, roundMax, roundSpread, validTr, makeTranslatePrompt, translationItems, applyTranslations, ui, formatNumber,
   quizMinutes, roundMinutes, fmtMinutes, makeCheckPrompt, applyCheck,
   tieGroups, applyTiebreak, localQuestion, questionProblems,
-} from './logic.js?v=20261223b';
-import { openPreview } from './preview.js?v=20261223b';
-import { h, mount, toast, notConfigured, podium, podiumAnnounce, confetti, lanternUid, revealOrder, scoreboard, diffBadge, countdown, startTicker, reviewList, shareButton } from './ui.js?v=20261223b';
-import { THEMES, CUSTOM, resolveTheme, applyTheme, themeLabel } from './themes.js?v=20261223b';
-import { play, preview, SOUND_NAMES, setSound, soundOn } from './sounds.js?v=20261223b';
-import { startMusic, stopMusic, musicBlocked } from './music.js?v=20261223b';
-import { setupIdle } from './idle.js?v=20261223b';
-import { deviceInfo, deviceKind } from './device.js?v=20261223b';
+} from './logic.js?v=20261223d';
+import { openPreview } from './preview.js?v=20261223d';
+import { h, mount, toast, notConfigured, podium, podiumAnnounce, confetti, lanternUid, revealOrder, scoreboard, diffBadge, countdown, startTicker, reviewList, shareButton } from './ui.js?v=20261223d';
+import { THEMES, CUSTOM, resolveTheme, applyTheme, themeLabel } from './themes.js?v=20261223d';
+import { play, preview, SOUND_NAMES, setSound, soundOn } from './sounds.js?v=20261223d';
+import { startMusic, stopMusic, musicBlocked } from './music.js?v=20261223d';
+import { setupIdle } from './idle.js?v=20261223d';
+import { deviceInfo, deviceKind } from './device.js?v=20261223d';
 import {
   MB, imageBox, compress, readImage, saveUpload, deleteImages, orphanImages, quizzesUsage, addRefs, dropRefs, syncRefs, usedBytes, quizImages, quizImageBytes, fmtBytes, DEFAULT_LIMIT, AVG, DAY_DOWNLOAD,
-} from './images.js?v=20261223b';
-import qrcode from './qrcode.js?v=20261223b';
-import { tr, portalLang, startAutoTranslate, langSwitch } from './i18n.js?v=20261223b';
-import { aaButton } from './a11y.js?v=20261223b';
-import { installSlot } from './pwa.js?v=20261223b';
-import { resultImage, inviteImage, shareCanvas, saveCanvas, downloadBlob } from './share-img.js?v=20261223b';
-import { setupConn, redrawConn } from './conn.js?v=20261223b';
-import { setupUpdate, maybeUpdate, quietFor } from './update.js?v=20261223b';
+} from './images.js?v=20261223d';
+import qrcode from './qrcode.js?v=20261223d';
+import { tr, portalLang, startAutoTranslate, langSwitch } from './i18n.js?v=20261223d';
+import { aaButton } from './a11y.js?v=20261223d';
+import { installSlot } from './pwa.js?v=20261223d';
+import { resultImage, inviteImage, shareCanvas, saveCanvas, downloadBlob } from './share-img.js?v=20261223d';
+import { setupConn, redrawConn } from './conn.js?v=20261223d';
+import { setupUpdate, maybeUpdate, quietFor } from './update.js?v=20261223d';
 
 startAutoTranslate();
 // A running quiz always stays connected (timers and test players run here). Otherwise: disconnect after 10 idle minutes.
@@ -982,7 +982,7 @@ function renderEditor() {
   const actions = [
     ['👁️ Voorbeeld', () => previewQuiz(), 'De quiz bekijken zoals de tv en een speler hem zien, zonder spel'],
     ['🔍 AI Quizcheck', openCheck, 'Claude (AI) controleert of je vragen en antwoorden kloppen en duidelijk zijn. Je krijgt een gecheckte kopie; je origineel blijft hetzelfde.'],
-    ['⤒ Alles dicht', () => { openRds = new WeakSet(); openQs = new WeakSet(); freshQs = new WeakSet(); renderEditor(); window.scrollTo(0, 0); }, 'Alle rondes en vragen dichtklappen'],
+    ['⤒ Alles inklappen', () => { openRds = new WeakSet(); openQs = new WeakSet(); freshQs = new WeakSet(); renderEditor(); window.scrollTo(0, 0); }, 'Alle rondes en vragen inklappen'],
   ];
   const menu = h('div', { class: 'more-menu' }, actions.map(([label, fn]) => {
     const [icon, ...words] = tr(label).split(' '); // the icon has its own column, so the words line up

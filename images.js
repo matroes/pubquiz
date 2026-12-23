@@ -1,9 +1,9 @@
 // Images in questions: via a link (free for everyone) or uploaded (only with permission from the owner).
 // Uploaded images live in images/{owner}/{id}, separate from the quiz, and are only fetched when the
 // question appears. A device keeps an image it has already loaded, so it is downloaded once per device.
-import { r, get, update } from './fb.js?v=20261223b';
-import { h } from './ui.js?v=20261223b';
-import { list } from './logic.js?v=20261223b';
+import { r, get, update } from './fb.js?v=20261223d';
+import { h } from './ui.js?v=20261223d';
+import { list } from './logic.js?v=20261223d';
 
 export const MB = 1024 * 1024;
 export const DEFAULT_LIMIT = 10 * MB;

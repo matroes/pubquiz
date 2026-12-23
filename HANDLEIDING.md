@@ -383,9 +383,9 @@ Je kunt ook eerst de quiz op je telefoon starten en daarna in de wachtkamer het 
 
 ## Rustiger en één groot scherm (versie 11)
 
-**De editor is ingeklapt.** Open je een quiz, dan zijn alle rondes en vragen dicht. Je ziet per vraag het nummer, het soort, de tekst, het goede antwoord en de punten. Tik op een regel om hem te openen. Een nieuwe vraag gaat meteen open. Met **⤒ Alles dicht** klap je alles weer in. Verslepen (⠿) werkt ook als de vragen dicht zijn.
+**De editor is ingeklapt.** Open je een quiz, dan zijn alle rondes en vragen dicht. Je ziet per vraag het nummer, het soort, de tekst, het goede antwoord en de punten. Tik op een regel om hem te openen. Een nieuwe vraag gaat meteen open. Met **⤒ Alles inklappen** klap je alles weer in. Verslepen (⠿) werkt ook als de vragen dicht zijn.
 
-**De balk bovenaan blijft staan.** Het groene vinkje betekent dat alles is opgeslagen. Ga er met de muis op staan, of tik erop met je telefoon, dan zie je "Opgeslagen". Draait het rondje, dan wordt er opgeslagen. Op de telefoon staan Voorbeeld, AI Quizcheck en Alles dicht onder **⋯**.
+**De balk bovenaan blijft staan.** Het groene vinkje betekent dat alles is opgeslagen. Ga er met de muis op staan, of tik erop met je telefoon, dan zie je "Opgeslagen". Draait het rondje, dan wordt er opgeslagen. Op de telefoon staan Voorbeeld, AI Quizcheck en Alles inklappen onder **⋯**.
 
 **De app kijkt mee.** Is een vraag leeg, staat een antwoord er twee keer, is er geen goed antwoord of laadt een plaatje niet, dan krijgt dat vak een oranje rand met uitleg. Bovenaan staat hoeveel dingen je nog moet nakijken. Tik daarop en je springt naar het eerste punt. Bij een vraag die je net toevoegt, wacht de app tot je verder gaat.
 
@@ -406,4 +406,4 @@ Op de telefoon kies je tussen **Alleen mijn telefoon** en **Met een groot scherm
 
 **Per ongeluk sluiten.** Loopt er een quiz en sluit de quizmaster of het grote scherm de pagina, dan vraagt de browser eerst of je het zeker weet.
 
-**Mini-update (20261223b).** In de editor staat geen knop ▶ Spelen meer; je start een quiz vanuit Mijn quizzen. Op de telefoon zijn de pijl terug, de knop ⋯ en het menu eronder groter. Thema, Andere talen voor spelers en Tiebreaker hebben een lichtblauwe kleur, zodat de witte rondes meteen opvallen.
+**Mini-update (20261223b en 20261223d).** In de editor staat geen knop ▶ Spelen meer; je start een quiz vanuit Mijn quizzen. Op de telefoon zijn de pijl terug, de knop ⋯ en het menu eronder groter. Thema, Andere talen voor spelers en Tiebreaker hebben een lichtblauwe kleur, zodat de witte rondes meteen opvallen. Ook op de computer zijn de knoppen in de balk bovenaan de editor groter. "Alles dicht" heet nu "Alles inklappen".

@@ -1015,3 +1015,16 @@ body.view-dark:not(.tv) .ed-opt { background: #22304f; }
 body.view-dark:not(.tv) .ed-opt .muted { color: var(--muted); }
 body.view-contrast:not(.tv) .ed-opt { background: #fff; }
 body.view-contrast:not(.tv) .ed-opt .muted { color: #000; }
+/* v11 mini: bigger buttons in the bar of the editor on a computer too */
+@media (min-width: 861px) {
+  .ed-bar { padding: 11px 14px; }
+  .ed-bar .ghost.small { font-size: 16px; padding: 12px 16px; border-radius: 11px; }
+  .ed-bar .warn-pill { font-size: 16px; padding: 8px 14px; }
+  .ed-title strong { font-size: 20px; }
+  .ed-arrow { width: 16px; height: 16px; }
+}
+@media (min-width: 861px) and (max-width: 1159px) {
+  .ed-bar { gap: 6px; }
+  .ed-bar .ghost.small { font-size: 15px; padding: 11px 10px; }
+  .ed-bar .warn-pill { font-size: 15px; padding: 7px 10px; }
+}

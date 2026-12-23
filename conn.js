@@ -1,6 +1,6 @@
-import { onConnected } from './fb.js?v=20261223b';
-import { h } from './ui.js?v=20261223b';
-import { isIdle } from './idle.js?v=20261223b';
+import { onConnected } from './fb.js?v=20261223d';
+import { h } from './ui.js?v=20261223d';
+import { isIdle } from './idle.js?v=20261223d';
 
 // v11: says so when the connection drops, so nobody thinks an answer was sent while it wasn't.
 // After 3 seconds without a connection an orange bar appears at the top; when it is back, "connected again" for a moment.

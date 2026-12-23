@@ -1,15 +1,15 @@
-import { configured, auth, r, get, set, update, onValue, onAuthStateChanged, signInAnonymously, serverNow } from './fb.js?v=20261223b';
-import { difficulty, list, ranking, formatNumber, localQuestion, langName, ui, roundName, normAnswer } from './logic.js?v=20261223b';
-import { h, mount, toast, notConfigured, podium, podiumAnnounce, confetti, scoreboard, countdown, startTicker, reviewList, shareButton } from './ui.js?v=20261223b';
-import { setupIdle } from './idle.js?v=20261223b';
-import { applyTheme } from './themes.js?v=20261223b';
-import { imageBox } from './images.js?v=20261223b';
-import { aaButton } from './a11y.js?v=20261223b';
-import { installSlot, installBanner } from './pwa.js?v=20261223b';
-import { resultImage, shareCanvas } from './share-img.js?v=20261223b';
-import { deviceKind } from './device.js?v=20261223b';
-import { setupConn, isOffline } from './conn.js?v=20261223b';
-import { setupUpdate, maybeUpdate } from './update.js?v=20261223b';
+import { configured, auth, r, get, set, update, onValue, onAuthStateChanged, signInAnonymously, serverNow } from './fb.js?v=20261223d';
+import { difficulty, list, ranking, formatNumber, localQuestion, langName, ui, roundName, normAnswer } from './logic.js?v=20261223d';
+import { h, mount, toast, notConfigured, podium, podiumAnnounce, confetti, scoreboard, countdown, startTicker, reviewList, shareButton } from './ui.js?v=20261223d';
+import { setupIdle } from './idle.js?v=20261223d';
+import { applyTheme } from './themes.js?v=20261223d';
+import { imageBox } from './images.js?v=20261223d';
+import { aaButton } from './a11y.js?v=20261223d';
+import { installSlot, installBanner } from './pwa.js?v=20261223d';
+import { resultImage, shareCanvas } from './share-img.js?v=20261223d';
+import { deviceKind } from './device.js?v=20261223d';
+import { setupConn, isOffline } from './conn.js?v=20261223d';
+import { setupUpdate, maybeUpdate } from './update.js?v=20261223d';
 
 const app = document.getElementById('app');
 let uid = null;
