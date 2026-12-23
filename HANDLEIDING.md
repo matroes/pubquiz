@@ -405,3 +405,5 @@ Op de telefoon kies je tussen **Alleen mijn telefoon** en **Met een groot scherm
 **Geen verbinding?** Na 3 seconden verschijnt een oranje balk. Een antwoord dat nog niet is verstuurd, gaat vanzelf weg zodra er weer verbinding is, zolang de vraag nog open staat. Op het grote scherm zie je alleen een klein oranje 📡 linksonder.
 
 **Per ongeluk sluiten.** Loopt er een quiz en sluit de quizmaster of het grote scherm de pagina, dan vraagt de browser eerst of je het zeker weet.
+
+**Mini-update (20261223b).** In de editor staat geen knop ▶ Spelen meer; je start een quiz vanuit Mijn quizzen. Op de telefoon zijn de pijl terug, de knop ⋯ en het menu eronder groter. Thema, Andere talen voor spelers en Tiebreaker hebben een lichtblauwe kleur, zodat de witte rondes meteen opvallen.

@@ -958,7 +958,7 @@ html[dir=rtl] .me-menu { right: auto; left: 0; }
   .wide-only { display: none !important; }
   .narrow-only { display: block; }
   .ed-bar { padding: 8px; gap: 6px; }
-  .ed-bar .ed-play, .ed-bar .small { padding: 7px 10px; font-size: 14px; }
+  .ed-bar .small { padding: 7px 10px; font-size: 14px; }
   .ed-title strong { font-size: 16px; }
 }
 @media (max-width: 600px) {
@@ -996,3 +996,22 @@ body.view-contrast:not(.tv) .fld-msg p, body.view-contrast:not(.tv) .answer-hint
 /* on a wide screen the bar is a little wider than the page, so the name of the quiz fits next to the warning */
 @media (min-width: 1160px) { .ed-bar { margin-left: -70px; margin-right: -70px; } }
 #toast { width: max-content; text-align: center; }
+/* v11 mini: the bar of the editor has bigger buttons on a phone; arrow and dots are drawn, so they sit exactly in the middle */
+.ed-back { display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
+.ed-arrow { width: 14px; height: 14px; background: currentColor; clip-path: polygon(50% 0, 60% 10%, 28% 43%, 100% 43%, 100% 57%, 28% 57%, 60% 90%, 50% 100%, 0 50%); }
+.ed-dots { width: 5px; height: 5px; border-radius: 50%; background: currentColor; box-shadow: -8px 0 currentColor, 8px 0 currentColor; }
+@media (max-width: 860px) {
+  .ed-bar .ed-back, .ed-bar .ed-more { width: 46px; height: 46px; padding: 0; display: grid; place-items: center; border-radius: 12px; }
+  .ed-arrow { width: 18px; height: 18px; }
+  .ed-title strong { font-size: 18px; }
+  .ed-bar .more-menu { min-width: 250px; padding: 8px; }
+  .ed-bar .more-menu button { font-size: 18px; padding: 15px 16px; }
+}
+.menu-ic { display: inline-block; width: 1.7em; text-align: center; margin-right: 6px; }
+/* the cards with settings are tinted, so the white rounds stand out */
+.ed-opt { background: #dce7fb; }
+.ed-opt .muted { color: #4b5a75; }
+body.view-dark:not(.tv) .ed-opt { background: #22304f; }
+body.view-dark:not(.tv) .ed-opt .muted { color: var(--muted); }
+body.view-contrast:not(.tv) .ed-opt { background: #fff; }
+body.view-contrast:not(.tv) .ed-opt .muted { color: #000; }

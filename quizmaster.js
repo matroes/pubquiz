@@ -1,30 +1,30 @@
 import {
   configured, auth, r, get, set, update, remove, onValue, onAuthStateChanged, loginWithGoogle, signOut, signInAnonymously, serverTimestamp, serverNow,
-} from './fb.js?v=20261223a';
+} from './fb.js?v=20261223b';
 import {
   DIFFICULTIES, TYPES, SCORE_WHEN, SCORE_WHO, difficulty, newQuestion, changeType, list, cleanQuiz,
   validateQuiz, publicQuestion, answerLabel, answerKey, questionPoints, totals, ranking, parseImport, makePrompt, openAccepted, normAnswer,
   LANGUAGES, langName, translationStatus, TIMER_MODES, questionSeconds, isExact, roundName, AUTO_NEXT_SECONDS, revealData, buildReview, roundMax, roundSpread, validTr, makeTranslatePrompt, translationItems, applyTranslations, ui, formatNumber,
   quizMinutes, roundMinutes, fmtMinutes, makeCheckPrompt, applyCheck,
   tieGroups, applyTiebreak, localQuestion, questionProblems,
-} from './logic.js?v=20261223a';
-import { openPreview } from './preview.js?v=20261223a';
-import { h, mount, toast, notConfigured, podium, podiumAnnounce, confetti, lanternUid, revealOrder, scoreboard, diffBadge, countdown, startTicker, reviewList, shareButton } from './ui.js?v=20261223a';
-import { THEMES, CUSTOM, resolveTheme, applyTheme, themeLabel } from './themes.js?v=20261223a';
-import { play, preview, SOUND_NAMES, setSound, soundOn } from './sounds.js?v=20261223a';
-import { startMusic, stopMusic, musicBlocked } from './music.js?v=20261223a';
-import { setupIdle } from './idle.js?v=20261223a';
-import { deviceInfo, deviceKind } from './device.js?v=20261223a';
+} from './logic.js?v=20261223b';
+import { openPreview } from './preview.js?v=20261223b';
+import { h, mount, toast, notConfigured, podium, podiumAnnounce, confetti, lanternUid, revealOrder, scoreboard, diffBadge, countdown, startTicker, reviewList, shareButton } from './ui.js?v=20261223b';
+import { THEMES, CUSTOM, resolveTheme, applyTheme, themeLabel } from './themes.js?v=20261223b';
+import { play, preview, SOUND_NAMES, setSound, soundOn } from './sounds.js?v=20261223b';
+import { startMusic, stopMusic, musicBlocked } from './music.js?v=20261223b';
+import { setupIdle } from './idle.js?v=20261223b';
+import { deviceInfo, deviceKind } from './device.js?v=20261223b';
 import {
   MB, imageBox, compress, readImage, saveUpload, deleteImages, orphanImages, quizzesUsage, addRefs, dropRefs, syncRefs, usedBytes, quizImages, quizImageBytes, fmtBytes, DEFAULT_LIMIT, AVG, DAY_DOWNLOAD,
-} from './images.js?v=20261223a';
-import qrcode from './qrcode.js?v=20261223a';
-import { tr, portalLang, startAutoTranslate, langSwitch } from './i18n.js?v=20261223a';
-import { aaButton } from './a11y.js?v=20261223a';
-import { installSlot } from './pwa.js?v=20261223a';
-import { resultImage, inviteImage, shareCanvas, saveCanvas, downloadBlob } from './share-img.js?v=20261223a';
-import { setupConn, redrawConn } from './conn.js?v=20261223a';
-import { setupUpdate, maybeUpdate, quietFor } from './update.js?v=20261223a';
+} from './images.js?v=20261223b';
+import qrcode from './qrcode.js?v=20261223b';
+import { tr, portalLang, startAutoTranslate, langSwitch } from './i18n.js?v=20261223b';
+import { aaButton } from './a11y.js?v=20261223b';
+import { installSlot } from './pwa.js?v=20261223b';
+import { resultImage, inviteImage, shareCanvas, saveCanvas, downloadBlob } from './share-img.js?v=20261223b';
+import { setupConn, redrawConn } from './conn.js?v=20261223b';
+import { setupUpdate, maybeUpdate, quietFor } from './update.js?v=20261223b';
 
 startAutoTranslate();
 // A running quiz always stays connected (timers and test players run here). Otherwise: disconnect after 10 idle minutes.
@@ -984,16 +984,18 @@ function renderEditor() {
     ['🔍 AI Quizcheck', openCheck, 'Claude (AI) controleert of je vragen en antwoorden kloppen en duidelijk zijn. Je krijgt een gecheckte kopie; je origineel blijft hetzelfde.'],
     ['⤒ Alles dicht', () => { openRds = new WeakSet(); openQs = new WeakSet(); freshQs = new WeakSet(); renderEditor(); window.scrollTo(0, 0); }, 'Alle rondes en vragen dichtklappen'],
   ];
-  const menu = h('div', { class: 'more-menu' }, actions.map(([label, fn]) => h('button', { onclick: () => { closeMenus(); fn(); } }, label)));
+  const menu = h('div', { class: 'more-menu' }, actions.map(([label, fn]) => {
+    const [icon, ...words] = tr(label).split(' '); // the icon has its own column, so the words line up
+    return h('button', { 'data-notr': '', onclick: () => { closeMenus(); fn(); } }, h('span', { class: 'menu-ic' }, icon), words.join(' '));
+  }));
   mount(app,
     h('div', { class: 'ed-bar' },
-      h('button', { class: 'ghost small', title: tr('Terug naar mijn quizzen'), 'aria-label': tr('Terug naar mijn quizzen'), onclick: async () => { await saveAndGo(); showList(); } }, '←', h('span', { class: 'wide-only' }, ' Mijn quizzen')),
+      h('button', { class: 'ghost small ed-back', title: tr('Terug naar mijn quizzen'), 'aria-label': tr('Terug naar mijn quizzen'), onclick: async () => { await saveAndGo(); showList(); } }, h('span', { class: 'ed-arrow', 'aria-hidden': 'true' }), h('span', { class: 'wide-only' }, 'Mijn quizzen')),
       h('span', { class: 'ed-title' }, h('strong', { id: 'ed-name', 'data-notr': '' }, edit.title), saveDot()),
       h('button', { id: 'ed-warn', class: 'warn-pill', hidden: true, 'data-notr': '', title: tr('Ga naar het eerste punt'), onclick: () => { const p = allProblems()[0]; if (p) openQuestion(p.ri, p.qi, p.f); } }),
       actions.map(([label, fn, title]) => h('button', { class: 'ghost small wide-only', title: tr(title), onclick: fn }, label)),
-      h('button', { class: 'ed-play', onclick: async () => { await saveAndGo(); showStart(editId); } }, '▶ Spelen'),
       h('div', { class: 'more-wrap narrow-only' },
-        h('button', { class: 'ghost small', title: tr('Meer opties'), 'aria-label': tr('Meer opties'), onclick: e => { e.stopPropagation(); const open = menu.classList.contains('open'); closeMenus(); if (!open) menu.classList.add('open'); } }, '⋯'), menu)),
+        h('button', { class: 'ghost small ed-more', title: tr('Meer opties'), 'aria-label': tr('Meer opties'), onclick: e => { e.stopPropagation(); const open = menu.classList.contains('open'); closeMenus(); if (!open) menu.classList.add('open'); } }, h('span', { class: 'ed-dots', 'aria-hidden': 'true' })), menu)),
     h('div', { class: 'card' },
       h('label', { for: 'quiz-title' }, 'Naam van de quiz'),
       h('input', { id: 'quiz-title', class: 'title-input', value: edit.title === edit.autoTitle ? '' : edit.title, placeholder: edit.autoTitle, 'data-notr': '',
@@ -1024,7 +1026,7 @@ function tiebreakerCard() {
   const num = v => { const x = String(v).trim().replace(/\s/g, '').replace(',', '.'); return x !== '' && Number.isFinite(Number(x)) ? Number(x) : String(v); };
   const filled = !!(String(tb.text || '').trim() || String(tb.answer ?? '').trim());
   const badAnswer = String(tb.text || '').trim() && !(String(tb.answer ?? '').trim() !== '' && Number.isFinite(Number(tb.answer)));
-  return h('details', { class: 'card tb-edit', open: tbOpen ? true : null, ontoggle: e => { tbOpen = e.target.open; } },
+  return h('details', { class: 'card ed-opt tb-edit', open: tbOpen ? true : null, ontoggle: e => { tbOpen = e.target.open; } },
     h('summary', {}, h('strong', {}, '⚖️ Tiebreaker'), ' ', h('span', { class: 'muted' }, filled ? '(ingevuld)' : '(optioneel)')),
     h('p', { class: 'muted' }, 'Alleen nodig als spelers gelijk staan op plek 1, 2 of 3. Wie het dichtst bij zit, wint.'),
     h('label', {}, h('span', {}, 'Vraag (een schatvraag)'),
@@ -1044,7 +1046,7 @@ function themeCard() {
   const pick = spec => { edit.theme = spec; applyTheme(resolveTheme(spec)); renderEditor(); scheduleSave(); };
   const custom = cur.key === CUSTOM ? cur : { key: CUSTOM, bg: '#14213d', accent: '#fca311', emoji: '🎉' };
   const setCustom = (k, v) => { const next = { ...custom, [k]: v }; edit.theme = next; applyTheme(resolveTheme(next)); scheduleSave(); };
-  return h('details', { class: 'card', open: themeOpen ? true : null, ontoggle: e => { themeOpen = e.target.open; } },
+  return h('details', { class: 'card ed-opt', open: themeOpen ? true : null, ontoggle: e => { themeOpen = e.target.open; } },
     h('summary', {}, h('strong', {}, '🎨 Thema'), h('span', { class: 'muted', 'data-notr': '' }, ` · ${themeLabel(cur, portalLang)}`)),
     h('p', { class: 'muted' }, 'Het thema kleurt de tv en de telefoons van de spelers. Je ziet het hier meteen.'),
     h('div', { class: 'theme-grid', 'data-notr': '' }, THEMES.map(t => {
@@ -1071,7 +1073,7 @@ let langOpen = false;
 function translationCard() {
   const langs = edit.languages;
   const paste = h('textarea', { rows: 5, placeholder: 'Plak hier het antwoord van Claude (het JSON-blok)…' });
-  return h('details', { class: 'card', open: langOpen ? true : null, ontoggle: e => { langOpen = e.target.open; } },
+  return h('details', { class: 'card ed-opt', open: langOpen ? true : null, ontoggle: e => { langOpen = e.target.open; } },
     h('summary', {}, h('strong', {}, '🌍 Andere talen voor spelers'),
       h('span', { class: 'muted' }, langs.length ? ` · ${langs.map(langName).join(', ')}` : ' · alleen Nederlands')),
     h('label', { class: 'inline' }, 'Taal van deze quiz: ',
