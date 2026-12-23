@@ -1,4 +1,4 @@
-import { list, localQuestion, ui, roundName } from './logic.js?v=20261223d';
+import { list, localQuestion, ui, roundName } from './logic.js?v=20261223e';
 // Small DOM helpers. All user text goes in via text nodes, never as HTML.
 export function h(tag, attrs = {}, ...children) {
   const el = document.createElement(tag);
@@ -222,3 +222,10 @@ export async function shareApp(t) {
   try { await navigator.clipboard.writeText(`${t.text} ${url}`); toast(t.copied); } catch { toast(url); }
 }
 export const shareButton = t => h('button', { class: 'ghost share-app', onclick: () => shareApp(t) }, t.btn);
+
+// Drawn flags, because Windows has no flag emoji: it shows two letters instead ("NL NL").
+const FLAGS = {
+  nl: '<rect width="24" height="16" fill="#fff"/><rect width="24" height="5.33" fill="#ae1c28"/><rect y="10.67" width="24" height="5.33" fill="#21468b"/>',
+  en: '<rect width="24" height="16" fill="#012169"/><path d="M0 0l24 16M24 0L0 16" stroke="#fff" stroke-width="3.2"/><path d="M0 0l24 16M24 0L0 16" stroke="#c8102e" stroke-width="1.3"/><path d="M12 0v16M0 8h24" stroke="#fff" stroke-width="5.2"/><path d="M12 0v16M0 8h24" stroke="#c8102e" stroke-width="3"/>',
+};
+export const flag = lang => h('img', { class: 'flag', alt: '', width: 24, height: 16, src: 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 16">${FLAGS[lang]}</svg>`) });

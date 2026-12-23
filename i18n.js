@@ -1,3 +1,4 @@
+import { flag } from './ui.js?v=20261223e';
 // Language of the quizmaster and admin pages (NL or EN).
 // The pages are written in Dutch; in English mode every Dutch text on screen is swapped for its English
 // version as soon as it appears. User content (quiz texts, names) is marked with data-notr and left alone.
@@ -812,8 +813,21 @@ export function startAutoTranslate() {
 }
 
 // The NL/EN switch shown in the page header.
+// One button that folds out.
 export function langSwitch(h, onChange) {
-  return h('div', { class: 'portal-lang', 'data-notr': '' },
-    ['nl', 'en'].map(l => h('button', { class: 'pill small' + (portalLang === l ? ' active' : ''), title: l === 'nl' ? 'Nederlands' : 'English',
-      onclick: () => { if (portalLang === l) return; setPortalLang(l); onChange(); } }, l === 'nl' ? '🇳🇱 NL' : '🇬🇧 EN')));
+  const names = { nl: 'Nederlands', en: 'English' };
+  const label = portalLang === 'nl' ? 'Taal kiezen' : 'Choose language';
+  const menu = h('div', { class: 'lang-menu', hidden: true },
+    Object.keys(names).map(l => h('button', { type: 'button', class: portalLang === l ? 'active' : '', 'aria-pressed': portalLang === l ? 'true' : 'false',
+      onclick: () => { if (portalLang === l) { toggle(false); return; } setPortalLang(l); onChange(); } }, h('span', {}, flag(l), names[l]), portalLang === l ? h('span', {}, '✓') : null)));
+  const btn = h('button', { type: 'button', class: 'ghost small lang-btn', title: label, 'aria-label': label, 'aria-expanded': 'false', onclick: () => toggle(menu.hidden) },
+    flag(portalLang), portalLang.toUpperCase(), h('span', { class: 'lang-caret' }, '▾'));
+  const wrap = h('div', { class: 'portal-lang', 'data-notr': '' }, btn, menu);
+  const outside = e => { if (!wrap.contains(e.target)) toggle(false); };
+  function toggle(open) {
+    menu.hidden = !open;
+    btn.setAttribute('aria-expanded', String(open));
+    if (open) document.addEventListener('click', outside); else document.removeEventListener('click', outside);
+  }
+  return wrap;
 }

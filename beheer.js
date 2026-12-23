@@ -1,15 +1,15 @@
 import {
   configured, auth, r, get, set, update, remove, onAuthStateChanged, loginWithGoogle, signOut,
-} from './fb.js?v=20261223d';
-import { list, cleanQuiz, answerLabel, difficulty, roundName } from './logic.js?v=20261223d';
-import { h, mount, toast, notConfigured } from './ui.js?v=20261223d';
-import { tr, startAutoTranslate, langSwitch } from './i18n.js?v=20261223d';
-import { setupIdle } from './idle.js?v=20261223d';
-import { aaButton } from './a11y.js?v=20261223d';
-import { setupUpdate, quietFor } from './update.js?v=20261223d';
-import { TYPE_ICON, TYPE_NAME } from './device.js?v=20261223d';
-import { firebaseConfig } from './config.js?v=20261223d';
-import { usedBytes, DEFAULT_LIMIT, DAY_DOWNLOAD, MB, AVG, quizImages, refKey, quizzesUsage } from './images.js?v=20261223d';
+} from './fb.js?v=20261223e';
+import { list, cleanQuiz, answerLabel, difficulty, roundName } from './logic.js?v=20261223e';
+import { h, mount, toast, notConfigured } from './ui.js?v=20261223e';
+import { tr, startAutoTranslate, langSwitch } from './i18n.js?v=20261223e';
+import { setupIdle } from './idle.js?v=20261223e';
+import { aaButton } from './a11y.js?v=20261223e';
+import { setupUpdate, quietFor } from './update.js?v=20261223e';
+import { TYPE_ICON, TYPE_NAME } from './device.js?v=20261223e';
+import { firebaseConfig } from './config.js?v=20261223e';
+import { usedBytes, DEFAULT_LIMIT, DAY_DOWNLOAD, MB, AVG, quizImages, refKey, quizzesUsage } from './images.js?v=20261223e';
 
 startAutoTranslate();
 setupIdle({ text: () => tr('💤 Verbinding gepauzeerd na 10 minuten zonder activiteit. Klik hier om verder te gaan.') });
@@ -30,7 +30,7 @@ function header() {
   return h('header', { class: 'top' },
     h('h1', { class: 'brand' }, h('img', { class: 'brand-logo', src: 'icons/logo-128.png', width: 30, height: 30, alt: '' }), '⚙️ Beheer'),
     h('div', { class: 'top-actions' },
-      h('a', { class: 'btn ghost small', href: './quizmaster.html' }, '🍻 Quizmaster'),
+      h('a', { class: 'btn ghost small', href: './quizmaster.html', title: tr('Quizmaster') }, '🍻', h('span', { class: 'wide-only' }, ' Quizmaster')),
       aaButton(h, document.documentElement.lang === 'en' ? 'en' : 'nl'), langSwitch(h, () => location.reload()),
       user ? h('button', { class: 'ghost small', onclick: () => signOut(auth) }, 'Uitloggen') : null));
 }

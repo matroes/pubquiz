@@ -1,30 +1,30 @@
 import {
   configured, auth, r, get, set, update, remove, onValue, onAuthStateChanged, loginWithGoogle, signOut, signInAnonymously, serverTimestamp, serverNow,
-} from './fb.js?v=20261223d';
+} from './fb.js?v=20261223e';
 import {
   DIFFICULTIES, TYPES, SCORE_WHEN, SCORE_WHO, difficulty, newQuestion, changeType, list, cleanQuiz,
   validateQuiz, publicQuestion, answerLabel, answerKey, questionPoints, totals, ranking, parseImport, makePrompt, openAccepted, normAnswer,
   LANGUAGES, langName, translationStatus, TIMER_MODES, questionSeconds, isExact, roundName, AUTO_NEXT_SECONDS, revealData, buildReview, roundMax, roundSpread, validTr, makeTranslatePrompt, translationItems, applyTranslations, ui, formatNumber,
   quizMinutes, roundMinutes, fmtMinutes, makeCheckPrompt, applyCheck,
   tieGroups, applyTiebreak, localQuestion, questionProblems,
-} from './logic.js?v=20261223d';
-import { openPreview } from './preview.js?v=20261223d';
-import { h, mount, toast, notConfigured, podium, podiumAnnounce, confetti, lanternUid, revealOrder, scoreboard, diffBadge, countdown, startTicker, reviewList, shareButton } from './ui.js?v=20261223d';
-import { THEMES, CUSTOM, resolveTheme, applyTheme, themeLabel } from './themes.js?v=20261223d';
-import { play, preview, SOUND_NAMES, setSound, soundOn } from './sounds.js?v=20261223d';
-import { startMusic, stopMusic, musicBlocked } from './music.js?v=20261223d';
-import { setupIdle } from './idle.js?v=20261223d';
-import { deviceInfo, deviceKind } from './device.js?v=20261223d';
+} from './logic.js?v=20261223e';
+import { openPreview } from './preview.js?v=20261223e';
+import { h, mount, toast, notConfigured, podium, podiumAnnounce, confetti, lanternUid, revealOrder, scoreboard, diffBadge, countdown, startTicker, reviewList, shareButton } from './ui.js?v=20261223e';
+import { THEMES, CUSTOM, resolveTheme, applyTheme, themeLabel } from './themes.js?v=20261223e';
+import { play, preview, SOUND_NAMES, setSound, soundOn } from './sounds.js?v=20261223e';
+import { startMusic, stopMusic, musicBlocked } from './music.js?v=20261223e';
+import { setupIdle } from './idle.js?v=20261223e';
+import { deviceInfo, deviceKind } from './device.js?v=20261223e';
 import {
   MB, imageBox, compress, readImage, saveUpload, deleteImages, orphanImages, quizzesUsage, addRefs, dropRefs, syncRefs, usedBytes, quizImages, quizImageBytes, fmtBytes, DEFAULT_LIMIT, AVG, DAY_DOWNLOAD,
-} from './images.js?v=20261223d';
-import qrcode from './qrcode.js?v=20261223d';
-import { tr, portalLang, startAutoTranslate, langSwitch } from './i18n.js?v=20261223d';
-import { aaButton } from './a11y.js?v=20261223d';
-import { installSlot } from './pwa.js?v=20261223d';
-import { resultImage, inviteImage, shareCanvas, saveCanvas, downloadBlob } from './share-img.js?v=20261223d';
-import { setupConn, redrawConn } from './conn.js?v=20261223d';
-import { setupUpdate, maybeUpdate, quietFor } from './update.js?v=20261223d';
+} from './images.js?v=20261223e';
+import qrcode from './qrcode.js?v=20261223e';
+import { tr, portalLang, startAutoTranslate, langSwitch } from './i18n.js?v=20261223e';
+import { aaButton } from './a11y.js?v=20261223e';
+import { installSlot } from './pwa.js?v=20261223e';
+import { resultImage, inviteImage, shareCanvas, saveCanvas, downloadBlob } from './share-img.js?v=20261223e';
+import { setupConn, redrawConn } from './conn.js?v=20261223e';
+import { setupUpdate, maybeUpdate, quietFor } from './update.js?v=20261223e';
 
 startAutoTranslate();
 // A running quiz always stays connected (timers and test players run here). Otherwise: disconnect after 10 idle minutes.
@@ -232,7 +232,7 @@ async function showPairScreen() {
   try { id = await newPair(); } catch (e) { mount(app, h('div', { class: 'card warn' }, tr('Kan geen verbinding maken:') + ' ' + e.message)); return; }
   pairId = id;
   const status = h('p', { class: 'pair-status muted' }, 'Wacht op je telefoon…');
-  mount(app, h('header', { class: 'top' },
+  mount(app, h('header', { class: 'top screen-top' },
     h('h1', { class: 'brand' }, h('img', { class: 'brand-logo', src: 'icons/logo-128.png', width: 30, height: 30, alt: '' }), h('span', { 'data-notr': '' }, 'Mr Pubquiz')),
     h('div', { class: 'top-actions' }, aaButton(h, portalLang), langSwitch(h, reloadPage),
       h('button', { class: 'ghost small keep-tv', onclick: goFullscreen }, '⛶ Volledig scherm'),
@@ -624,7 +624,7 @@ function showList() {
         h('button', { class: 'ghost', onclick: () => showEditor(id) }, '✏️ Bewerken'),
         moreMenu(id)));
   };
-  mount(app, header(isAdmin ? h('a', { class: 'btn ghost small', href: './beheer.html' }, '⚙️ Beheer') : null),
+  mount(app, header(isAdmin ? h('a', { class: 'btn ghost small', href: './beheer.html', title: tr('Beheer') }, '⚙️', h('span', { class: 'wide-only' }, ' ', h('span', {}, 'Beheer'))) : null),
     DEVICE === 'phone' ? null : h('div', { class: 'card screen-bar' }, h('span', { class: 'screen-bar-ic' }, '📺'),
       h('div', { class: 'screen-bar-text' }, h('strong', {}, 'Staat de quiz op je telefoon?'), h('div', { class: 'muted' }, 'Laat hem op dit scherm zien en bedien hem met je telefoon.')),
       h('button', { class: 'ghost', onclick: enterScreenMode }, '📺 Gebruik als groot scherm')),

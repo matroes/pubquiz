@@ -136,7 +136,7 @@ Pas je later een vraag aan? Dan zie je bij de talen dat die vraag niet meer vert
 
 ## De quizmasterpagina in het Engels
 
-Rechtsboven staan de knoppen **🇳🇱 NL** en **🇬🇧 EN**. Daarmee zet je de hele quizmasterpagina, de uitleg en de Claude-opdrachten in het Engels. Een nieuwe quiz die je in het Engels maakt, krijgt Engels als taal. Bij **🌍 Andere talen voor spelers** kun je de taal van een quiz ook zelf kiezen.
+Rechtsboven staat een knop met een vlag. Kies daar **English**. Daarmee zet je de hele quizmasterpagina, de uitleg en de Claude-opdrachten in het Engels. Een nieuwe quiz die je in het Engels maakt, krijgt Engels als taal. Bij **🌍 Andere talen voor spelers** kun je de taal van een quiz ook zelf kiezen.
 
 ## Op de tv spelen
 
@@ -407,3 +407,5 @@ Op de telefoon kies je tussen **Alleen mijn telefoon** en **Met een groot scherm
 **Per ongeluk sluiten.** Loopt er een quiz en sluit de quizmaster of het grote scherm de pagina, dan vraagt de browser eerst of je het zeker weet.
 
 **Mini-update (20261223b en 20261223d).** In de editor staat geen knop ▶ Spelen meer; je start een quiz vanuit Mijn quizzen. Op de telefoon zijn de pijl terug, de knop ⋯ en het menu eronder groter. Thema, Andere talen voor spelers en Tiebreaker hebben een lichtblauwe kleur, zodat de witte rondes meteen opvallen. Ook op de computer zijn de knoppen in de balk bovenaan de editor groter. "Alles dicht" heet nu "Alles inklappen".
+
+**Mini-update (20261223e).** Bovenaan de quizmasterpagina zijn het logo en de knoppen groter. De taal kies je nu met één knop: tik op de vlag en kies Nederlands of English. De app tekent de vlaggen zelf, zodat je ze ook op Windows ziet.

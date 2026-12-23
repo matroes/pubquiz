@@ -1,15 +1,15 @@
-import { configured, auth, r, get, set, update, onValue, onAuthStateChanged, signInAnonymously, serverNow } from './fb.js?v=20261223d';
-import { difficulty, list, ranking, formatNumber, localQuestion, langName, ui, roundName, normAnswer } from './logic.js?v=20261223d';
-import { h, mount, toast, notConfigured, podium, podiumAnnounce, confetti, scoreboard, countdown, startTicker, reviewList, shareButton } from './ui.js?v=20261223d';
-import { setupIdle } from './idle.js?v=20261223d';
-import { applyTheme } from './themes.js?v=20261223d';
-import { imageBox } from './images.js?v=20261223d';
-import { aaButton } from './a11y.js?v=20261223d';
-import { installSlot, installBanner } from './pwa.js?v=20261223d';
-import { resultImage, shareCanvas } from './share-img.js?v=20261223d';
-import { deviceKind } from './device.js?v=20261223d';
-import { setupConn, isOffline } from './conn.js?v=20261223d';
-import { setupUpdate, maybeUpdate } from './update.js?v=20261223d';
+import { configured, auth, r, get, set, update, onValue, onAuthStateChanged, signInAnonymously, serverNow } from './fb.js?v=20261223e';
+import { difficulty, list, ranking, formatNumber, localQuestion, langName, ui, roundName, normAnswer } from './logic.js?v=20261223e';
+import { h, mount, toast, notConfigured, podium, podiumAnnounce, confetti, scoreboard, countdown, startTicker, reviewList, shareButton, flag } from './ui.js?v=20261223e';
+import { setupIdle } from './idle.js?v=20261223e';
+import { applyTheme } from './themes.js?v=20261223e';
+import { imageBox } from './images.js?v=20261223e';
+import { aaButton } from './a11y.js?v=20261223e';
+import { installSlot, installBanner } from './pwa.js?v=20261223e';
+import { resultImage, shareCanvas } from './share-img.js?v=20261223e';
+import { deviceKind } from './device.js?v=20261223e';
+import { setupConn, isOffline } from './conn.js?v=20261223e';
+import { setupUpdate, maybeUpdate } from './update.js?v=20261223e';
 
 const app = document.getElementById('app');
 let uid = null;
@@ -109,8 +109,8 @@ function showJoin(prefill, name = '') {
   mount(app, h('header', { class: 'top' }, h('span'), h('div', { class: 'top-actions' }, aaButton(h, uiLang))), tvCard,
     h('form', { class: 'card center', onsubmit: e => { e.preventDefault(); go(); } },
       h('div', { class: 'brand-hero', 'data-notr': '' }, logo(96, 'brand-hero-logo'), h('div', { class: 'brand-name' }, 'Mr Pubquiz')),
-      h('div', { class: 'lang-pills' }, [['nl', '🇳🇱 Nederlands'], ['en', '🌍 English']].map(([l, label]) =>
-        h('button', { type: 'button', class: 'pill' + (uiLang === l ? ' active' : ''), onclick: () => { setLang(l); showJoin(codeIn.value, nameIn.value); } }, label))),
+      h('div', { class: 'lang-pills' }, [['nl', 'Nederlands'], ['en', 'English']].map(([l, label]) =>
+        h('button', { type: 'button', class: 'pill' + (uiLang === l ? ' active' : ''), onclick: () => { setLang(l); showJoin(codeIn.value, nameIn.value); } }, flag(l), label))),
       h('p', { class: 'muted' }, uiLang === 'nl' ? 'Andere talen kun je kiezen zodra je meedoet.' : 'More languages may be available after joining.'),
       h('h2', {}, t.join),
       h('label', {}, t.code), codeIn,

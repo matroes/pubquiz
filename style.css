@@ -1028,3 +1028,23 @@ body.view-contrast:not(.tv) .ed-opt .muted { color: #000; }
   .ed-bar .ghost.small { font-size: 15px; padding: 11px 10px; }
   .ed-bar .warn-pill { font-size: 15px; padding: 7px 10px; }
 }
+/* v11 mini: a bigger top bar (logo and buttons) and one language button that folds out */
+.portal-lang { position: relative; }
+.lang-btn { white-space: nowrap; }
+.lang-caret { margin-left: 5px; font-size: .85em; }
+.lang-menu { position: absolute; right: 0; top: calc(100% + 8px); z-index: 30; min-width: 210px; background: var(--card); border-radius: 12px; padding: 8px; box-shadow: 0 8px 28px #0006; }
+.lang-menu button { display: flex; white-space: nowrap; justify-content: space-between; gap: 12px; width: 100%; background: none; color: var(--ink); box-shadow: none; font-size: 17px; padding: 13px 14px; border-radius: 9px; text-align: left; }
+.lang-menu button:hover { background: #7f8aa31f; }
+.lang-menu button.active { background: var(--accent); color: var(--accent-ink); }
+main:has(.lang-menu:not([hidden])) > header { z-index: 30; }
+header.top:not(.phone-top):not(.remote-top) h1 { font-size: 27px; }
+header.top:not(.phone-top):not(.remote-top) h1 .brand-logo { width: 42px; height: 42px; border-radius: 10px; }
+body:not(.tv) header.top:not(.phone-top):not(.remote-top) .top-actions .small { font-size: 16px; padding: 12px 16px; border-radius: 11px; }
+header.top .brand-sub { font-size: 13px; }
+@media (max-width: 860px) {
+  header.top:not(.phone-top):not(.remote-top) { row-gap: 12px; }
+  header.top:not(.phone-top):not(.remote-top) h1 { font-size: 25px; }
+}
+.flag { width: 24px; height: 16px; border-radius: 3px; margin-right: 8px; vertical-align: -2px; box-shadow: 0 0 0 1px #0000002e; }
+body:not(.tv) header.top.screen-top:not(.phone-top):not(.remote-top) .top-actions { gap: 6px; }
+body:not(.tv) header.top.screen-top:not(.phone-top):not(.remote-top) .top-actions .small { font-size: 14px; padding: 12px 10px; }
