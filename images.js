@@ -1,9 +1,9 @@
 // Images in questions: via a link (free for everyone) or uploaded (only with permission from the owner).
 // Uploaded images live in images/{owner}/{id}, separate from the quiz, and are only fetched when the
 // question appears. A device loads an image once per tab; the quizmaster and the big screen keep it longer (keepImages).
-import { r, get, update } from './fb.js?v=20261223f';
-import { h } from './ui.js?v=20261223f';
-import { list } from './logic.js?v=20261223f';
+import { r, get, update } from './fb.js?v=20261223g';
+import { h } from './ui.js?v=20261223g';
+import { list } from './logic.js?v=20261223g';
 
 export const MB = 1024 * 1024;
 export const DEFAULT_LIMIT = 10 * MB;
@@ -52,6 +52,20 @@ function draw(img, side, quality) {
 }
 export { readImage };
 
+// v11.4: a screenshot with feedback. Small letters must stay readable, so rather a bit more compression than fewer
+// pixels. Aims for about 150 KB (200,000 characters as text); the database accepts at most 400,000.
+export async function compressShot(file) {
+  const img = await readImage(file);
+  let best = null;
+  for (const [side, q] of [[1600, 0.75], [1600, 0.55], [1400, 0.5], [1200, 0.45], [1000, 0.4], [800, 0.35]]) {
+    best = draw(img, side, q);
+    if (best.size <= 200000) break;
+  }
+  URL.revokeObjectURL(img.src);
+  if (best.size > 400000) throw new Error('image');
+  return best;
+}
+
 // ---------- v11.3: the small copy for phones ----------
 // Every upload also gets a small copy next to the big one (images/{owner}/{id}/small). Players load that one, the big
 // screen the big one. smallSize in the "meta" record: its size, or 0 when a copy would hardly be smaller (then there is none).
@@ -64,16 +78,29 @@ async function makeSmall(src) {
 }
 // Images from before v11.3 get their copy when their owner opens the quiz. One at a time, quietly in the background.
 const smallTried = new Set();
+async function addSmall(owner, id) {
+  const src = await imageSrc({ owner, id });
+  if (!src) throw new Error('image');
+  const small = await makeSmall(src);
+  await update(r('/'), { [`images/${owner}/${id}/small`]: small || null, [`imagesMeta/${owner}/${id}/smallSize`]: small.length });
+}
 export async function addSmallCopies(uid, imgs, meta) {
   for (const i of imgs) {
     const m = meta?.[i.id];
     if (i.owner !== uid || !m || m.smallSize !== undefined || smallTried.has(i.id)) continue;
     smallTried.add(i.id);
-    try {
-      const small = await makeSmall(await imageSrc(i));
-      await update(r('/'), { [`images/${uid}/${i.id}/small`]: small || null, [`imagesMeta/${uid}/${i.id}/smallSize`]: small.length });
-    } catch { /* no permission or no connection: players simply get the big image */ }
+    try { await addSmall(uid, i.id); } catch { /* no permission or no connection: players simply get the big image */ }
   }
+}
+// v11.4: the owner can make all missing copies at once on the admin page, and sees what went wrong.
+export const missingCopies = allMeta => Object.entries(allMeta || {}).flatMap(([owner, m]) => Object.entries(m || {}).filter(([, x]) => x && x.smallSize === undefined).map(([id]) => ({ owner, id })));
+export async function makeCopies(items, onStep) {
+  let failed = 0, error = '';
+  for (let i = 0; i < items.length; i++) {
+    onStep?.(i + 1, items.length);
+    try { await addSmall(items[i].owner, items[i].id); } catch (e) { failed++; error = e.message; }
+  }
+  return { done: items.length - failed, failed, error };
 }
 // What one player downloads for these images; without a known copy that is the big image.
 export const smallBytes = (imgs, uid, meta) => imgs.reduce((n, i) => n + ((i.owner === uid && Number(meta?.[i.id]?.smallSize)) || Number(i.size) || 0), 0);
@@ -166,7 +193,7 @@ export function imageBox(img, { zoomHint = '', cls = '', small = false } = {}) {
 }
 
 // big: a phone shows the small copy; the sharp image is only fetched when somebody really zooms in.
-function zoom(src, big = null) {
+export function zoom(src, big = null) {
   if (!src) return;
   const el = h('img', { src, alt: '' });
   const o = h('div', { class: 'img-zoom', onclick: () => o.remove() }, el);

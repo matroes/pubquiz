@@ -1,15 +1,16 @@
-import { configured, auth, r, get, set, update, onValue, onAuthStateChanged, signInAnonymously, serverNow } from './fb.js?v=20261223f';
-import { difficulty, list, ranking, formatNumber, localQuestion, langName, ui, roundName, normAnswer } from './logic.js?v=20261223f';
-import { h, mount, toast, notConfigured, podium, podiumAnnounce, confetti, scoreboard, countdown, startTicker, reviewList, shareButton, flag } from './ui.js?v=20261223f';
-import { setupIdle } from './idle.js?v=20261223f';
-import { applyTheme } from './themes.js?v=20261223f';
-import { imageBox } from './images.js?v=20261223f';
-import { aaButton } from './a11y.js?v=20261223f';
-import { installSlot, installBanner } from './pwa.js?v=20261223f';
-import { resultImage, shareCanvas } from './share-img.js?v=20261223f';
-import { deviceKind } from './device.js?v=20261223f';
-import { setupConn, isOffline } from './conn.js?v=20261223f';
-import { setupUpdate, maybeUpdate } from './update.js?v=20261223f';
+import { configured, auth, r, get, set, update, onValue, onAuthStateChanged, signInAnonymously, serverNow } from './fb.js?v=20261223g';
+import { difficulty, list, ranking, formatNumber, localQuestion, langName, ui, roundName, normAnswer } from './logic.js?v=20261223g';
+import { h, mount, toast, notConfigured, podium, podiumAnnounce, confetti, scoreboard, countdown, startTicker, reviewList, shareButton, flag } from './ui.js?v=20261223g';
+import { setupIdle } from './idle.js?v=20261223g';
+import { applyTheme } from './themes.js?v=20261223g';
+import { imageBox } from './images.js?v=20261223g';
+import { aaButton } from './a11y.js?v=20261223g';
+import { installSlot, installBanner } from './pwa.js?v=20261223g';
+import { resultImage, shareCanvas } from './share-img.js?v=20261223g';
+import { deviceKind } from './device.js?v=20261223g';
+import { setupConn, isOffline } from './conn.js?v=20261223g';
+import { openFeedback, feedbackNotice } from './feedback.js?v=20261223g';
+import { setupUpdate, maybeUpdate } from './update.js?v=20261223g';
 
 const app = document.getElementById('app');
 let uid = null;
@@ -60,6 +61,7 @@ let lastQuestionKey = null;
 function onNewQuestion(key) {
   if (key === lastQuestionKey) return;
   lastQuestionKey = key;
+  feedbackNotice();
   window.scrollTo({ top: 0, behavior: 'smooth' });
   try { navigator.vibrate?.(120); } catch { /* ignore */ }
 }
@@ -235,12 +237,17 @@ function leave() {
 
 const me = () => game.players?.[uid]?.name || '';
 
+// v11.4: feedback for the owner. The window lies over the quiz; what you typed stays when a new question arrives.
+const giveFeedback = () => openFeedback({ uid, name: me(), role: 'player', lang: uiLang(), quiz: () => game?.title || '',
+  screen: () => [game?.state?.phase, game?.state?.phase === 'question' ? game.state.key : ''].filter(Boolean).join(' ') });
+
 // Your own name at the top right. A tap opens a small menu with "leave the quiz", so nobody leaves by accident.
 let meOpen = false;
 function meMenu() {
   const t = T();
   const menu = h('div', { class: 'me-menu', hidden: meOpen ? null : true },
     h('div', { class: 'muted' }, t.playAs, ' ', h('strong', {}, me())),
+    h('button', { type: 'button', class: 'ghost me-feedback', onclick: () => { meOpen = false; menu.hidden = true; btn.setAttribute('aria-expanded', 'false'); giveFeedback(); } }, uiLang() === 'nl' ? '💬 Feedback geven' : '💬 Give feedback'),
     h('button', { type: 'button', class: 'leave-btn', onclick: () => { meOpen = false; menu.hidden = true; leave(); } }, t.leaveQuiz));
   const btn = h('button', { type: 'button', class: 'me-btn', 'aria-expanded': meOpen ? 'true' : 'false', onclick: () => { meOpen = !meOpen; menu.hidden = !meOpen; btn.setAttribute('aria-expanded', String(meOpen)); } },
     '👤 ', h('span', { class: 'me-name' }, me()), ' ▾');
@@ -289,13 +296,14 @@ function finalPage(rows) {
     lantern && lantern !== mine ? h('p', { class: 'muted' }, `🏮 ${t.lantern}: `, h('span', { 'data-notr': '' }, lantern.name)) : null,
     n > 3 ? full : null);
   const shareBtn = h('button', { class: 'big share-result', onclick: () => shareResult(rows) }, t.shareResult);
+  const feedbackBtn = h('button', { class: 'feedback-end', onclick: giveFeedback }, uiLang() === 'nl' ? '💬 Wat vond je ervan? Geef feedback' : '💬 What did you think? Give feedback');
   const banner = sessionStorage.getItem('ibx_' + code) ? null : installBanner(h, uiLang(), t, () => sessionStorage.setItem('ibx_' + code, '1'));
   const review = game.review ? list(game.review) : [];
   const award = awardLine(review, t);
   const vote = review.length ? h('div', { class: 'card vote-card' }, h('strong', {}, t.voteTitle), h('div', { class: 'muted' }, t.voteHint), award) : null;
   const overview = review.length ? h('div', { class: 'card' }, reviewList(review, { lang, myUid: uid, answers: game.answers, players: game.players, showNames: true, t, structure: game.structure,
     openRounds, votes: game.votes?.[uid] || {}, onVote: (key, on) => update(r(`games/${code}/votes/${uid}`), { [key]: on ? true : null }).catch(e => toast(e.message, 'err')) })) : null;
-  return [result, shareBtn, banner, vote, overview];
+  return [result, shareBtn, feedbackBtn, banner, vote, overview];
 }
 function awardLine(review, t) {
   const keys = list(game.award?.keys);

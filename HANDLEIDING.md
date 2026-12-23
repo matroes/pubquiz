@@ -230,17 +230,17 @@ Staat een pagina 10 minuten stil, of 10 minuten op de achtergrond, dan verbreekt
 * Met **🗑️ Afbeeldingen uit zijn quizzen halen** op de beheerpagina haal je de afbeeldingen uit alle quizzen van één persoon. Afbeeldingen die anderen nog gebruiken blijven bestaan.
 * Afbeeldingen worden pas geladen als de vraag op het scherm komt, en elke telefoon laadt een afbeelding maar één keer.
 
-**Voor jou als beheerder: tabblad 🖼️ Afbeeldingen**
-* **📨 Aanvragen**: toestaan of afwijzen. Het aantal open aanvragen staat als rood getal op het tabblad.
+**Voor jou als beheerder** (sinds versie 11.4 onder 👤 Quizmasters en 💾 Opslag)
+* **📨 Aanvragen**: toestaan of afwijzen. Het aantal open aanvragen staat als rood getal op het tabblad 👤 Quizmasters en bij ⚙️ Beheer.
 * **👤 Ruimte per quizmaster**: per persoon een balk met gebruik, het aantal afbeeldingen en de limiet. Je kunt de limiet aanpassen, uploaden weer op slot zetten (bestaande afbeeldingen blijven werken) of de afbeeldingen uit iemands quizzen halen. Met "Toegang geven" geef je iemand toegang zonder aanvraag.
 * **📶 Downloads door afbeeldingen**: een schatting per gespeelde quiz (de grote afbeeldingen één keer, plus de kleine kopieën × het aantal spelers) en het totaal van vandaag tegenover de 360 MB per dag. Spellen die meer dan een kwart van de dag gebruiken krijgen een ⚠️. Proefrondes tellen niet mee.
-* De beheerpagina laadt zelf nooit de afbeeldingen, zodat het openen ervan geen download kost.
+* De beheerpagina laadt afbeeldingen alleen als je 💾 Opslag of de schermafbeeldingen bij 💬 Feedback opent.
 * Goed om te weten: de limiet per persoon wordt in de app gecontroleerd, niet door de database zelf. Voor vrienden en familie is dat ruim voldoende; in het tabblad zie je altijd het echte gebruik.
 
 ## Inlogs en maandoverzicht (update versie 4)
 
 * Elke keer dat iemand de quizmasterpagina opent, wordt dat bewaard met datum, tijd en apparaat: het soort apparaat, het systeem (bijvoorbeeld Windows 11 of Android 14), de browser en bij Android-telefoons in Chrome of Edge ook het model (bijvoorbeeld Samsung Galaxy S24). Een iPhone geeft alleen "iPhone" door en een computer geeft geen merk of naam door. Opnieuw laden in hetzelfde tabblad telt niet als nieuw bezoek.
-* Op de beheerpagina staat het tabblad **🔑 Inlogs**: filter per quizmaster (of klik bij een quizmaster op 🔑 Inlogs), en archiveer of verwijder regels los of meerdere tegelijk.
+* Op de beheerpagina staan onder 👤 Quizmasters de **🔑 Inlogs**: filter per quizmaster (of klik bij een quizmaster op 🔑 Inlogs), en archiveer of verwijder regels los of meerdere tegelijk.
 * **Automatisch samenvatten:** zodra jij de beheerpagina opent, worden inlogs en gespeelde spellen die ouder zijn dan een jaar samengevat per persoon per maand (aantal, apparaten, eerste en laatste keer; bij spellen het aantal spellen, spelers en welke quizzen). De losse regels worden dan verwijderd en je ziet een korte melding. Op de achtergrond kan dit niet, omdat het gratis plan geen eigen server heeft.
 * Het **📚 Maandoverzicht** staat bij 🔑 Inlogs en bij 🎮 Gespeelde spellen. Je kunt er maanden uit verwijderen, los of meerdere tegelijk.
 * Bij **🧹 Opruimen** kies je hoe lang het maandoverzicht bewaard blijft: altijd, of 1 tot 10 jaar. Ouder dan dat wordt vanzelf opgeruimd.
@@ -421,3 +421,23 @@ Op de telefoon kies je tussen **Alleen mijn telefoon** en **Met een groot scherm
 **Beheer.** Onder de opslagbalk zie je hoeveel ruimte de uploads van quizmasters (groen), de kopieën op telefoonformaat (paars) en de quizzen en de rest (grijs) gebruiken.
 
 **Databaseregels.** `database.rules.json` is uitgebreid met een controle op de kleine kopie. Publiceer hem in Firebase bij Realtime Database > Rules. De app werkt ook zolang dat nog niet is gedaan.
+
+## Feedback en de nieuwe beheerpagina (versie 11.4)
+
+**Eerst doen: databaseregels.** Publiceer de nieuwe `database.rules.json` in Firebase bij Realtime Database > Rules. Zolang dat niet is gedaan, kan niemand feedback versturen.
+
+**Feedback geven.** Quizmasters zien bovenaan Mijn quizzen de knop **💬 Feedback**. Spelers tikken op hun naam rechtsboven en kiezen **💬 Feedback geven**. Na het podium staat er ook een knop onder Deel uitslag. Je kiest een idee, iets dat niet goed werkt of een compliment, typt maximaal 500 tekens en voegt eventueel één schermafbeelding toe. De app verkleint die tot ongeveer 150 KB. Komt er tijdens het typen een nieuwe vraag, dan zegt de app dat en blijft de tekst staan. Per persoon kunnen er 5 berichten per dag.
+
+**Wat gaat er mee?** De naam, het soort apparaat, de browser, de versie van de app, het scherm waarop iemand was en bij spelers de naam van de quiz. Alleen de eigenaar kan het lezen.
+
+**Rood bolletje.** Bij ⚙️ Beheer zie je hoeveel nieuwe berichten en uploadaanvragen er zijn.
+
+**Beheer heeft nu vijf tabbladen:**
+
+- **🏠 Overzicht**: wat er op je wacht, de opslag en de laatste activiteit.
+- **💬 Feedback**: nieuwe berichten, de lijst en de schermafbeeldingen. Met **📌 Op de lijst** maak je een nieuw punt of voeg je een bericht toe aan een punt dat er al is. Op de lijst kun je punten hernoemen, een notitie geven, omhoog of omlaag zetten en zelf toevoegen. **📋 Kopieer voor Claude** kopieert alles met de gegevens erbij; schermafbeeldingen stuur je los mee. **✅ Klaar en verwijderen** haalt een bericht of punt echt uit de database, met de schermafbeeldingen. Verwijder je alleen een schermafbeelding, dan blijft het bericht staan.
+- **👤 Quizmasters**: klik op een naam voor alle gegevens en knoppen, ook de uploadlimiet. Aanvragen staan bovenaan. De inlogs staan ernaast.
+- **🎮 Quizzen en spellen**.
+- **💾 Opslag**: alle afbeeldingen in quizzen, schermafbeeldingen, downloads en opruimen. Hebben afbeeldingen nog geen kleine kopie, dan maak je die met **📱 Kopieën nu maken**. Lukt dat niet, dan zie je de foutmelding.
+
+**Antwoorden.** Een quizmaster kun je één keer per bericht antwoorden. Die ziet dan een gele balk boven Mijn quizzen. Het antwoord is gelezen zodra het venster opengaat en verdwijnt 7 dagen later vanzelf. Spelers krijgen geen antwoord.

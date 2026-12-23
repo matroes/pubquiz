@@ -1,30 +1,31 @@
 import {
   configured, auth, r, get, set, update, remove, onValue, onAuthStateChanged, loginWithGoogle, signOut, signInAnonymously, serverTimestamp, serverNow,
-} from './fb.js?v=20261223f';
+} from './fb.js?v=20261223g';
 import {
   DIFFICULTIES, TYPES, SCORE_WHEN, SCORE_WHO, difficulty, newQuestion, changeType, list, cleanQuiz,
   validateQuiz, publicQuestion, answerLabel, answerKey, questionPoints, totals, ranking, parseImport, makePrompt, openAccepted, normAnswer,
   LANGUAGES, langName, translationStatus, TIMER_MODES, questionSeconds, isExact, roundName, AUTO_NEXT_SECONDS, revealData, buildReview, roundMax, roundSpread, validTr, makeTranslatePrompt, translationItems, applyTranslations, ui, formatNumber,
   quizMinutes, roundMinutes, fmtMinutes, makeCheckPrompt, applyCheck,
   tieGroups, applyTiebreak, localQuestion, questionProblems,
-} from './logic.js?v=20261223f';
-import { openPreview } from './preview.js?v=20261223f';
-import { h, mount, toast, notConfigured, podium, podiumAnnounce, confetti, lanternUid, revealOrder, scoreboard, diffBadge, countdown, startTicker, reviewList, shareButton } from './ui.js?v=20261223f';
-import { THEMES, CUSTOM, resolveTheme, applyTheme, themeLabel } from './themes.js?v=20261223f';
-import { play, preview, SOUND_NAMES, setSound, soundOn } from './sounds.js?v=20261223f';
-import { startMusic, stopMusic, musicBlocked } from './music.js?v=20261223f';
-import { setupIdle } from './idle.js?v=20261223f';
-import { deviceInfo, deviceKind } from './device.js?v=20261223f';
+} from './logic.js?v=20261223g';
+import { openPreview } from './preview.js?v=20261223g';
+import { h, mount, toast, notConfigured, podium, podiumAnnounce, confetti, lanternUid, revealOrder, scoreboard, diffBadge, countdown, startTicker, reviewList, shareButton } from './ui.js?v=20261223g';
+import { THEMES, CUSTOM, resolveTheme, applyTheme, themeLabel } from './themes.js?v=20261223g';
+import { play, preview, SOUND_NAMES, setSound, soundOn } from './sounds.js?v=20261223g';
+import { startMusic, stopMusic, musicBlocked } from './music.js?v=20261223g';
+import { setupIdle } from './idle.js?v=20261223g';
+import { deviceInfo, deviceKind } from './device.js?v=20261223g';
 import {
   MB, imageBox, compress, readImage, saveUpload, deleteImages, orphanImages, quizzesUsage, addRefs, dropRefs, syncRefs, usedBytes, usedSmall, keepImages, addSmallCopies, smallBytes, quizImages, quizImageBytes, fmtBytes, DEFAULT_LIMIT, AVG, DAY_DOWNLOAD,
-} from './images.js?v=20261223f';
-import qrcode from './qrcode.js?v=20261223f';
-import { tr, portalLang, startAutoTranslate, langSwitch } from './i18n.js?v=20261223f';
-import { aaButton } from './a11y.js?v=20261223f';
-import { installSlot } from './pwa.js?v=20261223f';
-import { resultImage, inviteImage, shareCanvas, saveCanvas, downloadBlob } from './share-img.js?v=20261223f';
-import { setupConn, redrawConn } from './conn.js?v=20261223f';
-import { setupUpdate, maybeUpdate, quietFor } from './update.js?v=20261223f';
+} from './images.js?v=20261223g';
+import qrcode from './qrcode.js?v=20261223g';
+import { tr, portalLang, startAutoTranslate, langSwitch } from './i18n.js?v=20261223g';
+import { aaButton } from './a11y.js?v=20261223g';
+import { installSlot } from './pwa.js?v=20261223g';
+import { resultImage, inviteImage, shareCanvas, saveCanvas, downloadBlob } from './share-img.js?v=20261223g';
+import { setupConn, redrawConn } from './conn.js?v=20261223g';
+import { openFeedback, replyBanner, unreadReplies, tidyReplies } from './feedback.js?v=20261223g';
+import { setupUpdate, maybeUpdate, quietFor } from './update.js?v=20261223g';
 
 startAutoTranslate();
 // A running quiz always stays connected (timers and test players run here). Otherwise: disconnect after 10 idle minutes.
@@ -330,6 +331,7 @@ let uploadInfo = null; // { allowed, limit } set by the owner
 let myImages = {};     // imagesMeta: { id: { size, created, quizId } }
 let myRequest = null;  // { msg, at, status }
 function watchUploads(uid) {
+  myReplies = {};
   const again = () => { if (currentView === 'list') showList(); };
   const watch = (path, fn) => unsubUploads.push(onValue(r(path), snap => { fn(snap.val()); again(); }, () => {}));
   watch(`uploads/${uid}`, v => { uploadInfo = v; });
@@ -338,10 +340,20 @@ function watchUploads(uid) {
   watch(`uploadRequests/${uid}`, v => { myRequest = v; });
   watch(`users/${uid}/favorites`, v => { favorites = v || {}; });
   watch(`users/${uid}/playSettings`, v => { playSettings = v || {}; });
+  // v11.4: an answer to feedback; the owner gets a number on ⚙️ Beheer for new feedback and requests to upload.
+  if (!isAdmin) watch(`feedbackReplies/${uid}`, v => { myReplies = v || {}; tidyReplies(uid, myReplies); });
+  else {
+    watch('feedback', v => { adminTodo.feedback = Object.values(v || {}).flatMap(x => Object.values(x || {})).filter(x => x && !x.item).length; });
+    watch('uploadRequests', v => { adminTodo.requests = Object.values(v || {}).filter(q => q && q.status !== 'denied').length; });
+  }
   // The owner has no limit, but sees how much of the 1 GB database all images together use.
   if (isAdmin) watch('imagesMeta', v => { allImagesBytes = Object.values(v || {}).reduce((n, m) => n + usedBytes(m) + usedSmall(m), 0); });
 }
 let allImagesBytes = 0;
+let myReplies = {};
+const adminTodo = { feedback: 0, requests: 0 };
+const giveFeedback = () => openFeedback({ uid: user.uid, name: user.displayName || '', role: 'quizmaster', lang: portalLang, screen: () => currentView, replies: myReplies });
+const badge = n => (n ? h('span', { class: 'pill-badge', 'data-notr': '' }, String(n)) : null);
 const smallCopies = quiz => { if (uploadAllowed()) addSmallCopies(user.uid, quizImages(quiz), myImages); };
 keepImages();
 let favorites = {}; // { quizId: true }
@@ -626,7 +638,10 @@ function showList() {
         h('button', { class: 'ghost', onclick: () => showEditor(id) }, '✏️ Bewerken'),
         moreMenu(id)));
   };
-  mount(app, header(isAdmin ? h('a', { class: 'btn ghost small', href: './beheer.html', title: tr('Beheer') }, '⚙️', h('span', { class: 'wide-only' }, ' ', h('span', {}, 'Beheer'))) : null),
+  mount(app, header(isAdmin
+    ? h('a', { class: 'btn ghost small', href: './beheer.html', title: tr('Beheer') }, '⚙️', h('span', { class: 'wide-only' }, ' ', h('span', {}, 'Beheer')), badge(adminTodo.feedback + adminTodo.requests))
+    : h('button', { class: 'ghost small feedback-btn', title: 'Feedback', onclick: giveFeedback }, '💬', h('span', { class: 'wide-only', 'data-notr': '' }, ' Feedback'), badge(unreadReplies(myReplies)))),
+    replyBanner(myReplies, portalLang, giveFeedback),
     DEVICE === 'phone' ? null : h('div', { class: 'card screen-bar' }, h('span', { class: 'screen-bar-ic' }, '📺'),
       h('div', { class: 'screen-bar-text' }, h('strong', {}, 'Staat de quiz op je telefoon?'), h('div', { class: 'muted' }, 'Laat hem op dit scherm zien en bedien hem met je telefoon.')),
       h('button', { class: 'ghost', onclick: enterScreenMode }, '📺 Gebruik als groot scherm')),
