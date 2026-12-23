@@ -1,4 +1,4 @@
-import { list, localQuestion, ui, roundName } from './logic.js?v=20261222l';
+import { list, localQuestion, ui, roundName } from './logic.js?v=20261223a';
 // Small DOM helpers. All user text goes in via text nodes, never as HTML.
 export function h(tag, attrs = {}, ...children) {
   const el = document.createElement(tag);
@@ -21,14 +21,19 @@ export function mount(parent, ...children) {
   parent.replaceChildren(...children.flat(Infinity).filter(Boolean));
 }
 
-let toastTimer;
+let toastTimer, toastPlace;
 export function toast(msg, kind = '') {
   let t = document.getElementById('toast');
   if (!t) { t = h('div', { id: 'toast' }); document.body.append(t); }
   t.textContent = msg;
   t.className = 'show ' + kind;
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { t.className = ''; }, 3500);
+  // v11: never over the fixed bar at the bottom of the start screen, but just above it.
+  // Checked again while it shows, because the start screen can open in the meantime.
+  const place = () => { const bar = document.querySelector('.start-bar'); t.style.bottom = bar ? `${bar.offsetHeight + 14}px` : ''; };
+  place();
+  clearTimeout(toastTimer); clearInterval(toastPlace);
+  toastPlace = setInterval(place, 150);
+  toastTimer = setTimeout(() => { t.className = ''; clearInterval(toastPlace); }, 3500);
 }
 
 export function notConfigured() {

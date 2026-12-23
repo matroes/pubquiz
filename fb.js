@@ -1,4 +1,4 @@
-import { firebaseConfig } from './config.js?v=20261222l';
+import { firebaseConfig } from './config.js?v=20261223a';
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js';
 import {
   getAuth, onAuthStateChanged, signInAnonymously, signInWithPopup, GoogleAuthProvider, signOut,
@@ -21,6 +21,8 @@ export { auth, db, ref, get, set, update, remove, onValue, serverTimestamp, onAu
 export const r = path => (path && path !== '/' ? ref(db, path) : ref(db));
 export const disconnect = () => { if (db) goOffline(db); };
 export const reconnect = () => { if (db) goOnline(db); };
+// true / false: is there a connection with the database right now?
+export const onConnected = fn => { if (configured) onValue(ref(db, '.info/connected'), snap => fn(snap.val() === true)); };
 export const loginWithGoogle = () => signInWithPopup(auth, new GoogleAuthProvider());
 
 // Difference between this device's clock and the Firebase server clock (ms), for fair timers.

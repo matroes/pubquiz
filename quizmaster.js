@@ -1,29 +1,30 @@
 import {
   configured, auth, r, get, set, update, remove, onValue, onAuthStateChanged, loginWithGoogle, signOut, signInAnonymously, serverTimestamp, serverNow,
-} from './fb.js?v=20261222l';
+} from './fb.js?v=20261223a';
 import {
   DIFFICULTIES, TYPES, SCORE_WHEN, SCORE_WHO, difficulty, newQuestion, changeType, list, cleanQuiz,
   validateQuiz, publicQuestion, answerLabel, answerKey, questionPoints, totals, ranking, parseImport, makePrompt, openAccepted, normAnswer,
   LANGUAGES, langName, translationStatus, TIMER_MODES, questionSeconds, isExact, roundName, AUTO_NEXT_SECONDS, revealData, buildReview, roundMax, roundSpread, validTr, makeTranslatePrompt, translationItems, applyTranslations, ui, formatNumber,
   quizMinutes, roundMinutes, fmtMinutes, makeCheckPrompt, applyCheck,
-  tieGroups, applyTiebreak, localQuestion,
-} from './logic.js?v=20261222l';
-import { openPreview } from './preview.js?v=20261222l';
-import { h, mount, toast, notConfigured, podium, podiumAnnounce, confetti, lanternUid, revealOrder, scoreboard, diffBadge, countdown, startTicker, reviewList, shareButton } from './ui.js?v=20261222l';
-import { THEMES, CUSTOM, resolveTheme, applyTheme, themeLabel } from './themes.js?v=20261222l';
-import { play, preview, SOUND_NAMES, setSound, soundOn } from './sounds.js?v=20261222l';
-import { startMusic, stopMusic, musicBlocked } from './music.js?v=20261222l';
-import { setupIdle } from './idle.js?v=20261222l';
-import { deviceInfo } from './device.js?v=20261222l';
+  tieGroups, applyTiebreak, localQuestion, questionProblems,
+} from './logic.js?v=20261223a';
+import { openPreview } from './preview.js?v=20261223a';
+import { h, mount, toast, notConfigured, podium, podiumAnnounce, confetti, lanternUid, revealOrder, scoreboard, diffBadge, countdown, startTicker, reviewList, shareButton } from './ui.js?v=20261223a';
+import { THEMES, CUSTOM, resolveTheme, applyTheme, themeLabel } from './themes.js?v=20261223a';
+import { play, preview, SOUND_NAMES, setSound, soundOn } from './sounds.js?v=20261223a';
+import { startMusic, stopMusic, musicBlocked } from './music.js?v=20261223a';
+import { setupIdle } from './idle.js?v=20261223a';
+import { deviceInfo, deviceKind } from './device.js?v=20261223a';
 import {
   MB, imageBox, compress, readImage, saveUpload, deleteImages, orphanImages, quizzesUsage, addRefs, dropRefs, syncRefs, usedBytes, quizImages, quizImageBytes, fmtBytes, DEFAULT_LIMIT, AVG, DAY_DOWNLOAD,
-} from './images.js?v=20261222l';
-import qrcode from './qrcode.js?v=20261222l';
-import { tr, portalLang, startAutoTranslate, langSwitch } from './i18n.js?v=20261222l';
-import { aaButton } from './a11y.js?v=20261222l';
-import { installSlot } from './pwa.js?v=20261222l';
-import { resultImage, inviteImage, shareCanvas, saveCanvas, downloadBlob } from './share-img.js?v=20261222l';
-import { setupUpdate, maybeUpdate, quietFor } from './update.js?v=20261222l';
+} from './images.js?v=20261223a';
+import qrcode from './qrcode.js?v=20261223a';
+import { tr, portalLang, startAutoTranslate, langSwitch } from './i18n.js?v=20261223a';
+import { aaButton } from './a11y.js?v=20261223a';
+import { installSlot } from './pwa.js?v=20261223a';
+import { resultImage, inviteImage, shareCanvas, saveCanvas, downloadBlob } from './share-img.js?v=20261223a';
+import { setupConn, redrawConn } from './conn.js?v=20261223a';
+import { setupUpdate, maybeUpdate, quietFor } from './update.js?v=20261223a';
 
 startAutoTranslate();
 // A running quiz always stays connected (timers and test players run here). Otherwise: disconnect after 10 idle minutes.
@@ -33,21 +34,37 @@ setupIdle({
 });
 const PT = () => ui(portalLang);
 // A new version is only loaded at a quiet moment: in Mijn quizzen, in the editor after saving (and not while typing),
-// or in the waiting room / after the podium when the TV mode is off. Never during a running quiz.
+// or in the waiting room / after the podium when the big screen is off. Never during a running quiz.
 setupUpdate({
   safe: () => {
     if (currentView === 'list' || currentView === 'login') return true;
     if (currentView === 'edit') return !saveTimer && !saving && quietFor() > 20000;
-    if (currentView === 'game' && game && !tvMode) {
+    if (currentView === 'game' && game && !tvMode && !wantsStage()) {
       const st = game.state || {};
       return st.phase === 'lobby' || (st.phase === 'final' && (game.podiumStep ?? 0) >= list(game.final).length);
     }
     return false;
   },
-  beforeReload: () => { if (currentView === 'edit' && editId) sessionStorage.setItem('resumeEdit', editId); },
+  beforeReload: () => {
+    leaving = true; // an update is not an accident: no "leave this site?" question
+    if (currentView === 'edit' && editId) { sessionStorage.setItem('resumeEdit', editId); sessionStorage.setItem('resumeOpen', JSON.stringify(openState())); }
+  },
 });
 
 const app = document.getElementById('app');
+// v11: what this device is decides which choices and words it gets. All choices stay reachable if the guess is wrong.
+const DEVICE = deviceKind();
+const thisDevice = DEVICE === 'pc' ? 'deze computer' : 'dit apparaat';
+// Closing the tab by accident during a quiz: the browser asks first. Not when the app reloads by itself.
+let leaving = false;
+const reloadPage = () => { leaving = true; location.reload(); };
+window.addEventListener('beforeunload', e => {
+  if (leaving || currentView !== 'game' || !game || game.test) return;
+  const st = game.state || {};
+  if (st.phase === 'lobby' && !playerCount()) return;
+  if (st.phase === 'final' && (game.podiumStep ?? 0) >= list(game.final).length) return;
+  e.preventDefault(); e.returnValue = '';
+});
 let user = null;
 let quizzes = {};
 let quizzesLoaded = false; // the help opens by itself only when we know for sure there are no quizzes
@@ -95,6 +112,8 @@ const PAIR_TTL = 10 * 60 * 1000;
 {
   const q = new URLSearchParams(location.search);
   if (q.get('koppel')) { sessionStorage.setItem('pairId', q.get('koppel')); history.replaceState(null, '', location.pathname); }
+  // From the player page on a tv: straight to the big screen.
+  if (q.get('scherm')) { sessionStorage.setItem('screenMode', '1'); history.replaceState(null, '', location.pathname); }
 }
 let screenMode = sessionStorage.getItem('screenMode') === '1';
 let pairId = null;
@@ -123,7 +142,7 @@ function exitScreenMode() {
   const anon = user?.isAnonymous;
   screenMode = false;
   document.body.classList.remove('tv', 'screen-mode');
-  if (anon) signOut(auth); else location.reload();
+  if (anon) signOut(auth); else reloadPage();
 }
 
 function stopPair(removeNode) {
@@ -152,6 +171,57 @@ async function startScreen() {
   showPairScreen();
 }
 
+// v11: this QR code is for the quizmaster. The red edge and the line for players prevent that guests scan it.
+const onlyHost = () => h('div', { class: 'only-host' }, '🔒 Alleen voor de quizmaster');
+function pairCard(id, ...extra) {
+  return h('div', { class: 'card center stage pair-card' }, onlyHost(),
+    h('h2', {}, 'Koppel je telefoon om de quiz te bedienen'),
+    qrImage(pairUrl(id)),
+    h('div', { class: 'players-wait' }, h('strong', {}, '👥 Speel je mee? Nog even wachten.'), h('div', {}, 'De QR-code voor spelers verschijnt hierna op dit scherm.')),
+    extra);
+}
+
+// "Met mijn telefoon", chosen on a computer: the quiz is open, and this computer first shows the QR code for the phone of
+// the quizmaster. Once connected it becomes the big screen and the phone the remote control (see isHelper).
+let stage = null;
+const wantsStage = () => !screenMode && !!game && sessionStorage.getItem('pairStage') === gameCode && !isRemote();
+function openStage() { goFullscreen(); sessionStorage.setItem('pairStage', gameCode); renderGame(); }
+function dropStage() {
+  sessionStorage.removeItem('pairStage');
+  if (!stage) return;
+  stage.un?.(); clearTimeout(stage.timer);
+  if (stage.id) remove(r(`pair/${stage.id}`)).catch(() => {});
+  stage = null;
+}
+function endStage(connected) {
+  dropStage();
+  if (connected) { toast(tr('📱 Telefoon gekoppeld')); if (!tvMode) toggleTv(); else renderGame(); return; }
+  if (document.fullscreenElement) document.exitFullscreen?.()?.catch?.(() => {});
+  renderGame();
+}
+async function showStage() {
+  if (stage?.code === gameCode) return; // every change of the game redraws: keep the same QR code
+  const me = stage = { code: gameCode };
+  try { me.id = await newPair(gameCode); } catch (e) { if (stage === me) { endStage(false); toast(tr('Kan geen verbinding maken:') + ' ' + e.message, 'err'); } return; }
+  if (stage !== me) { remove(r(`pair/${me.id}`)).catch(() => {}); return; }
+  mount(app, header(h('button', { class: 'ghost small', onclick: goFullscreen }, '⛶ Volledig scherm'), h('button', { class: 'ghost small stop', onclick: endQuiz }, 'Quiz afsluiten')),
+    pairCard(me.id, h('button', { class: 'ghost', onclick: () => endStage(false) }, `💻 Toch met ${thisDevice} bedienen`)));
+  me.un = onValue(r(`pair/${me.id}`), snap => { if (stage === me && snap.val()?.host) setTimeout(() => { if (stage === me) endStage(true); }, 0); });
+  me.timer = setTimeout(() => { if (stage !== me) return; me.un?.(); remove(r(`pair/${me.id}`)).catch(() => {}); stage = null; if (wantsStage()) showStage(); }, PAIR_TTL - 60 * 1000);
+}
+
+// How to connect a big screen to this phone.
+const connectSteps = () => h('ol', { class: 'small-steps connect-steps' },
+  h('li', {}, 'Open Mr Pubquiz op de tv of laptop.'),
+  h('li', {}, 'Kies daar QuizMstR en dan "📺 Gebruik als groot scherm".'),
+  h('li', {}, 'Scan de QR-code met deze telefoon.'));
+function connectHelp() {
+  openModal(h('h3', {}, '📺 ', h('span', {}, 'Groot scherm koppelen')), connectSteps(),
+    h('p', { class: 'muted small' }, 'Een groot scherm dat al gekoppeld was, gaat na herladen vanzelf verder.'),
+    isRemote() ? null : h('button', { class: 'link-btn', onclick: () => { closeModal(); toggleTv(); } }, 'Laat je dit scherm zelf op de tv zien (casten)? Tik dan hier.'),
+    h('button', { class: 'big-btn', onclick: closeModal }, 'Sluiten'));
+}
+
 async function showPairScreen() {
   currentView = 'screen';
   game = null;
@@ -164,17 +234,11 @@ async function showPairScreen() {
   const status = h('p', { class: 'pair-status muted' }, 'Wacht op je telefoon…');
   mount(app, h('header', { class: 'top' },
     h('h1', { class: 'brand' }, h('img', { class: 'brand-logo', src: 'icons/logo-128.png', width: 30, height: 30, alt: '' }), h('span', { 'data-notr': '' }, 'Mr Pubquiz')),
-    h('div', { class: 'top-actions' }, aaButton(h, portalLang), langSwitch(h, () => location.reload()),
+    h('div', { class: 'top-actions' }, aaButton(h, portalLang), langSwitch(h, reloadPage),
       h('button', { class: 'ghost small keep-tv', onclick: goFullscreen }, '⛶ Volledig scherm'),
       h('button', { class: 'ghost small keep-tv', onclick: () => openFit() }, '📐 Beeld passend'),
       h('button', { class: 'ghost small', onclick: exitScreenMode }, '✕ Stoppen als groot scherm'))),
-  h('div', { class: 'card center stage pair-card' },
-    h('h2', {}, '📺 Groot scherm'),
-    h('p', { class: 'pair-lead' }, '📱 Scan deze QR-code met de telefoon waarmee je de quiz wilt bedienen.'),
-    qrImage(pairUrl(id)),
-    h('p', { class: 'muted' }, 'Op je telefoon log je in als quizmaster (als dat nog niet zo is), kies je een quiz en start je hem. Dit scherm laat de quiz dan vanzelf zien.'),
-    status,
-    h('p', { class: 'muted small' }, 'De QR-code werkt één keer en een paar minuten. Daarna verschijnt vanzelf een nieuwe.')));
+  pairCard(id, status, h('p', { class: 'muted small' }, 'Log op je telefoon in als quizmaster, kies een quiz en start hem. Dit scherm laat de quiz dan vanzelf zien.')));
   unsubPair = onValue(r(`pair/${id}`), snap => {
     const p = snap.val();
     if (!p || pairId !== id) return;
@@ -201,7 +265,7 @@ async function claimPair(id) {
     if (host !== user.uid) { notYourQuiz(); return true; }
     await update(r(`pair/${id}`), { host: user.uid });
     localStorage.setItem('activeGame', p.game);
-    // Paired from the ⚙️ panel of a laptop in tv mode: this phone helps (remote), the laptop stays the screen.
+    // Paired with a computer that already runs the quiz: this phone helps (remote), the laptop stays the screen.
     if ((await get(r(`games/${p.game}/settings/display`))).val() !== 'two') sessionStorage.setItem('helperGame', p.game);
     toast(tr('📺 Groot scherm gekoppeld'));
     showGame(p.game);
@@ -235,6 +299,8 @@ function resumeEditor() {
   if (!id || !quizzes[id]) return false;
   sessionStorage.removeItem('resumeEdit');
   showEditor(id);
+  try { restoreOpen(JSON.parse(sessionStorage.getItem('resumeOpen') || 'null')); } catch { /* everything stays folded in */ }
+  sessionStorage.removeItem('resumeOpen');
   return true;
 }
 
@@ -375,17 +441,23 @@ function imageArea(q, key = 'image') {
       uploadAllowed() ? '📤 Afbeelding uploaden' : '🔒 Afbeelding uploaden'));
 }
 
-// Optional second picture, shown instead of the question picture once the answer is revealed.
-const answerImgOpen = new WeakSet();
-function answerImageArea(q) {
-  if (!hasImg(q.answerImage) && !answerImgOpen.has(q)) {
-    return h('button', { class: 'link-btn', onclick: () => { answerImgOpen.add(q); renderEditor(); } }, '+ Afbeelding bij het antwoord (optioneel)');
-  }
-  return h('div', { class: 'answer-img' },
-    h('div', { class: 'row between' }, h('strong', { class: 'small' }, '🖼️ Afbeelding bij het antwoord'),
-      hasImg(q.answerImage) ? null : h('button', { class: 'ghost small', onclick: () => { answerImgOpen.delete(q); renderEditor(); } }, '✕')),
-    h('p', { class: 'muted small' }, 'Verschijnt pas als je het antwoord laat zien, in plaats van de afbeelding bij de vraag. Bijvoorbeeld de originele foto.'),
-    imageArea(q, 'answerImage'));
+// v11: no picture yet = a small text link; after a tap you choose between a link and uploading.
+const imgOpen = { image: new WeakSet(), answerImage: new WeakSet() };
+const showsImage = (q, key) => hasImg(q[key]) || imgOpen[key].has(q);
+function imageBlock(q, key) {
+  if (!showsImage(q, key)) return null;
+  const answer = key === 'answerImage';
+  return fld(key, h('div', { class: 'answer-img' },
+    h('div', { class: 'row between' }, h('strong', { class: 'small' }, answer ? '🖼️ Afbeelding bij het antwoord' : '🖼️ Afbeelding bij de vraag'),
+      hasImg(q[key]) ? null : h('button', { class: 'ghost small', title: tr('Sluiten'), onclick: () => { imgOpen[key].delete(q); renderEditor(); } }, '✕')),
+    // The second picture is optional and replaces the first one once the answer is revealed.
+    answer ? h('p', { class: 'muted small' }, 'Verschijnt pas als je het antwoord laat zien, in plaats van de afbeelding bij de vraag. Bijvoorbeeld de originele foto.') : null,
+    imageArea(q, key)));
+}
+function imageLinks(q) {
+  const link = (key, label) => (showsImage(q, key) ? null : h('button', { type: 'button', class: 'link-btn', onclick: () => { imgOpen[key].add(q); renderEditor(); } }, label));
+  const links = [link('image', '+ Afbeelding bij de vraag'), link('answerImage', '+ Afbeelding bij het antwoord')].filter(Boolean);
+  return links.length ? h('div', { class: 'row wrap img-links' }, links) : null;
 }
 
 function addImageLink(q, key = 'image') {
@@ -503,18 +575,18 @@ function header(...extra) {
     h('h1', { class: 'brand' }, h('img', { class: 'brand-logo', src: currentView === 'game' ? 'icons/logo-128.png' : 'icons/quizmaster-128.png', width: 30, height: 30, alt: '' }),
       h('span', { 'data-notr': '' }, 'Mr Pubquiz'), currentView === 'game' ? null : h('span', { class: 'brand-sub', 'data-notr': '' }, 'QuizMstR'),
       currentView === 'game' && game?.test ? h('span', { class: 'test-badge' }, '🧪 Proef') : null),
-    h('div', { class: 'top-actions' }, extra, aaButton(h, portalLang), langSwitch(h, () => location.reload()),
+    h('div', { class: 'top-actions' }, extra, aaButton(h, portalLang), langSwitch(h, reloadPage),
       user ? h('button', { class: 'ghost small', onclick: () => signOut(auth) }, 'Uitloggen') : null));
 }
 
 function showLogin() {
   currentView = 'login';
-  mount(app, header(), h('div', { class: 'card center' },
+  mount(app, header(), DEVICE === 'tv' ? screenCard() : null, h('div', { class: 'card center' },
     h('h2', {}, 'Welkom, quizmaster'),
     h('p', {}, 'Log in met je Google-account om je quizzen te beheren.'),
     h('button', { class: 'big', onclick: () => loginWithGoogle().catch(e => toast(tr('Inloggen mislukt: ') + e.message, 'err')) }, 'Inloggen met Google'),
     h('p', { class: 'muted privacy' }, 'We bewaren je naam, e-mailadres, je quizzen en wanneer en met welk soort apparaat je inlogt, zodat de beheerder de app kan onderhouden en verbeteren.')),
-    screenCard(),
+    DEVICE === 'tv' ? null : screenCard(),
     playerLink());
 }
 
@@ -522,7 +594,7 @@ function showLogin() {
 const screenCard = () => h('div', { class: 'card center screen-entry' },
   h('h3', {}, '📺 Groot scherm'),
   h('p', { class: 'muted' }, 'Laat de quiz op deze laptop of tv zien en bedien hem met je telefoon. Je logt hier niet in: je scant een QR-code met je telefoon.'),
-  h('button', { class: 'ghost', onclick: enterScreenMode }, '📺 Gebruik dit apparaat als groot scherm'));
+  h('button', { class: DEVICE === 'tv' ? 'big' : 'ghost', onclick: enterScreenMode }, '📺 Gebruik als groot scherm'));
 
 // Back to the player screen (the app opens there).
 const playerLink = () => h('div', { class: 'qm-entry' }, h('a', { class: 'player-link', href: './index.html' }, '← Naar het spelersscherm (meedoen met een code)'));
@@ -553,9 +625,9 @@ function showList() {
         moreMenu(id)));
   };
   mount(app, header(isAdmin ? h('a', { class: 'btn ghost small', href: './beheer.html' }, '⚙️ Beheer') : null),
-    h('div', { class: 'screen-bar' },
-      h('button', { class: 'screen-bar-btn', onclick: enterScreenMode }, '📺 Gebruik dit apparaat als groot scherm'),
-      h('p', {}, 'Laat de quiz op deze laptop of tv zien en bedien hem met je telefoon.')),
+    DEVICE === 'phone' ? null : h('div', { class: 'card screen-bar' }, h('span', { class: 'screen-bar-ic' }, '📺'),
+      h('div', { class: 'screen-bar-text' }, h('strong', {}, 'Staat de quiz op je telefoon?'), h('div', { class: 'muted' }, 'Laat hem op dit scherm zien en bedien hem met je telefoon.')),
+      h('button', { class: 'ghost', onclick: enterScreenMode }, '📺 Gebruik als groot scherm')),
     pairedScreen ? h('div', { class: 'card paired-banner' }, h('strong', {}, '📺 Groot scherm gekoppeld.'), ' ', h('span', {}, 'Kies een quiz en tik op ▶ Spelen.'),
       h('button', { class: 'ghost small', onclick: () => { pairedScreen = null; showList(); } }, 'Ontkoppelen')) : null,
     h('div', { class: 'card' },
@@ -571,7 +643,8 @@ function showList() {
       h('h3', {}, 'Back-up terugzetten'),
       h('p', { class: 'muted' }, 'Heb je eerder een quiz als back-up opgeslagen? Kies het bestand om hem terug te zetten.'),
       h('input', { type: 'file', accept: '.json,application/json', onchange: restoreBackup }))),
-    h('div', { class: 'list-foot' }, installSlot(h, portalLang), shareButton({ btn: tr('📤 Deel Mr Pubquiz'), text: tr('Speel mee met Mr Pubquiz! Gratis pubquiz-app voor op je telefoon 🍺'), copied: tr('Link gekopieerd ✓') }), playerLink()));
+    h('div', { class: 'list-foot' }, installSlot(h, portalLang), shareButton({ btn: tr('📤 Deel Mr Pubquiz'), text: tr('Speel mee met Mr Pubquiz! Gratis pubquiz-app voor op je telefoon 🍺'), copied: tr('Link gekopieerd ✓') }), playerLink(),
+      DEVICE === 'phone' ? h('button', { class: 'link-btn on-dark', onclick: enterScreenMode }, '📺 Dit apparaat als groot scherm gebruiken') : null));
   maybeUpdate();
   // A brand-new quizmaster gets the explanation once by itself.
   if (quizzesLoaded && !ids.length && !localStorage.getItem('helpShown')) { localStorage.setItem('helpShown', '1'); showHelp(); }
@@ -610,8 +683,8 @@ function helpContent() {
       step(1, 'Maak een quiz', 'Klik op "+ Nieuwe quiz". Een quiz bestaat uit rondes, bijvoorbeeld één ronde per onderwerp.'),
       step(2, 'Vul de rondes met vragen', 'Kies uit meerkeuze, waar/niet waar, een open vraag of een schatvraag, en voeg eventueel een plaatje toe. Je kunt de vragen ook door Claude laten bedenken (zie hieronder).'),
       step(3, 'Optioneel: andere talen', 'Spreken niet alle gasten Nederlands? Vink bij "🌍 Andere talen voor spelers" een taal aan. ' + (isPhone ? 'Laat Claude daarna de vragen vertalen (zie hieronder).' : 'Klik daarna op "⚡ Vertaal automatisch" (Chrome of Edge op een computer) of laat Claude vertalen (zie hieronder).')),
-      step(4, 'Spelen', 'Klik op "▶ Spelen" en kies wanneer spelers de stand zien, of er een timer en een joker is, en hoe je de quiz laat zien. Spelers scannen de QR-code of typen de code in.'),
-      step(5, 'Op de tv', 'Alles vanaf de laptop: sluit hem met HDMI aan op de tv en klik op "📺 Tv-modus". Of gebruik de tv of laptop als groot scherm: klik op "📺 Gebruik dit apparaat als groot scherm", scan de QR-code met je telefoon en bedien de quiz vanaf je telefoon. Met de spatiebalk ga je een stap verder.'),
+      step(4, 'Spelen', 'Klik op "▶ Spelen" en kies wanneer spelers de stand zien, of er een timer en een joker is, en waarmee je de quiz bedient. Spelers scannen de QR-code of typen de code in.'),
+      step(5, 'Op de tv', 'Sluit je laptop met HDMI aan op de tv en klik in de wachtkamer op "📺 Groot scherm aan". Liever met je telefoon bedienen? Kies dan bij het starten "Met mijn telefoon" en scan de QR-code voor de quizmaster. Met de spatiebalk ga je een stap verder.'),
       step(6, 'Tijdens de quiz', 'Met ◀ Terug, ⏸️ Pauze en 👥 Spelers beheren kun je een naam aanpassen, een speler verwijderen of iemand op een andere telefoon verder laten spelen.'),
       step(7, 'Delen en meer', 'Onder "⋯" bij een quiz vind je 🔗 Delen, 💾 Back-up downloaden en 🗑 Verwijderen. Met Delen krijg je een code; een andere quizmaster vult die in bij "Quiz ontvangen" en krijgt een eigen kopie.')),
     h('h3', {}, '🤖 Werken met Claude (vragen bedenken en vertalen)'),
@@ -654,7 +727,7 @@ function receiveCard(extra = null) {
         toast(`"${quiz.title}" staat nu bij je quizzen ✓`);
         inp.value = ''; receiveDraft = '';
       } catch (err) { toast('Ophalen mislukt: ' + err.message, 'err'); }
-    } }, inp, h('button', { type: 'submit' }, 'Ophalen')),
+    } }, inp, h('button', { class: 'ghost', type: 'submit' }, 'Ophalen')),
     extra);
 }
 
@@ -694,11 +767,21 @@ async function shareQuiz(id) {
   } catch (e) { toast('Delen mislukt: ' + e.message, 'err'); }
 }
 
+// The name a quiz gets when the quizmaster leaves the field empty: "Quiz van 23 december".
+function dateTitle(ts) {
+  const d = new Date(Number(ts) || Date.now());
+  return portalLang === 'en' ? `Quiz of ${d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}` : `Quiz van ${d.toLocaleDateString('nl-NL', { day: 'numeric', month: 'long' })}`;
+}
+
 async function createQuiz() {
   const id = 'q' + Date.now().toString(36);
-  const quiz = { title: tr('Nieuwe quiz'), baseLang: portalLang, created: Date.now(), updated: Date.now(), rounds: [{ title: '', questions: [] }] };
+  const autoTitle = dateTitle(Date.now());
+  const quiz = { title: autoTitle, autoTitle, baseLang: portalLang, created: Date.now(), updated: Date.now(), rounds: [{ title: '', questions: [] }] };
   await set(r(`hosts/${user.uid}/quizzes/${id}`), quiz);
+  quizzes = { ...quizzes, [id]: quiz };
   showEditor(id);
+  openRds.add(edit.rounds[0]); // a new quiz starts with its first round open
+  renderEditor();
 }
 
 async function restoreBackup(e) {
@@ -724,8 +807,10 @@ let saveTimer = null;
 function showEditor(id) {
   currentView = 'edit';
   langOpen = false; themeOpen = false;
+  foldAll();
   editId = id;
   edit = cleanQuiz(quizzes[id] || {});
+  edit.autoTitle = quizzes[id]?.autoTitle || dateTitle(quizzes[id]?.created);
   savedImgs = JSON.parse(JSON.stringify(edit));
   if (quizzes[id] && quizzes[id].shareCode) edit.shareCode = quizzes[id].shareCode;
   if (!edit.rounds.length) edit.rounds.push({ title: '', questions: [] });
@@ -736,10 +821,33 @@ function showEditor(id) {
 }
 
 function scheduleSave() {
-  const status = document.getElementById('savestatus');
-  if (status) status.textContent = 'Opslaan…';
+  setSaved('busy');
+  updateChecks();
   clearTimeout(saveTimer);
   saveTimer = setTimeout(saveNow, 600);
+}
+
+// The round tick in the bar of the editor: green ✓ = saved. Hover (computer) or tap (phone) and it says so in words.
+const SAVE_TIPS = { ok: 'Opgeslagen', busy: 'Opslaan…', err: 'Niet opgeslagen. Tik om het opnieuw te proberen.' };
+let saveState = 'ok';
+let tipTimer = null;
+function setSaved(state) {
+  saveState = state;
+  const el = document.getElementById('savestatus');
+  if (!el) return;
+  el.classList.remove('ok', 'busy', 'err'); el.classList.add(state);
+  el.dataset.tip = tr(SAVE_TIPS[state]);
+  el.setAttribute('aria-label', tr(SAVE_TIPS[state]));
+  el.textContent = state === 'ok' ? '✓' : state === 'err' ? '!' : '';
+}
+function saveDot() {
+  return h('button', { type: 'button', id: 'savestatus', class: 'save-dot', 'data-notr': '', onclick: e => {
+    if (saveState === 'err') { setSaved('busy'); saveNow(); return; }
+    const el = e.currentTarget;
+    el.classList.add('tip');
+    clearTimeout(tipTimer);
+    tipTimer = setTimeout(() => el.classList.remove('tip'), 3000);
+  } });
 }
 
 let saving = false;
@@ -752,39 +860,158 @@ async function saveNow() {
     const before = savedImgs;
     savedImgs = JSON.parse(JSON.stringify(edit));
     syncRefs(user.uid, editId, before, savedImgs).catch(() => {});
-    const status = document.getElementById('savestatus');
-    if (status) status.textContent = 'Opgeslagen ✓';
-  } catch (e) { toast('Opslaan mislukt: ' + e.message, 'err'); }
+    if (!saveTimer) setSaved('ok');
+  } catch (e) { setSaved('err'); toast('Opslaan mislukt: ' + e.message, 'err'); }
   saving = false;
   setTimeout(maybeUpdate, 21000);
 }
+// Without a connection a save waits until it is back; the quizmaster should not have to wait for that to leave the editor.
+const saveAndGo = () => Promise.race([saveNow(), new Promise(ok => setTimeout(ok, 2500))]);
 
 function structural(fn) { return () => { fn(); renderEditor(); scheduleSave(); }; }
 
+// ---------- v11: rounds and questions folded in to one line ----------
+// Opening a quiz shows everything folded in; what you add yourself is open.
+let openRds, openQs, freshQs, infoOpen;
+function foldAll() { openRds = new WeakSet(); openQs = new WeakSet(); freshQs = new WeakSet(); infoOpen = new WeakSet(); }
+foldAll();
+const eachQuestion = fn => edit.rounds.forEach((rd, ri) => rd.questions.forEach((q, qi) => fn(q, ri, qi, rd)));
+function openState() {
+  const qs = [];
+  eachQuestion((q, ri, qi) => { if (openQs.has(q)) qs.push([ri, qi]); });
+  return { rds: edit.rounds.map((rd, i) => (openRds.has(rd) ? i : -1)).filter(i => i >= 0), qs, y: window.scrollY };
+}
+function restoreOpen(s) {
+  if (!s) return;
+  s.rds.forEach(i => { if (edit.rounds[i]) openRds.add(edit.rounds[i]); });
+  s.qs.forEach(([ri, qi]) => { const q = edit.rounds[ri]?.questions[qi]; if (q) openQs.add(q); });
+  renderEditor();
+  window.scrollTo(0, s.y || 0);
+}
+function openQuestion(ri, qi, field = null) {
+  const q = edit.rounds[ri]?.questions[qi];
+  if (!q) return;
+  openRds.add(edit.rounds[ri]); openQs.add(q); freshQs.delete(q);
+  renderEditor();
+  const el = document.querySelector(`.question[data-ri="${ri}"][data-qi="${qi}"]`);
+  const f = field && el?.querySelector(`.fld[data-f="${field}"]`);
+  (f || el)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  f?.querySelector('textarea, input:not([type=radio]), input')?.focus({ preventScroll: true });
+}
+function addQuestion(round, type) {
+  eachQuestion(q => freshQs.delete(q));
+  const q = newQuestion(type);
+  round.questions.push(q);
+  openQs.add(q); freshQs.add(q);
+  renderEditor(); scheduleSave();
+  const el = document.querySelector(`.question[data-ri="${edit.rounds.indexOf(round)}"][data-qi="${round.questions.length - 1}"]`);
+  el?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  if (!isPhone) el?.querySelector('.fld[data-f="text"] textarea')?.focus({ preventScroll: true });
+}
+
+// ---------- v11: the check while typing ----------
+// A question you just added is left alone until you move on to something else (freshQs). Only a broken picture is told at once.
+const linkState = new Map(); // picture link → 'busy' | 'ok' | 'bad'
+function imageFails(url) {
+  if (!linkState.has(url)) {
+    linkState.set(url, 'busy');
+    const img = new Image();
+    img.onload = () => linkState.set(url, 'ok');
+    img.onerror = () => { linkState.set(url, 'bad'); updateChecks(); };
+    img.src = url;
+  }
+  return linkState.get(url) === 'bad';
+}
+function allProblems() {
+  const out = [];
+  eachQuestion((q, ri, qi) => { questionProblems(q, imageFails).forEach(p => { if (!freshQs.has(q) || /image/i.test(p.f)) out.push({ ri, qi, ...p }); }); });
+  return out;
+}
+// A field with room for its warning. f is the name used by questionProblems.
+const fld = (f, ...els) => h('div', { class: 'fld', 'data-f': f }, els, h('div', { class: 'fld-msg' }));
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+const roundMeta = rd => {
+  const n = rd.questions.length, p = roundMax(rd), m = roundMinutes(rd), en = portalLang === 'en';
+  return [plural(n, en ? 'question' : 'vraag', en ? 'questions' : 'vragen'), n ? plural(p, en ? 'point' : 'punt', en ? 'points' : 'punten') : null, m ? fmtMinutes(m, portalLang) : null].filter(Boolean).join(' · ');
+};
+// Updates the lines, the warnings and the bar without redrawing, so the cursor stays where it is.
+function updateChecks() {
+  if (currentView !== 'edit' || !edit) return;
+  const problems = allProblems();
+  const by = {};
+  problems.forEach(p => { (by[`${p.ri}_${p.qi}`] ||= []).push(p); });
+  const bar = document.getElementById('ed-warn');
+  if (bar) {
+    bar.hidden = !problems.length;
+    bar.replaceChildren('⚠️ ', h('span', {}, String(problems.length)), h('span', { class: 'wide-only' }, ' ' + (portalLang === 'en' ? (problems.length === 1 ? 'thing to check' : 'things to check') : (problems.length === 1 ? 'ding nakijken' : 'dingen nakijken'))));
+  }
+  const name = document.getElementById('ed-name');
+  if (name) name.textContent = edit.title;
+  document.querySelectorAll('section.round').forEach(el => {
+    const ri = Number(el.dataset.ri), rd = edit.rounds[ri];
+    if (!rd) return;
+    const n = problems.filter(p => p.ri === ri).length;
+    el.querySelector('.r-name').textContent = roundName(rd.title) ? ` · ${rd.title}` : '';
+    el.querySelector('.r-meta').textContent = roundMeta(rd);
+    const w = el.querySelector('.r-warn');
+    w.hidden = !n; w.textContent = `⚠️ ${n}`;
+  });
+  document.querySelectorAll('.question[data-qi]').forEach(el => {
+    const q = edit.rounds[Number(el.dataset.ri)]?.questions[Number(el.dataset.qi)];
+    if (!q) return;
+    const mine = by[`${el.dataset.ri}_${el.dataset.qi}`] || [];
+    el.classList.toggle('has-problem', mine.length > 0);
+    el.querySelector('.q-text').textContent = q.text || tr('Nieuwe vraag');
+    el.querySelector('.q-text').classList.toggle('empty', !q.text);
+    const badAnswer = mine.some(p => p.f === 'answer') || freshQs.has(q);
+    el.querySelector('.q-ans').textContent = badAnswer ? '' : `✓ ${answerLabel(q, q.answer, edit.baseLang)}`;
+    el.querySelector('.q-warn').hidden = !mine.length;
+    el.querySelector('.q-pts').textContent = `${Number(q.points) || 1} ${PT().pts}`;
+    el.querySelectorAll('.fld').forEach(f => {
+      const msgs = mine.filter(p => p.f === f.dataset.f);
+      f.classList.toggle('bad', msgs.length > 0);
+      const box = f.querySelector(':scope > .fld-msg');
+      const key = msgs.map(m => m.msg).join('|');
+      if (box.dataset.key !== key) { box.dataset.key = key; box.replaceChildren(...msgs.map(m => h('p', {}, '⚠️ ', h('span', {}, m.msg)))); }
+    });
+  });
+}
+
 function renderEditor() {
   const scrollY = window.scrollY;
-  mount(app, header(h('span', { id: 'savestatus', class: 'muted' }, 'Opgeslagen ✓')),
-    h('div', { class: 'row wrap' },
-      h('button', { class: 'ghost', onclick: async () => { await saveNow(); showList(); } }, '← Terug naar mijn quizzen'),
-      h('button', { class: 'ghost', title: tr('De quiz bekijken zoals de tv en een speler hem zien, zonder spel'), onclick: () => previewQuiz() }, '👁️ Voorbeeld'),
-      h('button', { class: 'ghost', title: tr('Claude (AI) controleert of je vragen en antwoorden kloppen en duidelijk zijn. Je krijgt een gecheckte kopie; je origineel blijft hetzelfde.'), onclick: openCheck }, '🔍 AI Quizcheck'),
-      h('button', { onclick: async () => { await saveNow(); showStart(editId); } }, '▶ Spelen')),
+  const actions = [
+    ['👁️ Voorbeeld', () => previewQuiz(), 'De quiz bekijken zoals de tv en een speler hem zien, zonder spel'],
+    ['🔍 AI Quizcheck', openCheck, 'Claude (AI) controleert of je vragen en antwoorden kloppen en duidelijk zijn. Je krijgt een gecheckte kopie; je origineel blijft hetzelfde.'],
+    ['⤒ Alles dicht', () => { openRds = new WeakSet(); openQs = new WeakSet(); freshQs = new WeakSet(); renderEditor(); window.scrollTo(0, 0); }, 'Alle rondes en vragen dichtklappen'],
+  ];
+  const menu = h('div', { class: 'more-menu' }, actions.map(([label, fn]) => h('button', { onclick: () => { closeMenus(); fn(); } }, label)));
+  mount(app,
+    h('div', { class: 'ed-bar' },
+      h('button', { class: 'ghost small', title: tr('Terug naar mijn quizzen'), 'aria-label': tr('Terug naar mijn quizzen'), onclick: async () => { await saveAndGo(); showList(); } }, '←', h('span', { class: 'wide-only' }, ' Mijn quizzen')),
+      h('span', { class: 'ed-title' }, h('strong', { id: 'ed-name', 'data-notr': '' }, edit.title), saveDot()),
+      h('button', { id: 'ed-warn', class: 'warn-pill', hidden: true, 'data-notr': '', title: tr('Ga naar het eerste punt'), onclick: () => { const p = allProblems()[0]; if (p) openQuestion(p.ri, p.qi, p.f); } }),
+      actions.map(([label, fn, title]) => h('button', { class: 'ghost small wide-only', title: tr(title), onclick: fn }, label)),
+      h('button', { class: 'ed-play', onclick: async () => { await saveAndGo(); showStart(editId); } }, '▶ Spelen'),
+      h('div', { class: 'more-wrap narrow-only' },
+        h('button', { class: 'ghost small', title: tr('Meer opties'), 'aria-label': tr('Meer opties'), onclick: e => { e.stopPropagation(); const open = menu.classList.contains('open'); closeMenus(); if (!open) menu.classList.add('open'); } }, '⋯'), menu)),
     h('div', { class: 'card' },
-      h('label', {}, 'Naam van de quiz'),
-      h('input', { class: 'title-input', value: edit.title, oninput: e => { edit.title = e.target.value; scheduleSave(); } }),
+      h('label', { for: 'quiz-title' }, 'Naam van de quiz'),
+      h('input', { id: 'quiz-title', class: 'title-input', value: edit.title === edit.autoTitle ? '' : edit.title, placeholder: edit.autoTitle, 'data-notr': '',
+        oninput: e => { edit.title = e.target.value.trim() ? e.target.value : edit.autoTitle; scheduleSave(); } }),
       h('p', { class: 'muted summary' }, summaryText(),
         quizMinutes(edit) ? h('span', { class: 'dur', title: tr('Geschatte speelduur: per vraag de tijd om te antwoorden (de timer, anders ongeveer 30 seconden) plus ongeveer 30 seconden voor het antwoord; open vragen een minuut extra om na te kijken; elke ronde een minuut voor het rondescherm.') }, ` · ⏱️ ${fmtMinutes(quizMinutes(edit), portalLang)}`) : null),
-      (() => { const sp = roundSpread(edit); return sp ? h('p', { class: 'warn-inline' }, `⚠️ Je rondes verschillen veel in punten (van ${sp.min} tot ${sp.max}). Speel je met een joker, dan is een grote ronde veel meer waard.`) : null; })(),
-      h('p', { class: 'muted' }, 'Alles wordt automatisch opgeslagen. Je kunt deze pagina gewoon sluiten.')),
+      (() => { const sp = roundSpread(edit); return sp ? h('p', { class: 'warn-inline' }, `⚠️ Je rondes verschillen veel in punten (van ${sp.min} tot ${sp.max}). Speel je met een joker, dan is een grote ronde veel meer waard.`) : null; })()),
     checkCard(),
     themeCard(),
     translationCard(),
     edit.rounds.map((round, ri) => roundCard(round, ri)),
-    h('button', { class: 'wide', onclick: structural(() => edit.rounds.push({ title: '', questions: [] })) }, '+ Ronde toevoegen'),
+    h('button', { class: 'wide ghost', onclick: () => { const rd = { title: '', questions: [] }; edit.rounds.push(rd); openRds.add(rd); renderEditor(); scheduleSave(); } }, '+ Ronde toevoegen'),
     tiebreakerCard(),
     h('div', { class: 'card danger-zone' },
       h('button', { class: 'ghost', onclick: () => downloadBackup() }, '💾 Back-up downloaden'),
       h('button', { class: 'danger', onclick: () => deleteQuiz() }, '🗑 Quiz verwijderen')));
+  setSaved(saveTimer || saving ? 'busy' : saveState);
+  updateChecks();
   window.scrollTo(0, scrollY);
   showFlash();
 }
@@ -863,21 +1090,21 @@ function translationCard() {
       })),
       h('p', { class: 'muted' }, 'Ontbrekende vertalingen ziet de speler in het Nederlands. Pas je later een vraag aan, dan moet die opnieuw vertaald worden.'),
       'Translator' in self ? h('div', { class: 'auto-tr' },
-        h('button', { onclick: e => autoTranslate(langs, e.target) }, '⚡ Vertaal automatisch'),
+        h('button', { class: 'ghost', onclick: e => autoTranslate(langs, e.target) }, '⚡ Vertaal automatisch'),
         h('span', { class: 'muted' }, ' Gratis, direct in je browser (Chrome of Edge op een computer).')) : null,
       h('h3', {}, 'Vertalen met Claude', h('span', { class: 'muted' }, ' (beste kwaliteit)')),
       h('ol', { class: 'muted small-steps' },
         h('li', {}, (isPhone ? 'Tik' : 'Klik') + ' op "Kopieer vertaalopdracht".'),
         h('li', {}, 'Open ', claudeLink(), ' (gratis account is genoeg), ', PASTE, '.'),
         h('li', {}, 'Kopieer het antwoord van Claude, plak het in het vak hieronder en klik op "Vertalingen toevoegen".')),
-      h('button', { onclick: async () => {
+      h('button', { class: 'ghost', onclick: async () => {
         const text = makeTranslatePrompt(edit, langs, portalLang);
         if (!text) return toast('Alles is al vertaald ✓');
         try { await navigator.clipboard.writeText(text); toast('Vertaalopdracht gekopieerd. Plak hem in een gesprek met Claude.'); }
         catch { paste.value = text; toast('Kopiëren lukte niet; de opdracht staat in het vak hieronder.'); }
       } }, '📋 Kopieer vertaalopdracht'),
       paste,
-      h('button', { onclick: () => {
+      h('button', { class: 'ghost', onclick: () => {
         try { const n = applyTranslations(edit, paste.value); renderEditor(); scheduleSave(); toast(`${n} vertalingen toegevoegd ✓`); }
         catch (e) { toast(e.message, 'err'); }
       } }, 'Vertalingen toevoegen')) : null);
@@ -942,85 +1169,135 @@ function moveTools(kind, ri, qi, len) {
 }
 
 function roundCard(round, ri) {
-  const mins = roundMinutes(round);
-  return h('section', { class: 'card round', 'data-ri': ri },
-    h('div', { class: 'row between' },
-      h('div', { class: 'row' }, moveTools('r', ri, null, edit.rounds.length), h('h2', {}, `Ronde ${ri + 1}`),
-        mins ? h('span', { class: 'muted dur', 'data-notr': '' }, `⏱️ ${fmtMinutes(mins, portalLang)}`) : null),
-      h('div', { class: 'row' },
-        h('button', { class: 'ghost small', title: 'Ronde verwijderen', onclick: () => {
-          if (round.questions.length && !confirm(tr(`Ronde ${ri + 1} met ${round.questions.length} vragen verwijderen?`))) return;
-          structural(() => edit.rounds.splice(ri, 1))();
-        } }, '🗑'))),
-    h('label', {}, 'Onderwerp / naam van de ronde (leeg = "Ronde ' + (ri + 1) + '")'),
-    h('input', { value: round.title, placeholder: tr(`Ronde ${ri + 1}`), oninput: e => { round.title = e.target.value; scheduleSave(); } }),
-    round.questions.length ? null : h('p', { class: 'empty-hint' }, 'Deze ronde heeft nog geen vragen. Voeg hieronder zelf een vraag toe, of laat Claude vragen voorstellen.'),
-    round.questions.map((q, qi) => questionCard(round, q, qi)),
-    h('div', { class: 'row wrap' },
-      TYPES.map(t => h('button', { class: 'ghost', title: t.help, onclick: structural(() => round.questions.push(newQuestion(t.key))) }, `+ ${t.short}`)),
-      h('button', { onclick: () => openSuggest(ri) }, '✨ Vragen laten voorstellen / importeren')));
+  const open = openRds.has(round);
+  const toggle = () => { if (open) openRds.delete(round); else openRds.add(round); renderEditor(); };
+  return h('section', { class: 'card round' + (open ? ' open' : ''), 'data-ri': ri },
+    h('div', { class: 'fold-head' }, moveTools('r', ri, null, edit.rounds.length),
+      h('button', { type: 'button', class: 'fold-line', 'aria-expanded': open ? 'true' : 'false', onclick: toggle },
+        h('span', { class: 'caret' }, open ? '▾' : '▸'),
+        h('span', { class: 'r-title' }, h('strong', {}, h('span', {}, `Ronde ${ri + 1}`), h('span', { class: 'r-name', 'data-notr': '' })), ' ', h('span', { class: 'r-meta muted', 'data-notr': '' })),
+        h('span', { class: 'r-warn warn-pill', hidden: true, 'data-notr': '' })),
+      open ? h('button', { class: 'ghost small', title: tr('Ronde verwijderen'), 'aria-label': tr('Ronde verwijderen'), onclick: () => {
+        if (round.questions.length && !confirm(tr(`Ronde ${ri + 1} met ${round.questions.length} vragen verwijderen?`))) return;
+        structural(() => edit.rounds.splice(ri, 1))();
+      } }, '🗑') : null),
+    !open ? null : [
+      h('input', { class: 'round-title-input', value: round.title, placeholder: tr('Onderwerp van deze ronde (mag leeg)'), 'aria-label': tr('Onderwerp van deze ronde (mag leeg)'), 'data-notr': '', oninput: e => { round.title = e.target.value; scheduleSave(); } }),
+      round.questions.length ? null : h('p', { class: 'empty-hint' }, 'Deze ronde heeft nog geen vragen. Voeg hieronder zelf een vraag toe, of laat Claude vragen voorstellen.'),
+      round.questions.map((q, qi) => questionCard(round, q, qi)),
+      h('div', { class: 'row wrap add-row' },
+        TYPES.map(t => h('button', { class: 'ghost small', title: tr(t.help), onclick: () => addQuestion(round, t.key) }, `+ ${t.short}`)),
+        h('button', { class: 'ghost small', onclick: () => openSuggest(ri) }, '✨ Vragen laten voorstellen'))]);
+}
+
+// The explanation of a question type sits behind ⓘ. The first time a quizmaster meets a type it opens by itself.
+const TYPE_INFO = {
+  mc: ['Spelers kiezen uit 2 tot 6 antwoorden.', 'Zet het rondje bij het goede antwoord.'],
+  tf: ['Spelers kiezen waar of niet waar.'],
+  estimate: ['Spelers typen een getal. Wie het dichtst bij het juiste antwoord zit, krijgt de punten.', 'Spelers zien de eenheid naast het invulvak. Bij "miljoen" vullen ze dus 49,6 in, niet 49600000.'],
+  open: [TYPES.find(t => t.key === 'open').help, 'Hoofdletters, spaties, accenten en leestekens maken niet uit. Andere antwoorden keur je tijdens de quiz zelf goed of fout.'],
+};
+function firstTimeInfo(q) {
+  const key = 'infoSeen_' + (user?.uid || '');
+  let seen = [];
+  try { seen = JSON.parse(localStorage.getItem(key) || '[]'); } catch { /* start over */ }
+  if (seen.includes(q.type)) return;
+  localStorage.setItem(key, JSON.stringify([...seen, q.type]));
+  infoOpen.add(q);
 }
 
 function questionCard(round, q, qi) {
   const qs = round.questions;
-  const replace = nq => { qs[qi] = nq; };
+  const ri = edit.rounds.indexOf(round);
+  const open = openQs.has(q);
+  const typeInfo = TYPES.find(t => t.key === q.type) || TYPES[0];
+  const toggle = () => { freshQs.delete(q); if (open) openQs.delete(q); else openQs.add(q); renderEditor(); };
+  const head = h('div', { class: 'fold-head' }, moveTools('q', ri, qi, qs.length),
+    h('button', { type: 'button', class: 'fold-line', 'aria-expanded': open ? 'true' : 'false', onclick: toggle },
+      h('span', { class: 'q-n', 'data-notr': '' }, String(qi + 1)),
+      h('span', { class: 'q-ic', title: tr(typeInfo.label) }, typeInfo.short.split(' ')[0]),
+      h('span', { class: 'q-text', 'data-notr': '' }),
+      Number(q.stars) > 0 ? h('span', { class: 'star-count', title: tr('Sterren van spelers: zo vaak vonden spelers dit de leukste vraag') }, `⭐ ${q.stars}`) : null,
+      q.check ? h('span', { class: 'q-check', title: tr('🔍 Gecheckt door Claude') }, '🔍') : null,
+      h('span', { class: 'q-ans', 'data-notr': '' }),
+      h('span', { class: 'q-warn', hidden: true, title: tr('Nog even nakijken') }, '⚠️'),
+      h('span', { class: 'q-pts muted', 'data-notr': '' }),
+      h('span', { class: 'caret' }, open ? '▾' : '▸')));
+  const cls = `question diff-border-${q.difficulty}` + (q.check ? ' checked' : '') + (open ? ' open' : ' closed');
+  if (!open) return h('div', { class: cls, 'data-ri': ri, 'data-qi': qi }, head);
+  firstTimeInfo(q);
+
   const groupName = 'ans' + Math.random().toString(36).slice(2);
   const answerArea = () => {
     if (q.type === 'mc') {
-      return h('div', { class: 'options' },
-        h('div', { class: 'muted' }, 'Antwoordopties (zet het rondje bij het goede antwoord):'),
-        q.options.map((opt, oi) => h('div', { class: 'opt-row' },
-          h('input', { type: 'radio', name: groupName, checked: q.answer === oi, onchange: () => { q.answer = oi; scheduleSave(); } }),
-          h('input', { value: opt, placeholder: `Optie ${'ABCDEF'[oi]}`, oninput: e => { q.options[oi] = e.target.value; scheduleSave(); } }),
-          q.options.length > 2 ? h('button', { class: 'ghost small', title: 'Optie weghalen', onclick: structural(() => {
+      return fld('answer', h('div', { class: 'options' },
+        q.options.map((opt, oi) => fld('opt' + oi, h('div', { class: 'opt-row' },
+          h('input', { type: 'radio', name: groupName, checked: q.answer === oi, title: tr('Dit is het goede antwoord'), 'aria-label': tr('Dit is het goede antwoord'), onchange: () => { q.answer = oi; scheduleSave(); } }),
+          h('input', { value: opt, placeholder: tr(`Optie ${'ABCDEF'[oi]}`), 'data-notr': '', oninput: e => { q.options[oi] = e.target.value; scheduleSave(); } }),
+          q.options.length > 2 ? h('button', { class: 'ghost small', title: tr('Optie weghalen'), 'aria-label': tr('Optie weghalen'), onclick: structural(() => {
             q.options.splice(oi, 1);
-            if (q.answer >= q.options.length) q.answer = 0; else if (q.answer > oi) q.answer--;
-          }) }, '✕') : null)),
-        q.options.length < 6 ? h('button', { class: 'ghost small', onclick: structural(() => q.options.push('')) }, '+ optie') : null);
+            if (q.answer === oi) q.answer = null; else if (q.answer > oi) q.answer--;
+          }) }, '✕') : null))),
+        q.options.length < 6 ? h('button', { class: 'ghost small', onclick: structural(() => q.options.push('')) }, '+ optie') : null));
     }
     if (q.type === 'tf') {
-      const name = groupName;
-      return h('div', { class: 'row' },
-        h('label', { class: 'inline' }, h('input', { type: 'radio', name, checked: q.answer === true, onchange: () => { q.answer = true; scheduleSave(); } }), ' Waar'),
-        h('label', { class: 'inline' }, h('input', { type: 'radio', name, checked: q.answer === false, onchange: () => { q.answer = false; scheduleSave(); } }), ' Niet waar'));
+      return h('div', { class: 'row tf-row' },
+        h('label', { class: 'inline' }, h('input', { type: 'radio', name: groupName, checked: q.answer === true, onchange: () => { q.answer = true; scheduleSave(); } }), ' Waar'),
+        h('label', { class: 'inline' }, h('input', { type: 'radio', name: groupName, checked: q.answer === false, onchange: () => { q.answer = false; scheduleSave(); } }), ' Niet waar'));
     }
     if (q.type === 'open') {
       return h('div', {},
         h('label', {}, 'Goede antwoord'),
-        h('input', { value: q.answer || '', maxlength: 100, placeholder: 'bijv. Parijs', oninput: e => { q.answer = e.target.value; scheduleSave(); } }),
+        fld('answer', h('input', { value: q.answer || '', maxlength: 100, placeholder: tr('bijv. Parijs'), 'data-notr': '', oninput: e => { q.answer = e.target.value; scheduleSave(); } })),
         h('label', {}, 'Ook goed (mag leeg, scheid met ;)'),
-        h('input', { value: q.alternatives || '', placeholder: 'bijv. Paris; Parys', oninput: e => { q.alternatives = e.target.value; scheduleSave(); } }),
-        h('p', { class: 'muted small' }, 'Hoofdletters, spaties, accenten en leestekens maken niet uit. Andere antwoorden keur je tijdens de quiz zelf goed of fout.'));
+        h('input', { value: q.alternatives || '', placeholder: tr('bijv. Paris; Parys'), 'data-notr': '', oninput: e => { q.alternatives = e.target.value; scheduleSave(); } }));
     }
-    return h('div', { class: 'row' },
+    return h('div', { class: 'row est-row' },
       h('div', {}, h('label', {}, 'Juiste antwoord (getal)'),
-        h('input', { type: 'number', step: 'any', value: q.answer, oninput: e => { q.answer = Number(e.target.value); scheduleSave(); } })),
+        fld('answer', h('input', { type: 'number', step: 'any', value: q.answer ?? '', placeholder: tr('bijv. 42'), oninput: e => { q.answer = e.target.value.trim() === '' ? '' : Number(e.target.value); scheduleSave(); } }))),
       h('div', {}, h('label', {}, 'Eenheid (mag leeg)'),
-        h('input', { value: q.unit || '', placeholder: 'bijv. km, jaar, miljoen', oninput: e => { q.unit = e.target.value; scheduleSave(); } }),
-        h('p', { class: 'muted small' }, 'Spelers zien de eenheid naast het invulvak. Bij "miljoen" vullen ze dus 49,6 in, niet 49600000.')));
+        h('input', { value: q.unit || '', placeholder: tr('bijv. km, jaar, miljoen'), 'data-notr': '', oninput: e => { q.unit = e.target.value; scheduleSave(); } })));
   };
-  const typeInfo = TYPES.find(t => t.key === q.type);
-  return h('div', { class: `question diff-border-${q.difficulty}` + (q.check ? ' checked' : ''), 'data-ri': edit.rounds.indexOf(round), 'data-qi': qi },
-    h('div', { class: 'row between wrap' },
-      h('div', { class: 'row' }, moveTools('q', edit.rounds.indexOf(round), qi, qs.length), h('strong', {}, `Vraag ${qi + 1}`),
-        Number(q.stars) > 0 ? h('span', { class: 'star-count', title: tr('Sterren van spelers: zo vaak vonden spelers dit de leukste vraag') }, `⭐ ${q.stars}`) : null),
-      h('div', { class: 'row wrap' },
-        h('select', { onchange: e => { replace(changeType(q, e.target.value)); renderEditor(); scheduleSave(); } },
-          TYPES.map(t => h('option', { value: t.key, selected: t.key === q.type ? 'selected' : null }, t.label))),
-        h('select', { onchange: e => { q.difficulty = e.target.value; q.points = difficulty(q.difficulty).points; renderEditor(); scheduleSave(); } },
+  const info = h('div', { class: 'type-info', hidden: infoOpen.has(q) ? null : true }, (TYPE_INFO[q.type] || []).map(x => h('p', {}, x)));
+  const infoBtn = h('button', { type: 'button', class: 'info-btn' + (infoOpen.has(q) ? ' on' : ''), title: tr('Uitleg over dit soort vraag'), 'aria-label': tr('Uitleg over dit soort vraag'), onclick: () => {
+    if (infoOpen.has(q)) infoOpen.delete(q); else infoOpen.add(q);
+    info.hidden = !infoOpen.has(q); infoBtn.classList.toggle('on', infoOpen.has(q));
+  } }, 'i');
+  const switchType = type => {
+    const nq = changeType(q, type);
+    ['stars', 'seconds'].forEach(k => { if (q[k]) nq[k] = q[k]; });
+    qs[qi] = nq;
+    openQs.add(nq);
+    if (freshQs.has(q)) freshQs.add(nq);
+    renderEditor(); scheduleSave();
+  };
+  const card = h('div', { class: cls, 'data-ri': ri, 'data-qi': qi }, head,
+    h('div', { class: 'q-body' },
+      h('div', { class: 'row wrap q-settings' },
+        h('select', { 'aria-label': tr('Soort vraag'), onchange: e => switchType(e.target.value) },
+          TYPES.map(t => h('option', { value: t.key, selected: t.key === q.type ? 'selected' : null }, t.short))),
+        infoBtn,
+        h('select', { 'aria-label': tr('Moeilijkheid'), onchange: e => { q.difficulty = e.target.value; q.points = difficulty(q.difficulty).points; renderEditor(); scheduleSave(); } },
           DIFFICULTIES.map(d => h('option', { value: d.key, selected: d.key === q.difficulty ? 'selected' : null }, d.label))),
-        h('label', { class: 'inline', title: 'Hoeveel punten een goed antwoord oplevert. Wordt automatisch ingevuld bij het kiezen van de moeilijkheid, maar je mag het aanpassen.' }, 'Punten ',
+        h('label', { class: 'inline', title: tr('Hoeveel punten een goed antwoord oplevert. Wordt automatisch ingevuld bij het kiezen van de moeilijkheid, maar je mag het aanpassen.') }, 'Punten ',
           h('input', { type: 'number', min: 1, class: 'points', value: q.points, oninput: e => { q.points = Math.max(1, Number(e.target.value) || 1); scheduleSave(); } })),
-        h('label', { class: 'inline', title: 'Alleen als je bij het spelen een timer kiest. Leeg = de standaardtijd die je bij het starten kiest.' }, '⏱ ',
+        h('label', { class: 'inline', title: tr('Alleen als je bij het spelen een timer kiest. Leeg = de standaardtijd die je bij het starten kiest.') }, '⏱ ',
           h('input', { type: 'number', min: 5, max: 600, class: 'points', placeholder: 'std', value: q.seconds || '', oninput: e => { const v = Number(e.target.value); if (v > 0) q.seconds = v; else delete q.seconds; scheduleSave(); } }), ' sec'),
-        h('button', { class: 'ghost small', title: 'Vraag verwijderen', onclick: structural(() => qs.splice(qi, 1)) }, '🗑'))),
-    q.check ? checkLabel(q) : null,
-    h('div', { class: 'muted' }, typeInfo ? typeInfo.help : ''),
-    h('textarea', { rows: 2, placeholder: 'Typ hier de vraag…', oninput: e => { q.text = e.target.value; scheduleSave(); } }, q.text),
-    imageArea(q),
-    answerArea(),
-    answerImageArea(q),
-    h('textarea', { rows: 2, class: 'explain', placeholder: 'Uitleg of "wist je dat…" (wordt getoond na het antwoord)', oninput: e => { q.explanation = e.target.value; scheduleSave(); } }, q.explanation || ''));
+        h('button', { class: 'ghost small', title: tr('Vraag verwijderen'), 'aria-label': tr('Vraag verwijderen'), onclick: structural(() => qs.splice(qi, 1)) }, '🗑')),
+      info,
+      q.check ? checkLabel(q) : null,
+      fld('text', h('textarea', { rows: 2, placeholder: tr('Typ hier de vraag…'), oninput: e => { q.text = e.target.value; scheduleSave(); } }, q.text)),
+      imageBlock(q, 'image'),
+      answerArea(),
+      imageBlock(q, 'answerImage'),
+      imageLinks(q),
+      h('textarea', { rows: 2, class: 'explain', placeholder: tr('Uitleg of "wist je dat…" (wordt getoond na het antwoord)'), oninput: e => { q.explanation = e.target.value; scheduleSave(); } }, q.explanation || '')));
+  // Leaving a new question: from now on it takes part in the check.
+  card.addEventListener('focusout', e => {
+    if (!freshQs.has(q) || (e.relatedTarget && card.contains(e.relatedTarget))) return;
+    setTimeout(() => { if (freshQs.has(q) && card.isConnected && document.hasFocus() && !card.contains(document.activeElement) && document.activeElement !== document.body) { freshQs.delete(q); updateChecks(); } }, 0);
+  });
+  return card;
 }
 
 function swap(arr, a, b) { [arr[a], arr[b]] = [arr[b], arr[a]]; }
@@ -1105,6 +1382,7 @@ function endDrag() {
     let to = t.qi;
     if (t.ri === d.ri && to > d.qi) to--;
     edit.rounds[t.ri].questions.splice(to, 0, q);
+    openRds.add(edit.rounds[t.ri]); // dropped on a folded round: open it, so you see where the question went
     flash = { kind: 'q', ri: t.ri, qi: to };
   } else {
     const [rd] = edit.rounds.splice(d.ri, 1);
@@ -1139,7 +1417,7 @@ function checkCard() {
     h('h3', {}, '🔍 Gecheckt door Claude'),
     h('p', { class: 'muted' }, `Dit is een kopie die Claude heeft nagekeken. ${changed} vraag/vragen aangepast, ${items.length - changed} alleen een opmerking. Je originele quiz is niet veranderd.`),
     h('ul', { class: 'check-list' }, items.map(({ ri, qi, q }) => h('li', {},
-      h('a', { href: '#', onclick: e => { e.preventDefault(); document.querySelector(`.question[data-ri="${ri}"][data-qi="${qi}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }); } },
+      h('a', { href: '#', onclick: e => { e.preventDefault(); openQuestion(ri, qi); } },
         `Ronde ${ri + 1}, vraag ${qi + 1}`),
       ': ', q.check.change ? '✏️ ' : '💬 ', h('span', { 'data-notr': '' }, q.check.change || q.check.remark)))),
     h('button', { class: 'ghost small', onclick: structural(() => items.forEach(x => delete x.q.check)) }, 'Alle labels weghalen'));
@@ -1163,7 +1441,7 @@ function openCheck() {
         '. Kopieer daarna het antwoord van Claude (het blok dat begint met {) en plak het hieronder.'),
       h('h3', {}, '2. Antwoord van Claude plakken'),
       paste,
-      h('button', { onclick: async () => {
+      h('button', { class: 'ghost', onclick: async () => {
         try {
           await saveNow();
           const res = applyCheck(edit, paste.value, portalLang);
@@ -1238,13 +1516,14 @@ function openSuggest(ri) {
         '. Kopieer daarna het antwoord van Claude (het blok dat begint met {) en plak het hieronder.'),
       h('h3', {}, '2. Antwoord van Claude importeren'),
       paste,
-      h('button', { onclick: () => {
+      h('button', { class: 'ghost', onclick: () => {
         try {
           const res = parseImport(paste.value);
           if (res.quiz) throw new Error('Dit is een back-up van een hele quiz. Gebruik "Back-up terugzetten" op de startpagina.');
           const qs = res.rounds.flatMap(x => x.questions);
           if (!qs.length) throw new Error('Geen vragen gevonden.');
           round.questions.push(...qs);
+          openRds.add(round);
           if ((!round.title || /^Ronde \d+$/.test(round.title)) && res.rounds[0].title) round.title = res.rounds[0].title;
           close(); renderEditor(); scheduleSave();
           toast(`${qs.length} vragen toegevoegd. Controleer ze even ✓`);
@@ -1270,10 +1549,15 @@ const TIMER_TILES = [
   { key: 'lock', icon: '🔒', label: 'Timer, dan op slot', sub: 'Jij klikt zelf verder', text: 'Als de tijd om is, gaan de antwoorden op slot. Daarna klik jij zelf naar het antwoord.' },
   { key: 'auto', icon: '⏩', label: 'Timer, vanzelf door', sub: 'De quiz loopt vanzelf', text: `Als de tijd om is, verschijnt het antwoord. Na ${AUTO_NEXT_SECONDS} seconden gaat de quiz vanzelf door. Aan het einde van elke ronde wacht de quiz altijd op jou.` },
 ];
-const DISPLAY_TILES = [
-  { key: 'one', icon: '💻', label: 'Eén scherm', sub: 'Laptop of tv, zoals altijd', text: 'Je bedient de quiz op dit scherm. Met "📺 Tv-modus" ziet het er op de tv netjes uit.' },
-  { key: 'two', icon: '📺', label: 'Tv + 📱 telefoon', sub: 'Tv laat zien, telefoon bedient', text: 'Het grote scherm laat de quiz zien, jij bedient alles met je telefoon.' },
-];
+// One question about the screen, asked from the device you are holding. 'two' always means: big screen + phone.
+const phoneRole = () => DEVICE === 'phone' || !!pairedScreen;
+const displayTiles = () => (phoneRole() ? [
+  { key: 'one', icon: '📱', label: 'Alleen mijn telefoon', sub: 'Zonder groot scherm', text: 'Spelers zien de vragen op hun eigen telefoon, jij bedient alles hier.' },
+  { key: 'two', icon: '📺', label: 'Met een groot scherm', sub: 'Tv of laptop erbij', text: 'Het grote scherm laat de quiz zien, jij bedient alles met je telefoon.' },
+] : [
+  { key: 'one', icon: '💻', label: `Met ${thisDevice}`, sub: 'Je klikt hier zelf verder', text: 'Speel je op een tv? Klik dan in de wachtkamer op "📺 Groot scherm aan".' },
+  { key: 'two', icon: '📱', label: 'Met mijn telefoon', sub: 'Dit scherm wordt het grote scherm', text: 'Na het openen koppel je eerst je telefoon met een QR-code. Daarna zien spelers hier de quiz.' },
+]);
 const ANSWER_TILES = [
   { key: 'question', icon: '💡', label: 'Na elke vraag', sub: 'Het klassieke pubquizgevoel', text: 'Na elke vraag toon je het goede antwoord op de tv. Spelers zien op hun telefoon of ze het goed hadden.' },
   { key: 'end', icon: '🔒', label: 'Pas aan het einde', sub: 'Tot het podium geheim', text: 'Na een vraag gaat de quiz meteen door naar de volgende. Spelers zien de antwoorden pas na het podium. Jij ziet stiekem alles, en open vragen kijk je na aan het einde van elke ronde.' },
@@ -1304,6 +1588,7 @@ function showStart(id, tab = 'play') {
   if (pairedScreen) settings.display = 'two';
   const spread = roundSpread(quiz);
   let testCount = 6;
+  let extrasOpen = false;
   const remember = () => { playSettings[id] = JSON.parse(JSON.stringify(settings)); update(r(`users/${user.uid}/playSettings`), { [id]: playSettings[id] }).catch(() => {}); };
   const set = patch => { Object.assign(settings, patch); remember(); draw(); };
   const hasQuestions = quiz.rounds.some(rd => rd.questions.length);
@@ -1318,14 +1603,15 @@ function showStart(id, tab = 'play') {
     const ans = ANSWER_TILES.find(o => o.key === (settings.secret ? 'end' : 'question'));
     const summary = [settings.display === 'two' ? '📺 + 📱' : null, settings.secret ? '🔒 Antwoorden geheim' : null, when.label, atEnd ? null : who.label, timer.key === 'off' ? timer.label : `${timer.label} (${settings.timer.seconds} sec)`,
       settings.joker ? '🃏 Joker' : null, settings.sounds ? '🔊 Geluid' : '🔇 Geen geluid'].filter(Boolean);
-    const disp = DISPLAY_TILES.find(o => o.key === settings.display) || DISPLAY_TILES[0];
+    const dTiles = displayTiles();
+    const disp = dTiles.find(o => o.key === settings.display) || dTiles[0];
     const playTab = [
       h('div', { class: 'set-card' },
-        h('h3', {}, '🖥️ ', h('span', {}, 'Hoe laat je de quiz zien?')),
-        tiles(DISPLAY_TILES, settings.display, k => set({ display: k }), 'two'),
+        h('h3', {}, phoneRole() ? '📺 ' : '🎛️ ', h('span', {}, phoneRole() ? 'Waar zien spelers de quiz?' : 'Waarmee bedien je de quiz?')),
+        tiles(dTiles, settings.display, k => set({ display: k }), 'two'),
         h('div', { class: 'explain-now' }, h('span', {}, disp.text),
-          settings.display === 'two' ? [' ', pairedScreen ? h('strong', {}, '✅ Groot scherm gekoppeld.')
-            : h('span', {}, 'Open op de laptop of tv deze site, kies QuizMstR → "📺 Groot scherm" en scan de QR-code met deze telefoon. Dat kan ook nog in de wachtkamer.')] : null)),
+          settings.display === 'two' && phoneRole() ? (pairedScreen ? [' ', h('strong', {}, '✅ Groot scherm gekoppeld.')]
+            : [h('div', { class: 'steps-title' }, h('strong', {}, 'Zo koppel je het grote scherm:')), connectSteps(), h('span', {}, 'Dat kan ook nog in de wachtkamer.')]) : null)),
       h('div', { class: 'set-card' },
         h('h3', {}, '✅ ', h('span', {}, 'Wanneer zien spelers het goede antwoord?')),
         tiles(ANSWER_TILES, ans.key, k => set(k === 'end' ? { secret: true, scoreWhen: 'end' } : { secret: false }), 'two'),
@@ -1352,8 +1638,11 @@ function showStart(id, tab = 'play') {
             onchange: e => set({ timer: { ...settings.timer, seconds: Math.min(600, Math.max(5, Number(e.target.value) || 30)) } }) })) : null,
         h('div', { class: 'explain-now' }, h('span', {}, timer.text),
           settings.timer.mode !== 'off' ? [' ', h('span', {}, 'Een vraag met een eigen tijd (⏱ in de editor) gebruikt die tijd.')] : null)),
-      h('div', { class: 'set-card' },
-        h('h3', {}, '⚙️ ', h('span', {}, "Extra's")),
+      h('details', { class: 'set-card extras', open: extrasOpen ? true : null, ontoggle: e => { extrasOpen = e.target.open; } },
+        h('summary', {}, h('span', { class: 'caret' }, '▸'), h('strong', {}, '⚙️ ', h('span', {}, "Extra's")),
+          h('span', { class: 'extras-sum muted' }, [['🃏', 'Joker', settings.joker], ['📺', 'Dichtstbij', settings.showClosest], ['🔊', 'Geluiden', settings.sounds]].map(([ic, label, on], i) =>
+            h('span', { class: 'extra-item' }, i ? '· ' : '', ic, ' ', h('span', {}, label), ' ', h('b', {}, on ? 'aan' : 'uit')))),
+          h('span', { class: 'extras-edit muted' }, 'Aanpassen')),
         switchRow('🃏', 'Spelen met een joker', 'Elke speler krijgt één joker per quiz. Voor het begin van een ronde kiest een speler op zijn telefoon of hij hem inzet: dan tellen zijn punten in die ronde dubbel. Op het rondescherm en op de tv zie je wie zijn joker heeft ingezet.',
           settings.joker, () => set({ joker: !settings.joker }),
           settings.joker && spread ? h('p', { class: 'warn-inline' }, `⚠️ Je rondes verschillen veel in punten (van ${spread.min} tot ${spread.max}). Met een joker is een grote ronde dan veel meer waard. Spelers zien op het rondescherm hoeveel punten er te verdienen zijn.`) : null),
@@ -1366,14 +1655,14 @@ function showStart(id, tab = 'play') {
         h('summary', {}, '💡 ', h('span', {}, 'Tips voor de avond'), ' ', h('span', { class: 'muted' }, '(QR-code, tv, stand bekijken)')),
         h('ul', { class: 'tips-list' },
           h('li', {}, 'Na het openen krijg je een code en een QR-code. Zet dat scherm op de tv of laat het zien, dan kunnen spelers meedoen.'),
-          h('li', {}, '📺 Tip: speel op de tv voor de beste sfeer. Sluit je laptop aan met een HDMI-kabel of cast het tabblad vanuit Chrome (menu ⋮ → Casten). Kies "Tv + telefoon" om met je telefoon te bedienen, of klik tijdens de quiz op "📺 Tv-modus".'),
-          h('li', {}, 'Hoeveel spelers een vraag goed hadden, zie je in tv-modus nooit. Dat houdt het spannend. Zonder tv-modus zie jij het wel.'),
+          h('li', {}, '📺 Tip: speel op de tv voor de beste sfeer. Sluit je laptop aan met een HDMI-kabel of cast het tabblad vanuit Chrome (menu ⋮ → Casten), en klik in de wachtkamer op "📺 Groot scherm aan".'),
+          h('li', {}, 'Hoeveel spelers een vraag goed hadden, zie je op het grote scherm nooit. Dat houdt het spannend. Jij ziet het wel op je eigen scherm.'),
           h('li', {}, 'Aan het einde ziet iedereen altijd het podium. Jij kunt tijdens de quiz altijd stiekem de stand bekijken.'),
           h('li', {}, `🎨 Thema: ${themeLabel(quiz.theme, portalLang)}. Kies een ander thema in de editor.`))),
       h('div', { class: 'start-bar' },
         h('div', { class: 'sum' }, '✔ ', summary.map((x, i) => [i ? ' · ' : '', h('span', {}, x)])),
         h('div', { class: 'start-btn' },
-          h('button', { class: 'big', disabled: problems.length ? true : null, onclick: () => startGame(quiz, settings, id) }, 'Quiz openen voor spelers'),
+          h('button', { class: 'big', disabled: problems.length ? true : null, onclick: () => { if (settings.display === 'two' && !phoneRole()) goFullscreen(); startGame(quiz, settings, id); } }, 'Quiz openen voor spelers'),
           fixFirst)),
     ];
     const practiceTab = [
@@ -1432,6 +1721,9 @@ async function startGame(quiz, settings, quizId = '', test = 0) {
     code = Array.from({ length: 4 }, () => CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)]).join('');
     if (!(await get(r(`games/${code}/host`))).exists()) break;
   }
+  // On a computer "with my phone" means: this computer keeps running the quiz and becomes the big screen, the phone joins as remote.
+  const withPhone = settings.display === 'two' && !phoneRole();
+  if (withPhone) settings = { ...settings, display: 'one' };
   const rounds = quiz.rounds.filter(rd => rd.questions.length);
   // v10: quizId and roundMap (the round numbers in the saved quiz) so the stars of the vote can be added to the quiz afterwards.
   const roundMap = quiz.rounds.map((rd, i) => (rd.questions.length ? i : -1)).filter(i => i >= 0);
@@ -1456,6 +1748,7 @@ async function startGame(quiz, settings, quizId = '', test = 0) {
   });
   localStorage.setItem('activeGame', code);
   if (settings.display === 'two' && pairedScreen) { update(r(`pair/${pairedScreen.id}`), { game: code }).catch(() => {}); pairedScreen = null; }
+  if (withPhone) sessionStorage.setItem('pairStage', code);
   showGame(code);
 }
 
@@ -1481,6 +1774,8 @@ async function showGame(code) {
   playQuiz = cleanQuiz(qsnap.val());
   playQuiz.quizId = qsnap.val().quizId || '';
   playQuiz.roundMap = list(qsnap.val().roundMap);
+  // Reloaded while this computer was the big screen: stay the big screen, so nothing private shows up on the tv.
+  if (!screenMode && sessionStorage.getItem('tvOn') === code) { tvMode = true; document.body.classList.add('tv'); }
   if (unsubGame) unsubGame();
   unsubGame = onValue(r(`games/${code}`), snap => {
     game = snap.val();
@@ -1683,7 +1978,9 @@ function stopGame() {
     showPairScreen();
     return;
   }
+  dropStage();
   if (tvMode) toggleTv();
+  else if (document.fullscreenElement) document.exitFullscreen?.()?.catch?.(() => {});
   localStorage.removeItem('activeGame');
   game = null; peek = false;
   showList();
@@ -2141,15 +2438,17 @@ let tvMode = false;
 let whoOpen = false;
 function toggleTv() {
   tvMode = !tvMode;
+  if (tvMode) sessionStorage.setItem('tvOn', gameCode); else sessionStorage.removeItem('tvOn');
   document.body.classList.toggle('tv', tvMode);
   try {
     if (tvMode && !document.fullscreenElement) document.documentElement.requestFullscreen?.()?.catch?.(() => {});
     if (!tvMode && document.fullscreenElement) document.exitFullscreen?.()?.catch?.(() => {});
   } catch { /* fullscreen not allowed */ }
+  redrawConn();
   if (game) renderGame();
 }
 document.addEventListener('fullscreenchange', () => {
-  if (!document.fullscreenElement && tvMode) { tvMode = false; document.body.classList.remove('tv'); if (game) renderGame(); }
+  if (!document.fullscreenElement && tvMode) { tvMode = false; sessionStorage.removeItem('tvOn'); redrawConn(); document.body.classList.remove('tv'); if (game) renderGame(); }
 });
 // Space bar or Enter = the main button of the current game step.
 document.addEventListener('keydown', e => {
@@ -2355,8 +2654,8 @@ function hostGearMenu() {
     h('div', { class: 'gear-list' },
       h('button', { class: 'ghost', onclick: () => { closeModal(); setSound(!soundOn()); renderGame(); } },
         soundOn() ? '🔊 Geluid is aan (tik om uit te zetten)' : '🔇 Geluid is uit (tik om aan te zetten)'),
-      h('button', { class: 'ghost', onclick: () => { closeModal(); toggleTv(); } }, '📺 Tv-modus'),
-      h('div', { class: 'gear-row' }, h('span', {}, '🌐 Taal'), langSwitch(h, () => location.reload())),
+      h('button', { class: 'ghost', onclick: () => { if (DEVICE === 'phone') connectHelp(); else { closeModal(); toggleTv(); } } }, DEVICE === 'phone' ? '📺 Groot scherm koppelen' : '📺 Groot scherm aan'),
+      h('div', { class: 'gear-row' }, h('span', {}, '🌐 Taal'), langSwitch(h, reloadPage)),
       h('div', { class: 'gear-row' }, h('span', {}, '🔠 Tekstgrootte en contrast'), aa),
       user ? h('button', { class: 'ghost', onclick: () => { closeModal(); signOut(auth); } }, '🚪 Uitloggen') : null));
 }
@@ -2367,10 +2666,7 @@ function gearMenu() {
       game.screen ? h('button', { class: 'ghost', onclick: remoteFit }, '📐 Beeld passend maken (tv)') : null,
       h('button', { class: 'ghost', onclick: async () => { closeModal(); await update(r(`games/${gameCode}/settings`), { sounds: game.settings.sounds === false }); } },
         game.settings.sounds === false ? '🔇 Geluid is uit (tik om aan te zetten)' : '🔊 Geluid is aan (tik om uit te zetten)'),
-      h('button', { class: 'ghost', onclick: () => openModal(h('h3', {}, '📺 ', h('span', {}, 'Groot scherm koppelen')),
-        h('p', {}, 'Open op de laptop of tv deze site, kies QuizMstR → "📺 Groot scherm" en scan de QR-code met deze telefoon.'),
-        h('p', { class: 'muted' }, 'Een groot scherm dat al gekoppeld was, gaat na herladen vanzelf verder.'),
-        h('button', { class: 'big-btn', onclick: closeModal }, 'Sluiten')) }, '📺 Groot scherm (opnieuw) koppelen'),
+      h('button', { class: 'ghost', onclick: connectHelp }, '📺 Groot scherm (opnieuw) koppelen'),
       h('button', { class: 'ghost danger-text', onclick: endQuiz }, '⏹️ Quiz stoppen')));
 }
 async function endQuiz() {
@@ -2406,7 +2702,7 @@ function renderRemote() {
     answersNow && st.phase === 'question' && st.duration && st.startedAt && !game.pause ? [' · ', h('span', { class: 'remote-clock', 'data-deadline': String(st.startedAt + st.duration * 1000) }, h('span', { class: 'num' }, ''), ' sec')] : null,
     st.phase === 'locked' && !st.closed ? ' · ⏰' : null);
   const screenNote = game.screen || isHelper() ? h('p', { class: 'screen-ok' }, '📺 Groot scherm gekoppeld')
-    : h('p', { class: 'warn-inline' }, '📺 Nog geen groot scherm. Open op de laptop of tv deze site, kies QuizMstR → "📺 Groot scherm" en scan de QR-code met deze telefoon.');
+    : h('div', { class: 'warn-inline connect-box' }, h('strong', {}, '📺 Nog geen groot scherm. Zo koppel je het:'), connectSteps());
   const qBox = q ? h('div', { class: 'remote-q' },
     h('div', { class: 'remote-qtext', 'data-notr': '' }, q.text),
     st.phase === 'reveal' || secretQ() ? h('div', { class: 'remote-answer' }, h('span', {}, secretQ() ? '🔒 Antwoord (alleen voor jou):' : 'Antwoord:'), ' ', h('strong', { 'data-notr': '' }, answerLabel(q, q.answer, playQuiz.baseLang))) : null,
@@ -2420,7 +2716,7 @@ function renderRemote() {
       h('button', { class: 'ghost', disabled: canGoBack() ? null : true, onclick: goBack }, '◀ Terug'),
       game.pause || !['lobby', 'final'].includes(st.phase) ? h('button', { class: 'ghost', onclick: togglePause }, game.pause ? '▶ Verder' : '⏸️ Pauze') : null),
     act ? h('button', { class: 'big remote-next' + (act.cls ? ' ' + act.cls : ''), 'data-primary': '', disabled: act.disabled ? true : null, onclick: act.fn }, act.label)
-      : h('button', { class: 'big remote-next', onclick: endQuiz }, '⏹️ Quiz afsluiten'),
+      : h('button', { class: 'big remote-next danger', onclick: endQuiz }, '⏹️ Quiz afsluiten'),
     st.phase === 'final' && shown < list(game.final).length ? h('button', { class: 'ghost small', onclick: () => setPodiumStep(list(game.final).length) }, '⏩ Alles tonen') : null);
   const stand = st.phase !== 'lobby' ? h('details', { class: 'card remote-stand', open: standOpen ? true : null, ontoggle: e => { standOpen = e.target.open; } },
     h('summary', {}, h('strong', {}, '📊 Stand'), h('span', { class: 'muted' }, ' (alleen voor jou)')),
@@ -2459,7 +2755,7 @@ function showPanel() {
 document.addEventListener('mousemove', () => { if (currentView === 'game' && isTvLike() && !modalEl) showPanel(); });
 async function pairPhone() {
   const id = await newPair(gameCode);
-  openModal(h('h3', {}, '📱 ', h('span', {}, 'Koppel je telefoon')),
+  openModal(onlyHost(), h('h3', {}, '📱 ', h('span', {}, 'Koppel je telefoon')),
     h('p', {}, 'Scan deze QR-code met de telefoon waarop je als quizmaster bent ingelogd.'),
     qrImage(pairUrl(id)),
     h('p', { class: 'muted small' }, 'Werkt één keer en een paar minuten. Alleen de quizmaster die deze quiz is begonnen, kan hem bedienen.'),
@@ -2488,7 +2784,7 @@ function screenPanel() {
         h('button', { class: 'ghost small', onclick: fs }, '⛶ Volledig scherm'),
         h('button', { class: 'ghost small', onclick: () => openFit() }, '📐 Beeld passend'),
         h('button', { class: 'ghost small', onclick: pairPhone }, '📱 Koppel je telefoon'),
-        screenMode ? null : h('button', { class: 'ghost small', onclick: toggleTv }, '✕ Tv-modus uit'),
+        screenMode ? null : h('button', { class: 'ghost small', onclick: toggleTv }, '✕ Groot scherm uit'),
         h('button', { class: 'ghost small pin' + (panelPinned ? ' on' : ''), title: tr(panelPinned ? 'Losmaken' : 'Vastpinnen'), 'aria-pressed': panelPinned ? 'true' : 'false',
           onclick: () => { panelPinned = !panelPinned; localStorage.setItem('panelPin', panelPinned ? '1' : '0'); renderGame(); if (!panelPinned) showPanel(); } }, '📌'))),
     h('button', { class: 'screen-gear', title: tr('Bediening'), onclick: () => { if (panelShown || panelPinned) { panelShown = false; panelPinned = false; localStorage.setItem('panelPin', '0'); renderGame(); } else showPanel(); } }, '⚙️'));
@@ -2585,7 +2881,7 @@ function pauseControls() {
 let pauseEndTimer = null;
 let musicChecked = '';
 const lobbyMusicOn = () => game?.lobbyMusic !== false;
-const musicWanted = () => !!game && !isRemote() && currentView === 'game'
+const musicWanted = () => !!game && !isRemote() && !wantsStage() && currentView === 'game'
   && (game.pause ? game.pause.music !== false : game.state?.phase === 'lobby' && lobbyMusicOn());
 function lobbyMusicBtn() {
   return h('button', { class: 'ghost small', onclick: () => gameUpdate({ lobbyMusic: !lobbyMusicOn() }) }, lobbyMusicOn() ? '🎵 Muziek aan' : '🔇 Muziek uit');
@@ -2743,9 +3039,10 @@ function renderGame() {
   startTicker(serverNow);
   if (screenMode) handleFitCommand();
   if (isRemote()) { document.body.classList.remove('tv'); return renderRemote(); }
+  if (wantsStage()) return showStage();
   if (screenMode) document.body.classList.add('tv');
   const s = game.structure || [];
-  const endBtn = h('button', { class: 'ghost small', onclick: endQuiz }, 'Quiz afsluiten');
+  const endBtn = h('button', { class: 'ghost small stop', onclick: endQuiz }, 'Quiz afsluiten');
   const showPublicBoard = game.scores && game.settings.scoreWho === 'all' && (st.phase === 'roundEnd' || (st.phase === 'reveal' && game.settings.scoreWhen === 'question'));
   const answersNow = (st.phase === 'question' || st.phase === 'locked') ? ((game.answers || {})[st.key] || {}) : null;
   const whoBox = answersNow ? h('details', { class: 'card host-only who', open: whoOpen ? true : null, ontoggle: e => { whoOpen = e.target.open; } },
@@ -2757,7 +3054,7 @@ function renderGame() {
         h('button', { class: 'chip-btn', title: tr('Opnieuw koppelen'), onclick: () => reconnectPlayer(u, p.name) }, '🔁'),
         h('button', { class: 'chip-btn', title: tr('Verwijderen'), onclick: () => removePlayer(u, p.name) }, '✕'))))) : null;
   const tvBtn = [h('button', { class: 'ghost small keep-tv', title: tr('Geluid aan/uit'), onclick: () => { setSound(!soundOn()); renderGame(); } }, soundOn() ? '🔊' : '🔇'),
-    h('button', { class: 'ghost small tv-toggle', onclick: toggleTv }, tvMode ? '✕ Tv-modus uit' : '📺 Tv-modus')];
+    h('button', { class: 'ghost small tv-toggle', onclick: toggleTv }, tvMode ? '✕ Groot scherm uit' : '📺 Groot scherm aan')];
   const peekBox = h('div', { class: 'card peek host-only' },
     h('button', { class: 'ghost small', onclick: () => { peek = !peek; renderGame(); } }, peek ? 'Verberg stand' : '👀 Stand bekijken (alleen voor jou)'),
     peek ? scoreboard(hostStandings(), null, PT()) : null);
@@ -2893,6 +3190,11 @@ function renderGame() {
       done && !screenMode ? h('div', { class: 'host-only end-tools' }, endTools()) : null,
       done && game.review ? reviewList(game.review, { lang: playQuiz.baseLang, t: PT(), players: players(), showNames: true, structure: s, openRounds: hostOpenRounds, stars: voteTally().tally }) : null);
   }
+  // In the waiting room: the one place to turn on the big screen. Playing without a tv? Then you just skip it.
+  const bigScreenBar = st.phase === 'lobby' && !isTvLike() && DEVICE !== 'phone' && !narrowHost() ? h('div', { class: 'card host-only big-screen-bar' }, h('span', { class: 'screen-bar-ic' }, '📺'),
+    h('div', { class: 'screen-bar-text' }, h('strong', {}, 'Speel je op een tv of beamer?'), h('div', { class: 'muted' }, 'Vult het hele scherm en verbergt wat alleen jij mag zien.'),
+      h('button', { class: 'link-btn', onclick: openStage }, 'Liever bedienen met je telefoon?')),
+    h('button', { class: 'ghost big-screen-btn', onclick: toggleTv }, '📺 Groot scherm aan')) : null;
   const manageBtn = h('button', { class: 'ghost', onclick: managePlayers }, '👥 Spelers beheren');
   const ctrlRow = !isTvLike() ? h('div', { class: 'row center-row host-only game-ctrl' },
     st.phase !== 'lobby' && !game.pause ? h('button', { class: 'ghost', disabled: canGoBack() ? null : true, onclick: goBack }, '◀ Terug') : null,
@@ -2903,7 +3205,7 @@ function renderGame() {
     // The big screen: only the quiz itself, never the standings or who answered.
     mount(app, header(), body, screenPanel());
   } else {
-    mount(app, narrowHost() && !tvMode ? phoneHeader(endBtn) : header(tvBtn, endBtn), body, ctrlRow, game.pause ? null : whoBox, st.phase !== 'lobby' && st.phase !== 'final' && !game.pause ? peekBox : null,
+    mount(app, narrowHost() && !tvMode ? phoneHeader(endBtn) : header(tvBtn, endBtn), bigScreenBar, body, ctrlRow, game.pause ? null : whoBox, st.phase !== 'lobby' && st.phase !== 'final' && !game.pause ? peekBox : null,
       !tvMode && !isPhone && st.phase !== 'final' ? h('p', { class: 'muted center kbd-tip' }, 'Tip: druk op de spatiebalk om door te gaan.') : null,
       tvMode ? screenPanel() : null);
   }
@@ -2911,3 +3213,9 @@ function renderGame() {
   if (judgeModalOpen) drawJudgeModal();
   if (st.phase === 'final') clearTimers();
 }
+
+setupConn({
+  text: () => tr('📡 Geen verbinding, we proberen het opnieuw…'),
+  back: () => tr('✅ Weer verbonden'),
+  small: () => isTvLike(),
+});

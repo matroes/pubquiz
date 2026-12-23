@@ -45,9 +45,9 @@ export function difficulty(key) {
 
 export function newQuestion(type = 'mc', diff = 'gemiddeld') {
   const q = { type, text: '', difficulty: diff, points: difficulty(diff).points, explanation: '' };
-  if (type === 'mc') { q.options = ['', '', '', '']; q.answer = 0; }
+  if (type === 'mc') { q.options = ['', '', '', '']; q.answer = null; } // no right answer yet: the editor asks for it
   if (type === 'tf') { q.answer = true; }
-  if (type === 'estimate') { q.answer = 0; q.unit = ''; }
+  if (type === 'estimate') { q.answer = ''; q.unit = ''; }
   if (type === 'open') { q.answer = ''; q.alternatives = ''; }
   return q;
 }
@@ -92,10 +92,37 @@ export function validateQuiz(quiz) {
       if (opts.filter(o => String(o).trim()).length < 2) problems.push(`${where}: vul minstens 2 antwoordopties in.`);
       if (!String(opts[q.answer] ?? '').trim()) problems.push(`${where}: het goede antwoord is leeg.`);
     }
-    if (q.type === 'estimate' && !Number.isFinite(Number(q.answer))) problems.push(`${where}: vul een getal in als antwoord.`);
+    if (q.type === 'estimate' && !isNumber(q.answer)) problems.push(`${where}: vul een getal in als antwoord.`);
     if (q.type === 'open' && !String(q.answer || '').trim()) problems.push(`${where}: vul het goede antwoord in.`);
   }));
   return problems;
+}
+
+const isNumber = v => String(v ?? '').trim() !== '' && Number.isFinite(Number(v));
+
+// v11: the check while typing in the editor. Every problem names the field it belongs to:
+// 'text', 'answer', 'image', 'answerImage' or 'opt0' … 'opt5'. imageFails(url) tells whether a linked picture didn't load.
+export function questionProblems(q, imageFails = () => false) {
+  const out = [];
+  const add = (f, msg) => out.push({ f, msg });
+  if (!String(q.text || '').trim()) add('text', 'Typ hier de vraag.');
+  if (q.type === 'mc') {
+    const opts = list(q.options).map(o => String(o).trim());
+    const seen = new Map();
+    if (opts.filter(Boolean).length < 2) add('answer', 'Vul minstens 2 antwoorden in.');
+    else opts.forEach((o, i) => { if (!o) add('opt' + i, 'Deze optie is leeg. Vul hem in of haal hem weg met ✕.'); });
+    opts.forEach((o, i) => {
+      const k = o.toLowerCase();
+      if (!k) return;
+      if (seen.has(k)) add('opt' + i, `Dit antwoord staat er twee keer (ook bij ${'ABCDEF'[seen.get(k)]}).`);
+      else seen.set(k, i);
+    });
+    if (q.answer === null || q.answer === undefined || !(q.answer in opts)) add('answer', 'Zet het rondje bij het goede antwoord.');
+  }
+  if (q.type === 'estimate' && !isNumber(q.answer)) add('answer', 'Vul het juiste getal in.');
+  if (q.type === 'open' && !String(q.answer || '').trim()) add('answer', 'Vul het goede antwoord in, anders kan niemand punten krijgen.');
+  for (const f of ['image', 'answerImage']) if (q[f]?.url && imageFails(q[f].url)) add(f, 'Deze afbeelding laadt niet. Kies een andere link.');
+  return out;
 }
 
 // What players may see before the reveal (no answer!).
@@ -492,7 +519,7 @@ const UI = {
     closed: 'De quizmaster heeft de quiz afgesloten.', sendFail: 'Antwoord kwam niet aan. Probeer opnieuw.',
     paused: 'Even pauze', pausedSub: 'We gaan zo verder.',
     roundScore: '{n} van {m} goed', questionsN: '{n} vragen', voteStar: 'Leukste vraag', voteTitle: '⭐ Welke vraag vond je het leukst?', voteHint: 'Klik op het sterretje naast de vragen hieronder. Meerdere mag.', voteThanks: 'Bedankt voor je stem! ⭐', awardTitle: '🏆 Publieksprijs', awardStars: '{n} ⭐', resultTitle: '🏆 Uitslag', youPlace: 'Jij bent {rank}e!', youLine: 'Jij: {rank}e van {n}, {score} punten', ptsLong: 'punten', you: 'Jij', fullResult: 'Toon de hele uitslag', playersN: '{n} spelers', shareResult: '📸 Deel uitslag', shareResultText: 'De uitslag van onze pubquiz! 🏆', imgSaved: 'Plaatje opgeslagen ✓', installTitle: 'Leuk gespeeld!', installText: 'Zet Mr Pubquiz op je beginscherm voor de volgende keer.', installBtn: '📲 Installeren', close: 'Sluiten',
-    pauseUntil: 'Pauze tot {time}', tbTitle: '⚖️ Gelijkspel! Tiebreaker', tbYou: 'Je staat gelijk met anderen op het podium. Wie het dichtst bij zit, wint!', tbWatch: 'Een paar spelers staan gelijk. Zij beantwoorden nu de tiebreaker:', tbRule: 'Wie het dichtst bij zit, wint.', moveUp: 'Je bent {n} plek(ken) gestegen! 🚀', moveDown: 'Je bent {n} plek(ken) gezakt.', moveSame: 'Je staat nog op dezelfde plek.', shareBtn: '📤 Deel Mr Pubquiz', shareText: 'Speel mee met Mr Pubquiz! Gratis pubquiz-app voor op je telefoon 🍺', shareCopied: 'Link gekopieerd ✓', nameTaken: 'Deze naam is al bezet. Kies een andere naam.', claimClosed: 'Opnieuw koppelen kan niet (meer). Vraag de quizmaster om op 🔁 bij je naam te tikken.', welcomeBack: 'Welkom terug, {name}! 👋', reclaiming: '🔁 Even geduld, je wordt weer gekoppeld…',
+    pauseUntil: 'Pauze tot {time}', tbTitle: '⚖️ Gelijkspel! Tiebreaker', tbYou: 'Je staat gelijk met anderen op het podium. Wie het dichtst bij zit, wint!', tbWatch: 'Een paar spelers staan gelijk. Zij beantwoorden nu de tiebreaker:', tbRule: 'Wie het dichtst bij zit, wint.', moveUp: 'Je bent {n} plek(ken) gestegen! 🚀', moveDown: 'Je bent {n} plek(ken) gezakt.', moveSame: 'Je staat nog op dezelfde plek.', shareBtn: '📤 Deel Mr Pubquiz', shareText: 'Speel mee met Mr Pubquiz! Gratis pubquiz-app voor op je telefoon 🍺', shareCopied: 'Link gekopieerd ✓', conn: '📡 Geen verbinding, we proberen het opnieuw…', connBack: '✅ Weer verbonden', sending: '⏳ Wordt verstuurd zodra je weer verbinding hebt…', playAs: 'Je speelt als', leaveQuiz: '🚪 Quiz verlaten', leaveSure: 'Weet je zeker dat je de quiz wilt verlaten?', inLobby: '👥 {n} spelers doen mee', inLobby1: '👥 1 speler doet mee', youTag: '(jij)', nameTaken: 'Deze naam is al bezet. Kies een andere naam.', claimClosed: 'Opnieuw koppelen kan niet (meer). Vraag de quizmaster om op 🔁 bij je naam te tikken.', welcomeBack: 'Welkom terug, {name}! 👋', reclaiming: '🔁 Even geduld, je wordt weer gekoppeld…',
     diff: { makkelijk: 'Makkelijk', gemiddeld: 'Gemiddeld', moeilijk: 'Moeilijk', niemand: 'Niemand weet dit' },
   },
   en: {
@@ -517,7 +544,7 @@ const UI = {
     closed: 'The quizmaster has closed the quiz.', sendFail: "Your answer didn't arrive. Please try again.",
     paused: 'Short break', pausedSub: 'We will continue in a moment.',
     roundScore: '{n} of {m} right', questionsN: '{n} questions', voteStar: 'Nicest question', voteTitle: '⭐ Which question did you like best?', voteHint: 'Tap the star next to the questions below. You may pick more than one.', voteThanks: 'Thanks for your vote! ⭐', awardTitle: '🏆 Audience award', awardStars: '{n} ⭐', resultTitle: '🏆 Result', youPlace: 'You came #{rank}!', youLine: 'You: #{rank} of {n}, {score} points', ptsLong: 'points', you: 'You', fullResult: 'Show the full result', playersN: '{n} players', shareResult: '📸 Share result', shareResultText: 'The result of our pub quiz! 🏆', imgSaved: 'Image saved ✓', installTitle: 'Well played!', installText: 'Put Mr Pubquiz on your home screen for next time.', installBtn: '📲 Install', close: 'Close',
-    pauseUntil: 'Break until {time}', tbTitle: '⚖️ A tie! Tiebreaker', tbYou: 'You share a place on the podium with others. Closest answer wins!', tbWatch: 'A few players are tied. They now answer the tiebreaker:', tbRule: 'Closest answer wins.', moveUp: 'You moved up {n} place(s)! 🚀', moveDown: 'You moved down {n} place(s).', moveSame: 'You are still in the same place.', shareBtn: '📤 Share Mr Pubquiz', shareText: 'Play along with Mr Pubquiz! Free pub quiz app for your phone 🍺', shareCopied: 'Link copied ✓', nameTaken: 'This name is already taken. Choose another name.', claimClosed: 'Reconnecting is not possible (anymore). Ask the quizmaster to tap 🔁 next to your name.', welcomeBack: 'Welcome back, {name}! 👋', reclaiming: '🔁 One moment, reconnecting you…',
+    pauseUntil: 'Break until {time}', tbTitle: '⚖️ A tie! Tiebreaker', tbYou: 'You share a place on the podium with others. Closest answer wins!', tbWatch: 'A few players are tied. They now answer the tiebreaker:', tbRule: 'Closest answer wins.', moveUp: 'You moved up {n} place(s)! 🚀', moveDown: 'You moved down {n} place(s).', moveSame: 'You are still in the same place.', shareBtn: '📤 Share Mr Pubquiz', shareText: 'Play along with Mr Pubquiz! Free pub quiz app for your phone 🍺', shareCopied: 'Link copied ✓', conn: '📡 No connection, trying again…', connBack: '✅ Connected again', sending: '⏳ Will be sent as soon as you are back online…', playAs: 'You play as', leaveQuiz: '🚪 Leave the quiz', leaveSure: 'Are you sure you want to leave the quiz?', inLobby: '👥 {n} players have joined', inLobby1: '👥 1 player has joined', youTag: '(you)', nameTaken: 'This name is already taken. Choose another name.', claimClosed: 'Reconnecting is not possible (anymore). Ask the quizmaster to tap 🔁 next to your name.', welcomeBack: 'Welcome back, {name}! 👋', reclaiming: '🔁 One moment, reconnecting you…',
     diff: { makkelijk: 'Easy', gemiddeld: 'Medium', moeilijk: 'Hard', niemand: 'Nobody knows this' },
   },
 };

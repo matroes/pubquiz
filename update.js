@@ -1,7 +1,7 @@
 // Automatic update: every few minutes (and when you come back to the app) we look at version.json.
 // Is there a newer version, the page reloads itself, but only at a quiet moment the page says is safe
 // (never during a running quiz). Costs nothing from Firebase: version.json comes from GitHub.
-export const APP_VERSION = '20261222l';
+export const APP_VERSION = '20261223a';
 let safe = () => false;
 let beforeReload = () => {};
 let pending = null;

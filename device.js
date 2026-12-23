@@ -16,6 +16,16 @@ function friendlyModel(code) {
   return code; // e.g. "Pixel 8", "moto g54"
 }
 
+// v11: which choices and words fit this device. A laptop and a pc look the same to a website, and a tv on an
+// HDMI cable is invisible. A tv with its own browser usually says so.
+const TV_UA = /SMART-?TV|SmartTV|Web0S|webOS\.?TV|NetCast|HbbTV|BRAVIA|VIDAA|Viera|AppleTV|GoogleTV|Google TV|Android TV|CrKey|\bAFT[A-Z0-9]+\b|Tizen(?!.*Mobile)/i;
+export function deviceKind(ua = navigator.userAgent || '', touch = navigator.maxTouchPoints || 0) {
+  if (TV_UA.test(ua)) return 'tv';
+  if (/iPhone|iPod/.test(ua) || (/Android/.test(ua) && /Mobile/.test(ua))) return 'phone';
+  if (/iPad/.test(ua) || /Android/.test(ua) || (/Macintosh/.test(ua) && touch > 1)) return 'tablet';
+  return 'pc';
+}
+
 export async function deviceInfo() {
   const ua = navigator.userAgent || '';
   const d = navigator.userAgentData;
@@ -41,9 +51,7 @@ export async function deviceInfo() {
   let br = 'Onbekend';
   for (const [name, re] of tests) { const m = re.exec(ua); if (m) { br = `${name} ${m[1]}`; break; } }
   // kind of device and model
-  let type = 'pc';
-  if (/iPhone|iPod/.test(ua) || (/Android/.test(ua) && /Mobile/.test(ua))) type = 'phone';
-  else if (/iPad/.test(ua) || touchMac || /Android/.test(ua)) type = 'tablet';
+  const type = deviceKind();
   let model = '';
   if (/iPhone/.test(ua)) model = 'iPhone';
   else if (/iPad/.test(ua) || touchMac) model = 'iPad';
@@ -55,6 +63,6 @@ export async function deviceInfo() {
   return { type, os, br, model, scr };
 }
 
-export const TYPE_ICON = { phone: '📱', tablet: '📱', pc: '💻' };
-export const TYPE_NAME = { phone: 'Telefoon', tablet: 'Tablet', pc: 'Computer' };
+export const TYPE_ICON = { phone: '📱', tablet: '📱', pc: '💻', tv: '📺' };
+export const TYPE_NAME = { phone: 'Telefoon', tablet: 'Tablet', pc: 'Computer', tv: 'Tv' };
 export const deviceLabel = v => [v.model || TYPE_NAME[v.type] || '', v.os].filter(Boolean).join(' · ');

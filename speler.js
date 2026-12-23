@@ -1,13 +1,15 @@
-import { configured, auth, r, get, set, update, onValue, onAuthStateChanged, signInAnonymously, serverNow } from './fb.js?v=20261222l';
-import { difficulty, list, ranking, formatNumber, localQuestion, langName, ui, roundName, normAnswer } from './logic.js?v=20261222l';
-import { h, mount, toast, notConfigured, podium, podiumAnnounce, confetti, scoreboard, countdown, startTicker, reviewList, shareButton } from './ui.js?v=20261222l';
-import { setupIdle } from './idle.js?v=20261222l';
-import { applyTheme } from './themes.js?v=20261222l';
-import { imageBox } from './images.js?v=20261222l';
-import { aaButton } from './a11y.js?v=20261222l';
-import { installSlot, installBanner } from './pwa.js?v=20261222l';
-import { resultImage, shareCanvas } from './share-img.js?v=20261222l';
-import { setupUpdate, maybeUpdate } from './update.js?v=20261222l';
+import { configured, auth, r, get, set, update, onValue, onAuthStateChanged, signInAnonymously, serverNow } from './fb.js?v=20261223a';
+import { difficulty, list, ranking, formatNumber, localQuestion, langName, ui, roundName, normAnswer } from './logic.js?v=20261223a';
+import { h, mount, toast, notConfigured, podium, podiumAnnounce, confetti, scoreboard, countdown, startTicker, reviewList, shareButton } from './ui.js?v=20261223a';
+import { setupIdle } from './idle.js?v=20261223a';
+import { applyTheme } from './themes.js?v=20261223a';
+import { imageBox } from './images.js?v=20261223a';
+import { aaButton } from './a11y.js?v=20261223a';
+import { installSlot, installBanner } from './pwa.js?v=20261223a';
+import { resultImage, shareCanvas } from './share-img.js?v=20261223a';
+import { deviceKind } from './device.js?v=20261223a';
+import { setupConn, isOffline } from './conn.js?v=20261223a';
+import { setupUpdate, maybeUpdate } from './update.js?v=20261223a';
 
 const app = document.getElementById('app');
 let uid = null;
@@ -42,6 +44,8 @@ setupUpdate({
     return st.phase === 'final' && (game.podiumStep ?? list(game.final).length) >= list(game.final).length;
   },
 });
+// The connection dropped: an orange bar at the top, and an answer that is still waiting says so.
+setupConn({ text: () => T().conn, back: () => T().connBack, onChange: () => updateHint() });
 const uiLang = () => (lang === 'nl' ? 'nl' : 'en');
 const logo = (size = 28, cls = 'brand-logo') => h('img', { class: cls, src: 'icons/logo-128.png', width: size, height: size, alt: '' });
 
@@ -99,7 +103,10 @@ function showJoin(prefill, name = '') {
     join(c, n, false);
   };
   const uiLang = lang === 'nl' ? 'nl' : 'en';
-  mount(app, h('header', { class: 'top' }, h('span'), h('div', { class: 'top-actions' }, aaButton(h, uiLang))),
+  // A tv with its own browser: most likely it should become the big screen, so offer that first.
+  const tvCard = deviceKind() !== 'tv' ? null : h('div', { class: 'card center' }, h('p', {}, uiLang === 'nl' ? 'Laat de quiz op deze tv zien en bedien hem met je telefoon.' : 'Show the quiz on this tv and control it with your phone.'),
+    h('a', { class: 'btn big', href: 'quizmaster.html?scherm=1' }, uiLang === 'nl' ? '📺 Gebruik als groot scherm' : '📺 Use as big screen'));
+  mount(app, h('header', { class: 'top' }, h('span'), h('div', { class: 'top-actions' }, aaButton(h, uiLang))), tvCard,
     h('form', { class: 'card center', onsubmit: e => { e.preventDefault(); go(); } },
       h('div', { class: 'brand-hero', 'data-notr': '' }, logo(96, 'brand-hero-logo'), h('div', { class: 'brand-name' }, 'Mr Pubquiz')),
       h('div', { class: 'lang-pills' }, [['nl', '🇳🇱 Nederlands'], ['en', '🌍 English']].map(([l, label]) =>
@@ -221,12 +228,43 @@ function parseEstimate(raw) {
 }
 
 function leave() {
-  if (game && game.state?.phase !== 'final' && !confirm(lang === 'nl' ? 'Weet je zeker dat je de quiz wilt verlaten?' : 'Are you sure you want to leave the quiz?')) return;
+  if (game && game.state?.phase !== 'final' && !confirm(T().leaveSure)) return;
   localStorage.removeItem('player_' + uid);
   showJoin('', game?.players?.[uid]?.name || '');
 }
 
 const me = () => game.players?.[uid]?.name || '';
+
+// Your own name at the top right. A tap opens a small menu with "leave the quiz", so nobody leaves by accident.
+let meOpen = false;
+function meMenu() {
+  const t = T();
+  const menu = h('div', { class: 'me-menu', hidden: meOpen ? null : true },
+    h('div', { class: 'muted' }, t.playAs, ' ', h('strong', {}, me())),
+    h('button', { type: 'button', class: 'leave-btn', onclick: () => { meOpen = false; menu.hidden = true; leave(); } }, t.leaveQuiz));
+  const btn = h('button', { type: 'button', class: 'me-btn', 'aria-expanded': meOpen ? 'true' : 'false', onclick: () => { meOpen = !meOpen; menu.hidden = !meOpen; btn.setAttribute('aria-expanded', String(meOpen)); } },
+    '👤 ', h('span', { class: 'me-name' }, me()), ' ▾');
+  return h('div', { class: 'me-wrap' }, btn, menu);
+}
+document.addEventListener('click', e => {
+  if (!meOpen || e.target.closest?.('.me-wrap')) return;
+  meOpen = false;
+  document.querySelector('.me-menu')?.setAttribute('hidden', '');
+  document.querySelector('.me-btn')?.setAttribute('aria-expanded', 'false');
+});
+
+// Waiting room: everyone who joined. Somebody new pops up with a small bounce.
+let lobbySeen = null; // { code, uids }
+function lobbyBox() {
+  const t = T();
+  const ps = Object.entries(game.players || {}).sort((a, b) => a[1].name.localeCompare(b[1].name));
+  const seen = lobbySeen?.code === code ? lobbySeen.uids : null;
+  lobbySeen = { code, uids: new Set(ps.map(([u]) => u)) };
+  return h('div', { class: 'lobby-box' },
+    h('strong', {}, ps.length === 1 ? t.inLobby1 : t.inLobby.replace('{n}', ps.length)),
+    h('div', { class: 'lobby-names' }, ps.map(([u, p]) =>
+      h('span', { class: 'lobby-name' + (u === uid ? ' me' : '') + (seen && !seen.has(u) ? ' new' : '') }, p.name, u === uid ? ` ${t.youTag}` : ''))));
+}
 
 // ---------- v10: the end page: podium, own place, the full result folded in, share, install bar, voting, questions ----------
 const MEDAL = { 1: '🥇', 2: '🥈', 3: '🥉' };
@@ -317,10 +355,27 @@ function answerText(q, v) {
   return formatNumber(v) + (q.unit ? ' ' + q.unit : '');
 }
 
+// The database shows your own answer right away, also without a connection. So we keep track of what has really
+// arrived: until then the line under the answers says "will be sent".
+let pending = null; // { key, n, slow }
+let sendCount = 0;
 async function sendAnswer(value) {
+  const mine = pending = { key: game.state.key, n: ++sendCount, slow: false };
+  const slow = setTimeout(() => { mine.slow = true; updateHint(); }, 1500);
   try {
-    await set(r(`games/${code}/answers/${game.state.key}/${uid}`), value);
+    await set(r(`games/${code}/answers/${mine.key}/${uid}`), value);
   } catch (e) { toast(T().sendFail, 'err'); }
+  clearTimeout(slow);
+  if (pending === mine) { pending = null; updateHint(); }
+}
+const waitingToSend = key => !!pending && pending.key === key && (pending.slow || isOffline());
+function updateHint() {
+  const el = document.querySelector('.answer-hint[data-key]');
+  if (!el || !el.dataset.got) return;
+  const wait = waitingToSend(el.dataset.key);
+  el.textContent = wait ? T().sending : T().received;
+  el.classList.toggle('wait', wait);
+  el.classList.toggle('got', !wait);
 }
 
 function langSelect() {
@@ -345,7 +400,7 @@ function render() {
   applyTheme(game.theme);
   const s = game.structure || [];
   const head = h('header', { class: 'top' }, h('h1', {}, logo(26), ' ', game.title, game.test ? h('span', { class: 'test-badge' }, t.test) : null),
-    h('div', { class: 'top-actions' }, langSelect(), aaButton(h, uiLang()), h('span', { class: 'chip' }, me()), h('button', { class: 'ghost small', onclick: leave }, t.leave)));
+    h('div', { class: 'top-actions player-actions' }, langSelect(), aaButton(h, uiLang()), meMenu()));
   let body;
   if (game.pause) {
     const until = game.pause.until;
@@ -370,7 +425,7 @@ function render() {
       h('p', {}, t.waitStart),
       langPills(),
       game.settings.joker ? h('p', { class: 'joker-note' }, t.jokerLobby) : null,
-      h('div', { class: 'chips' }, Object.values(game.players || {}).map(p => h('span', { class: 'chip' }, p.name))));
+      lobbyBox());
   } else if (st.phase === 'roundIntro') {
     const rs = (game.structure || [])[st.r] || {};
     const used = (game.jokers || {})[uid];
@@ -460,7 +515,7 @@ function render() {
       deadline && !locked ? countdown(deadline, t.secondsLeft) : null,
       answerUi,
       q.type === 'estimate' && !locked ? h('p', { class: 'muted center rule' }, '🎯 ', st.tb ? t.tbRule : t.estimateRule) : null,
-      !locked ? h('p', { class: 'center answer-hint' + (has ? ' got' : '') }, has ? t.received : (q.type === 'mc' || q.type === 'tf' ? t.choose : t.chooseType)) : null,
+      !locked ? h('p', { class: 'center answer-hint' + (!has ? '' : waitingToSend(st.key) ? ' wait' : ' got'), 'data-key': st.key, 'data-got': has ? '1' : null }, has ? (waitingToSend(st.key) ? t.sending : t.received) : (q.type === 'mc' || q.type === 'tf' ? t.choose : t.chooseType)) : null,
       st.phase === 'judge' ? h('p', { class: 'judging center' }, t.judging) : null,
       locked && st.phase !== 'reveal' && st.phase !== 'judge' && !st.closed ? h('p', { class: 'timeup center' }, t.timeUp) : null,
       revealBox);

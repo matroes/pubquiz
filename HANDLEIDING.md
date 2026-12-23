@@ -141,11 +141,11 @@ Rechtsboven staan de knoppen **🇳🇱 NL** en **🇬🇧 EN**. Daarmee zet je 
 ## Op de tv spelen
 
 1. Sluit je laptop met een HDMI-kabel aan op de tv. Of cast het tabblad: in Chrome via **⋮ > Casten**, op Windows met **Windows-toets + K**.
-2. Klik tijdens de quiz op **📺 Tv-modus**. Het scherm wordt groot en de knoppen worden klein en doorzichtig.
+2. Klik in de wachtkamer op **📺 Groot scherm aan** (tijdens de quiz staat die knop ook bovenaan). Het scherm wordt groot en de knoppen worden klein en doorzichtig.
 3. Met de **spatiebalk** ga je door naar de volgende stap (antwoord tonen, volgende vraag, enzovoort).
-4. Met **Esc** of **✕ Tv-modus uit** ga je terug.
+4. Met **Esc** of **✕ Groot scherm uit** ga je terug.
 
-Het lijstje **👥 Wie heeft geantwoord?** staat standaard dicht en is in tv-modus verborgen. Zo ziet niemand op de tv wie nog moet antwoorden.
+Het lijstje **👥 Wie heeft geantwoord?** staat standaard dicht en is op het grote scherm verborgen. Zo ziet niemand op de tv wie nog moet antwoorden.
 
 ## Beheerpagina (alleen voor jou)
 
@@ -190,7 +190,7 @@ Op `https://matroes.github.io/pubquiz/beheer.html` zie je wie er inlogt, welke q
 
 **Spelers beheren:** klik in de lobby bij een naam op ✏️ om de naam te veranderen, of op ✕ om iemand te verwijderen. Tijdens de quiz kan dat in het lijstje **👥 Wie heeft geantwoord?**. Een verwijderde speler kan niet opnieuw meedoen met dezelfde telefoon.
 
-**Staafgrafiek:** bij het antwoord zie jij hoeveel spelers elk antwoord kozen. In tv-modus is hij verborgen.
+**Staafgrafiek:** bij het antwoord zie jij hoeveel spelers elk antwoord kozen. Op het grote scherm is hij verborgen.
 
 **Proefmodus 🧪:** op het startscherm kies je het aantal testspelers en klik je op **🧪 Start proefronde**. De testspelers (🤖) antwoorden vanzelf, sommige goed en sommige slecht, en zetten soms hun joker in. Zo zie je alles, tot en met het podium en de rode lantaarn. Je kunt ook zelf meedoen met je telefoon. Een proefronde telt niet mee in het logboek.
 
@@ -209,7 +209,7 @@ Staat een pagina 10 minuten stil, of 10 minuten op de achtergrond, dan verbreekt
 * Hoofdletters, spaties, accenten en leestekens maken niet uit: "parijs!" telt als "Parijs".
 * Spelers typen hun antwoord op hun telefoon. Na de vraag klik je op **🧐 Antwoorden nakijken**. Gelijke antwoorden staan bij elkaar, met hoe vaak ze gegeven zijn. Het goede antwoord en de "ook goed"-antwoorden zijn al goedgekeurd; met ✓ en ✗ verander je dat. Daarna klik je op **Toon het antwoord**.
 * Antwoorden die bijna gelijk zijn aan het goede antwoord (een tikfout, of "y" in plaats van "ij", zoals "Parys") staan er direct onder met **≈ lijkt op het goede antwoord**. Die keurt de app niet zelf goed; dat beslis jij.
-* In tv-modus ziet iedereen de antwoorden tijdens het nakijken, maar zonder namen.
+* Op het grote scherm ziet iedereen de antwoorden tijdens het nakijken, maar zonder namen.
 * Claude kan ook open vragen voorstellen: kies bij Vraagvorm "Alleen open vragen".
 
 **Afbeeldingen via een link (voor iedereen)**
@@ -277,11 +277,11 @@ Staat een pagina 10 minuten stil, of 10 minuten op de achtergrond, dan verbreekt
 - De app opent in het spelersscherm. Onderaan staat de knop met het kroontje, **QuizMstR**, voor de quizmasterpagina. Op de quizmasterpagina staat onderaan "← Naar het spelersscherm". Op Android kun je ook lang op het app-icoon drukken en direct voor QuizMstR kiezen.
 - Er zijn geen stores nodig en het kost niets.
 
-**Aa-knop.** Rechtsboven staat op de spelerstelefoon, de quizmasterpagina en de beheerpagina een knop "Aa". Daarmee kies je de lettergrootte (normaal, groot, extra groot) en de weergave (normaal, donker of hoog contrast). Elk apparaat onthoudt zijn eigen keuze. In tv-modus volgt het scherm altijd het thema van de quiz. Bij donker en hoog contrast blijft de themakleur zichtbaar als rand.
+**Aa-knop.** Rechtsboven staat op de spelerstelefoon, de quizmasterpagina en de beheerpagina een knop "Aa". Daarmee kies je de lettergrootte (normaal, groot, extra groot) en de weergave (normaal, donker of hoog contrast). Elk apparaat onthoudt zijn eigen keuze. op het grote scherm volgt het scherm altijd het thema van de quiz. Bij donker en hoog contrast blijft de themakleur zichtbaar als rand.
 
 **Automatisch bijwerken.** Zet je een nieuwe versie op GitHub, dan merkt de app dat binnen een paar minuten (GitHub zelf kan tot ongeveer 10 minuten nodig hebben) en ververst hij zichzelf op een rustig moment:
 - spelers: vóór het meedoen, in de wachtkamer of na het podium; nooit tijdens een vraag;
-- quizmaster: in Mijn quizzen, in de editor als alles is opgeslagen en je even niets typt (je komt terug in dezelfde quiz), of in de wachtkamer en na het podium als de tv-modus uit staat; nooit tijdens een lopende quiz.
+- quizmaster: in Mijn quizzen, in de editor als alles is opgeslagen en je even niets typt (je komt terug in dezelfde quiz), of in de wachtkamer en na het podium als het grote scherm uit staat; nooit tijdens een lopende quiz.
 Belangrijk: zet bij een nieuwe versie altijd álle bestanden uit de zip op GitHub, ook `version.json`.
 
 **Vergeten spellen.** Is er in een spel 24 uur niets gebeurd, dan wordt het vanzelf afgesloten (net als "Quiz afsluiten"). Dat gebeurt zodra de quizmaster de app opent, of zodra jij de beheerpagina opent. De quiz zelf en het logboek van gespeelde spellen blijven bewaard. Spelers die nog in zo'n spel zaten, zien dat de quiz is afgesloten.
@@ -305,17 +305,17 @@ Je keuzes worden per quiz onthouden. De volgende keer dat je dezelfde quiz speel
 
 ## Twee schermen, terug, pauze en opnieuw koppelen (versie 8)
 
-**Tv + telefoon.** Kies op het startscherm bij "Hoe laat je de quiz zien?" voor **📺 Tv + 📱 telefoon**. Zo gaat het:
+**Groot scherm en telefoon.** Begin je op de laptop, kies dan op het startscherm **📱 Met mijn telefoon** (zie "Rustiger en één groot scherm (versie 11)"). Begin je op je telefoon, kies dan **📺 Met een groot scherm**. Zo gaat het:
 
 1. Zet de laptop op de tv (HDMI-kabel, of casten vanuit Chrome via menu ⋮ → Casten). Je kunt ook de browser van een smart-tv gebruiken.
-2. Open daar de site, kies **QuizMstR** en dan **📺 Gebruik dit scherm als groot scherm**. Je logt op het grote scherm niet in. Er verschijnt een QR-code.
+2. Open daar de site, kies **QuizMstR** en dan **📺 Gebruik als groot scherm**. Je logt op het grote scherm niet in. Er verschijnt een QR-code.
 3. Scan die QR-code met je telefoon en log in als quizmaster. Kies een quiz, tik op ▶ Spelen en open de quiz. Het grote scherm laat hem vanzelf zien.
 
 Je kunt ook eerst de quiz op je telefoon starten en daarna in de wachtkamer het grote scherm koppelen. De QR-code werkt één keer en een paar minuten. Een ander account dat hem scant, krijgt "Dit is niet jouw quiz".
 
 **Op je telefoon** staan altijd de grote knop voor de volgende stap, ◀ Terug en ⏸️ Pauze, een regel met de vraag, hoeveel spelers hebben geantwoord en de tijd, en de vraag met (na het tonen) het antwoord. Daaronder staan "📊 Stand" (alleen voor jou) en alle spelers als bolletjes: groen met ✓ betekent geantwoord. Onder ⚙️ vind je spelers beheren, geluid aan of uit, het grote scherm (opnieuw) koppelen en de quiz stoppen.
 
-**Op het grote scherm** staat alleen de quiz, nooit de stand of wie er heeft geantwoord. Rechtsonder staat altijd een klein ⚙️. Beweeg je de muis, dan verschijnt het bedieningspaneel (terug, pauze, volgende, geluid, volledig scherm, telefoon koppelen). Met 📌 pin je het vast: rood is vast, grijs is los. De spatiebalk werkt ook. Valt je telefoon weg, dan bedien je gewoon verder op het grote scherm, of koppel je een telefoon via "📱 Koppel je telefoon". In de gewone tv-modus (één scherm) werkt hetzelfde ⚙️-paneel.
+**Op het grote scherm** staat alleen de quiz, nooit de stand of wie er heeft geantwoord. Rechtsonder staat altijd een klein ⚙️. Beweeg je de muis, dan verschijnt het bedieningspaneel (terug, pauze, volgende, geluid, volledig scherm, telefoon koppelen). Met 📌 pin je het vast: rood is vast, grijs is los. De spatiebalk werkt ook. Valt je telefoon weg, dan bedien je gewoon verder op het grote scherm, of koppel je een telefoon via "📱 Koppel je telefoon". Bedien je alles met één computer werkt hetzelfde ⚙️-paneel.
 
 **◀ Terug** gaat één stap terug: van het antwoord naar de vraag, naar de vorige vraag, het rondescherm of de vorige podiumplek. Een vraag die al dicht was, gaat nooit meer open, want iedereen kan het antwoord al gezien hebben. Antwoorden en punten blijven zoals ze waren.
 
@@ -327,7 +327,7 @@ Je kunt ook eerst de quiz op je telefoon starten en daarna in de wachtkamer het 
 
 **Versie 8.5.** Op Mijn quizzen staat bovenaan de balk **📺 Gebruik dit apparaat als groot scherm**. Klik je erop, dan gaat het scherm meteen naar volledig scherm. Is dat weg (Esc of herladen), gebruik dan "⛶ Volledig scherm" op het QR-scherm of in het ⚙️-paneel. Quiz ontvangen en back-up terugzetten staan samen in één kaart, en onderaan staan de installeerknop en de knop naar het spelersscherm.
 
-**Kleine update na 8.5.** Op de tv en het grote scherm staat niet meer hoeveel spelers al hebben geantwoord; dat zie alleen jij (op je telefoon of zonder tv-modus). Spelers zien bij elke vraag dat één tik genoeg is en dat ze kunnen wisselen zolang de vraag loopt.
+**Kleine update na 8.5.** Op de tv en het grote scherm staat niet meer hoeveel spelers al hebben geantwoord; dat zie alleen jij (op je telefoon of zonder groot scherm). Spelers zien bij elke vraag dat één tik genoeg is en dat ze kunnen wisselen zolang de vraag loopt.
 
 **Kleine update (20261220f).** Op de laptop staat onder de quiz altijd "👥 Spelers beheren" (naast Terug en Pauze). Klik je erop tijdens een vraag of antwoord, dan pauzeert de quiz vanzelf; in de wachtkamer, op de rondeschermen en op het podium niet. In de pauze staan Terug en Pauze niet meer onder het pauzescherm. Bij de namen staat uitgelegd wat ✏️, 🔁 en ✕ doen. Spelers zien dit nooit.
 
@@ -369,7 +369,7 @@ Je kunt ook eerst de quiz op je telefoon starten en daarna in de wachtkamer het 
 
 **Mini-update (20261222d).** Op de uitnodiging staat de naam van de quiz (als je hem aanzet) groot en vetgedrukt in de themakleur. Het venster van de uitnodiging valt op de telefoon niet meer boven van het scherm af: de titel met het ✕ blijft bovenaan staan, ook als je naar beneden scrolt. Ook andere vensters (zoals "Weet je het zeker?") passen nu altijd op het scherm.
 
-**Mini-update (20261222e).** Na een vraag zien spelers alleen hun score en de stand, zonder pijltjes en zonder "je bent gestegen". De pijltjes en die melding komen alleen nog bij de tussenstand aan het einde van een ronde. Bij een open vraag staat op het grote scherm alleen "🧐 De quizmaster kijkt de antwoorden na…"; de antwoorden en ✓/✗ zie jij op je telefoon. In de tv-modus (alleen de laptop aan de tv) open je het nakijken via ⚙️ → "🧐 Nakijken" (let op: dat is dan wel even op de tv te zien), of je koppelt je telefoon via ⚙️ → "📱 Koppel je telefoon" en kijkt daar na. De laptop blijft dan gewoon het tv-scherm.
+**Mini-update (20261222e).** Na een vraag zien spelers alleen hun score en de stand, zonder pijltjes en zonder "je bent gestegen". De pijltjes en die melding komen alleen nog bij de tussenstand aan het einde van een ronde. Bij een open vraag staat op het grote scherm alleen "🧐 De quizmaster kijkt de antwoorden na…"; de antwoorden en ✓/✗ zie jij op je telefoon. op het grote scherm (alleen de laptop aan de tv) open je het nakijken via ⚙️ → "🧐 Nakijken" (let op: dat is dan wel even op de tv te zien), of je koppelt je telefoon via ⚙️ → "📱 Koppel je telefoon" en kijkt daar na. De laptop blijft dan gewoon het tv-scherm.
 
 **Mini-update (20261222f).** In de wachtkamer (het scherm met de code en de QR-code) staat geen pauzeknop meer, en op het podium ook niet. In de wachtkamer speelt meteen de jazzmuziek op het grote scherm. Met "🎵 Muziek aan / 🔇 Muziek uit" (op de laptop onder het scherm, op je telefoon of in het ⚙️-paneel) zet je hem uit of weer aan. Zodra je de quiz start, stopt de muziek vanzelf. Een browser speelt pas geluid na één klik op die pagina; anders staat er "🎵 Klik hier om de muziek te starten". Tijdens een vraag laat de grote knop zien hoeveel spelers al hebben geantwoord, bijvoorbeeld "Toon het antwoord (3 van 5)", in grijs. Heeft iedereen geantwoord, dan wordt de knop groen en pulseert even: "✅ Iedereen is er! Toon het antwoord". Klik je eerder door, dan vraagt de app "Nog niet iedereen heeft geantwoord (namen). Toch doorgaan?". Is de tijd om, dan komt die vraag niet. Op je telefoon (als afstandsbediening) voel je een kort trillertje als de laatste speler heeft geantwoord (op een iPhone kan trillen helaas niet).
 
@@ -377,6 +377,31 @@ Je kunt ook eerst de quiz op je telefoon starten en daarna in de wachtkamer het 
 
 **Mini-update (20261222i).** Na de laatste vraag van de laatste ronde ga je meteen naar de uitslag: de knop zegt "🏆 Naar de uitslag" en het scherm "Einde van ronde" met de tussenstand wordt overgeslagen. Is er een gelijkspel op het podium en heeft de quiz een tiebreaker, dan komt die nog wel eerst. Bij geheime antwoorden kijk je de open vragen van de laatste ronde nog eerst na. Bij de andere rondes blijft het einde-van-de-ronde-scherm gewoon staan (als de stand tijdens de quiz zichtbaar is).
 
-**Mini-update (20261222j).** Voor OLED-tv's die een screensaver aanzetten bij een stilstaand beeld: op het grote scherm en in de tv-modus verschuift het beeld heel langzaam een paar pixels heen en weer (rondje in 4 minuten), en wordt het beeld heel licht een fractie donkerder en weer lichter (in 2,5 minuut). Dat zie je niet, maar de tv ziet een bewegend beeld. Ook blijft het scherm aan zolang de quiz loopt: op het grote scherm (laptop of tv-browser) én op de telefoon of laptop van de quizmaster. Werkt het op jouw tv nog niet, dan kan de beweging iets groter.
+**Mini-update (20261222j).** Voor OLED-tv's die een screensaver aanzetten bij een stilstaand beeld: op het grote scherm verschuift het beeld heel langzaam een paar pixels heen en weer (rondje in 4 minuten), en wordt het beeld heel licht een fractie donkerder en weer lichter (in 2,5 minuut). Dat zie je niet, maar de tv ziet een bewegend beeld. Ook blijft het scherm aan zolang de quiz loopt: op het grote scherm (laptop of tv-browser) én op de telefoon of laptop van de quizmaster. Werkt het op jouw tv nog niet, dan kan de beweging iets groter.
 
-**Mini-update (20261222k en 20261222l).** Speel je als quizmaster op je telefoon zonder groot scherm, dan is de bovenbalk kort: het logo, "Quiz afsluiten" en een ⚙️-knop. Onder ⚙️ vind je geluid aan/uit, Tv-modus, de taal (NL/EN), tekstgrootte en contrast (Aa) en Uitloggen. De tip over de spatiebalk staat niet meer op de telefoon. Op de laptop blijft de balk zoals hij was. 👥 Spelers beheren staat altijd onder de vraag, naast ⏸️ Pauze (sinds 20261222l niet meer dubbel in het ⚙️-menu).
+**Mini-update (20261222k en 20261222l).** Speel je als quizmaster op je telefoon zonder groot scherm, dan is de bovenbalk kort: het logo, "Quiz afsluiten" en een ⚙️-knop. Onder ⚙️ vind je geluid aan/uit, het grote scherm, de taal (NL/EN), tekstgrootte en contrast (Aa) en Uitloggen. De tip over de spatiebalk staat niet meer op de telefoon. Op de laptop blijft de balk zoals hij was. 👥 Spelers beheren staat altijd onder de vraag, naast ⏸️ Pauze (sinds 20261222l niet meer dubbel in het ⚙️-menu).
+
+## Rustiger en één groot scherm (versie 11)
+
+**De editor is ingeklapt.** Open je een quiz, dan zijn alle rondes en vragen dicht. Je ziet per vraag het nummer, het soort, de tekst, het goede antwoord en de punten. Tik op een regel om hem te openen. Een nieuwe vraag gaat meteen open. Met **⤒ Alles dicht** klap je alles weer in. Verslepen (⠿) werkt ook als de vragen dicht zijn.
+
+**De balk bovenaan blijft staan.** Het groene vinkje betekent dat alles is opgeslagen. Ga er met de muis op staan, of tik erop met je telefoon, dan zie je "Opgeslagen". Draait het rondje, dan wordt er opgeslagen. Op de telefoon staan Voorbeeld, AI Quizcheck en Alles dicht onder **⋯**.
+
+**De app kijkt mee.** Is een vraag leeg, staat een antwoord er twee keer, is er geen goed antwoord of laadt een plaatje niet, dan krijgt dat vak een oranje rand met uitleg. Bovenaan staat hoeveel dingen je nog moet nakijken. Tik daarop en je springt naar het eerste punt. Bij een vraag die je net toevoegt, wacht de app tot je verder gaat.
+
+**Naam van de quiz.** Laat je de naam leeg, dan heet de quiz vanzelf "Quiz van" met de datum van vandaag.
+
+**Uitleg per soort vraag** staat achter de ronde knop **i**. De eerste keer gaat die vanzelf open.
+
+**Eén groot scherm.** De naam "tv-modus" bestaat niet meer. Op de laptop kies je op het startscherm waarmee je de quiz bedient:
+
+- **💻 Met deze computer**: je klikt hier zelf verder. Speel je op een tv, klik dan in de wachtkamer op **📺 Groot scherm aan**.
+- **📱 Met mijn telefoon**: eerst verschijnt een QR-code met een rode rand en "🔒 Alleen voor de quizmaster". Die scan jij met je telefoon. Daarna wordt de computer het grote scherm en verschijnt de QR-code voor de spelers. Bedenk je je, klik dan op "Toch met deze computer bedienen".
+
+Op de telefoon kies je tussen **Alleen mijn telefoon** en **Met een groot scherm**. Staat de quiz op je telefoon en wil je een laptop of tv erbij, klik daar dan op **📺 Gebruik als groot scherm**. Die knop staat op de inlogpagina en ook boven Mijn quizzen.
+
+**Voor spelers.** In de wachtkamer zien ze wie er allemaal meedoen. Verlaten zit nu onder hun eigen naam rechtsboven, zodat niemand per ongeluk stopt.
+
+**Geen verbinding?** Na 3 seconden verschijnt een oranje balk. Een antwoord dat nog niet is verstuurd, gaat vanzelf weg zodra er weer verbinding is, zolang de vraag nog open staat. Op het grote scherm zie je alleen een klein oranje 📡 linksonder.
+
+**Per ongeluk sluiten.** Loopt er een quiz en sluit de quizmaster of het grote scherm de pagina, dan vraagt de browser eerst of je het zeker weet.

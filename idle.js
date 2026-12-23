@@ -1,4 +1,4 @@
-import { disconnect, reconnect } from './fb.js?v=20261222l';
+import { disconnect, reconnect } from './fb.js?v=20261223a';
 
 // Closes the database connection after 10 minutes without activity, so forgotten or minimised tabs
 // don't stay connected. The page keeps showing what it showed. Any tap, click or key reconnects.
@@ -8,6 +8,8 @@ let lastActive = Date.now();
 let hiddenSince = document.hidden ? Date.now() : 0;
 let offline = false;
 let opts = { keepAlive: () => false, text: () => '💤' };
+
+export const isIdle = () => offline;
 
 export function setupIdle(o) {
   opts = { ...opts, ...o };
