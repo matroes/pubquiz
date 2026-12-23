@@ -233,7 +233,7 @@ Staat een pagina 10 minuten stil, of 10 minuten op de achtergrond, dan verbreekt
 **Voor jou als beheerder: tabblad 🖼️ Afbeeldingen**
 * **📨 Aanvragen**: toestaan of afwijzen. Het aantal open aanvragen staat als rood getal op het tabblad.
 * **👤 Ruimte per quizmaster**: per persoon een balk met gebruik, het aantal afbeeldingen en de limiet. Je kunt de limiet aanpassen, uploaden weer op slot zetten (bestaande afbeeldingen blijven werken) of de afbeeldingen uit iemands quizzen halen. Met "Toegang geven" geef je iemand toegang zonder aanvraag.
-* **📶 Downloads door afbeeldingen**: een schatting per gespeelde quiz (afbeeldingen × aantal spelers + 1) en het totaal van vandaag tegenover de 360 MB per dag. Spellen die meer dan een kwart van de dag gebruiken krijgen een ⚠️. Proefrondes tellen niet mee.
+* **📶 Downloads door afbeeldingen**: een schatting per gespeelde quiz (de grote afbeeldingen één keer, plus de kleine kopieën × het aantal spelers) en het totaal van vandaag tegenover de 360 MB per dag. Spellen die meer dan een kwart van de dag gebruiken krijgen een ⚠️. Proefrondes tellen niet mee.
 * De beheerpagina laadt zelf nooit de afbeeldingen, zodat het openen ervan geen download kost.
 * Goed om te weten: de limiet per persoon wordt in de app gecontroleerd, niet door de database zelf. Voor vrienden en familie is dat ruim voldoende; in het tabblad zie je altijd het echte gebruik.
 
@@ -409,3 +409,15 @@ Op de telefoon kies je tussen **Alleen mijn telefoon** en **Met een groot scherm
 **Mini-update (20261223b en 20261223d).** In de editor staat geen knop ▶ Spelen meer; je start een quiz vanuit Mijn quizzen. Op de telefoon zijn de pijl terug, de knop ⋯ en het menu eronder groter. Thema, Andere talen voor spelers en Tiebreaker hebben een lichtblauwe kleur, zodat de witte rondes meteen opvallen. Ook op de computer zijn de knoppen in de balk bovenaan de editor groter. "Alles dicht" heet nu "Alles inklappen".
 
 **Mini-update (20261223e).** Bovenaan de quizmasterpagina zijn het logo en de knoppen groter. De taal kies je nu met één knop: tik op de vlag en kies Nederlands of English. De app tekent de vlaggen zelf, zodat je ze ook op Windows ziet.
+
+## Afbeeldingen zuiniger (versie 11.3)
+
+**Twee formaten.** Bij elke geüploade afbeelding bewaart de app ook een kleine kopie voor telefoons, gemiddeld een derde van de grote. Spelers laden de kleine, het grote scherm de scherpe. Tikt een speler op de afbeelding om in te zoomen, dan komt de scherpe alsnog. Voor de ruimte van een quizmaster (standaard 10 MB) telt alleen de grote mee. Wordt een afbeelding verwijderd, dan gaat de kopie mee weg.
+
+**Oude afbeeldingen** krijgen vanzelf een kopie als de quizmaster de quiz opent met ✏️ Bewerken of ▶ Spelen. Tot die tijd zien spelers gewoon de grote.
+
+**Bewaren op het apparaat.** Op de apparaten van de quizmaster en op het grote scherm blijven afbeeldingen bewaard in de opslag van de browser. Speel je dezelfde quiz nog een keer, dan hoeven ze niet opnieuw te worden gedownload. De app ruimt zelf op: na 30 dagen zonder gebruik, en nooit meer dan 20 MB. Bij spelers blijft niets achter.
+
+**Beheer.** Onder de opslagbalk zie je hoeveel ruimte de uploads van quizmasters (groen), de kopieën op telefoonformaat (paars) en de quizzen en de rest (grijs) gebruiken.
+
+**Databaseregels.** `database.rules.json` is uitgebreid met een controle op de kleine kopie. Publiceer hem in Firebase bij Realtime Database > Rules. De app werkt ook zolang dat nog niet is gedaan.

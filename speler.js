@@ -1,15 +1,15 @@
-import { configured, auth, r, get, set, update, onValue, onAuthStateChanged, signInAnonymously, serverNow } from './fb.js?v=20261223e';
-import { difficulty, list, ranking, formatNumber, localQuestion, langName, ui, roundName, normAnswer } from './logic.js?v=20261223e';
-import { h, mount, toast, notConfigured, podium, podiumAnnounce, confetti, scoreboard, countdown, startTicker, reviewList, shareButton, flag } from './ui.js?v=20261223e';
-import { setupIdle } from './idle.js?v=20261223e';
-import { applyTheme } from './themes.js?v=20261223e';
-import { imageBox } from './images.js?v=20261223e';
-import { aaButton } from './a11y.js?v=20261223e';
-import { installSlot, installBanner } from './pwa.js?v=20261223e';
-import { resultImage, shareCanvas } from './share-img.js?v=20261223e';
-import { deviceKind } from './device.js?v=20261223e';
-import { setupConn, isOffline } from './conn.js?v=20261223e';
-import { setupUpdate, maybeUpdate } from './update.js?v=20261223e';
+import { configured, auth, r, get, set, update, onValue, onAuthStateChanged, signInAnonymously, serverNow } from './fb.js?v=20261223f';
+import { difficulty, list, ranking, formatNumber, localQuestion, langName, ui, roundName, normAnswer } from './logic.js?v=20261223f';
+import { h, mount, toast, notConfigured, podium, podiumAnnounce, confetti, scoreboard, countdown, startTicker, reviewList, shareButton, flag } from './ui.js?v=20261223f';
+import { setupIdle } from './idle.js?v=20261223f';
+import { applyTheme } from './themes.js?v=20261223f';
+import { imageBox } from './images.js?v=20261223f';
+import { aaButton } from './a11y.js?v=20261223f';
+import { installSlot, installBanner } from './pwa.js?v=20261223f';
+import { resultImage, shareCanvas } from './share-img.js?v=20261223f';
+import { deviceKind } from './device.js?v=20261223f';
+import { setupConn, isOffline } from './conn.js?v=20261223f';
+import { setupUpdate, maybeUpdate } from './update.js?v=20261223f';
 
 const app = document.getElementById('app');
 let uid = null;
@@ -511,7 +511,7 @@ function render() {
         st.tb ? null : h('span', {}, h('span', { class: `badge diff-${d.key}` }, t.diff[d.key]), ` ${q.points} ${t.pts}`)),
       st.tb ? h('p', { class: 'center' }, t.tbYou) : null,
       h('h2', { class: 'qtext' }, q.text),
-      imageBox(locked && game.reveal?.image ? game.reveal.image : q.image, { zoomHint: t.zoom }),
+      imageBox(locked && game.reveal?.image ? game.reveal.image : q.image, { zoomHint: t.zoom, small: true }),
       deadline && !locked ? countdown(deadline, t.secondsLeft) : null,
       answerUi,
       q.type === 'estimate' && !locked ? h('p', { class: 'muted center rule' }, '🎯 ', st.tb ? t.tbRule : t.estimateRule) : null,

@@ -1048,3 +1048,13 @@ header.top .brand-sub { font-size: 13px; }
 .flag { width: 24px; height: 16px; border-radius: 3px; margin-right: 8px; vertical-align: -2px; box-shadow: 0 0 0 1px #0000002e; }
 body:not(.tv) header.top.screen-top:not(.phone-top):not(.remote-top) .top-actions { gap: 6px; }
 body:not(.tv) header.top.screen-top:not(.phone-top):not(.remote-top) .top-actions .small { font-size: 14px; padding: 12px 10px; }
+/* v11.3: what uses the storage (admin page) */
+.store-meter { display: flex; }
+.store-meter > div { flex: none; height: 100%; }
+.store-up { background: #2a9d8f; }
+.store-copy { background: #8b5cf6; }
+.store-rest { background: #9aa3b2; }
+.store-legend { display: flex; flex-wrap: wrap; gap: 6px 22px; margin: 10px 0; }
+.store-legend > span { display: inline-flex; align-items: center; gap: 6px; }
+.store-legend i { width: 13px; height: 13px; border-radius: 50%; flex: none; }
+.start-head p.muted { color: #ffffffb3; }

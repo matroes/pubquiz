@@ -46,7 +46,8 @@
         ".read": "auth != null && auth.uid === $uid && auth.provider !== 'anonymous'",
         "$id": {
           ".write": "(auth != null && auth.uid === $uid && auth.provider !== 'anonymous' && !root.child('blocked/' + auth.uid).exists() && (!newData.exists() || root.child('uploads/' + $uid + '/allowed').val() === true || root.child('admins/' + auth.uid).exists())) || (auth != null && auth.provider !== 'anonymous' && (!newData.exists() && !newData.parent().parent().parent().child('imageRefs/' + $uid + '/' + $id).exists()))",
-          ".validate": "newData.child('size').isNumber() && newData.child('size').val() <= 1600000"
+          ".validate": "newData.child('size').isNumber() && newData.child('size').val() <= 1600000",
+          "smallSize": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 400000" }
         }
       }
     },
@@ -55,7 +56,10 @@
         "$id": {
           ".read": "auth != null",
           ".write": "(auth != null && auth.uid === $uid && auth.provider !== 'anonymous' && !root.child('blocked/' + auth.uid).exists() && (!newData.exists() || root.child('uploads/' + $uid + '/allowed').val() === true || root.child('admins/' + auth.uid).exists())) || (auth != null && auth.provider !== 'anonymous' && (!newData.exists() && !newData.parent().parent().parent().child('imageRefs/' + $uid + '/' + $id).exists()))",
-          ".validate": "newData.child('data').isString() && newData.child('data').val().beginsWith('data:image/') && newData.child('data').val().length <= 1600000 && newData.child('data').val().length === newData.parent().parent().parent().child('imagesMeta/' + $uid + '/' + $id + '/size').val()"
+          ".validate": "newData.child('data').isString() && newData.child('data').val().beginsWith('data:image/') && newData.child('data').val().length <= 1600000 && newData.child('data').val().length === newData.parent().parent().parent().child('imagesMeta/' + $uid + '/' + $id + '/size').val()",
+          "small": {
+            ".validate": "newData.isString() && newData.val().beginsWith('data:image/') && newData.val().length <= 400000 && newData.val().length === newData.parent().parent().parent().parent().child('imagesMeta/' + $uid + '/' + $id + '/smallSize').val()"
+          }
         }
       }
     },

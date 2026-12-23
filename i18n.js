@@ -1,4 +1,4 @@
-import { flag } from './ui.js?v=20261223e';
+import { flag } from './ui.js?v=20261223f';
 // Language of the quizmaster and admin pages (NL or EN).
 // The pages are written in Dutch; in English mode every Dutch text on screen is swapped for its English
 // version as soon as it appears. User content (quiz texts, names) is marked with data-notr and left alone.
@@ -318,7 +318,7 @@ const EN = {
   "QR-code om mee te doen": "QR code to join",
   "Klik in deze app op \"📋 Kopieer opdracht\" (bij ✨ Vragen laten voorstellen) of \"📋 Kopieer vertaalopdracht\" (bij 🌍 Andere talen).": "Click \"📋 Copy request\" in this app (under ✨ Suggest questions) or \"📋 Copy translation request\" (under 🌍 Other languages).",
   "Tik in deze app op \"📋 Kopieer opdracht\" (bij ✨ Vragen laten voorstellen) of \"📋 Kopieer vertaalopdracht\" (bij 🌍 Andere talen).": "Tap \"📋 Copy request\" in this app (under ✨ Suggest questions) or \"📋 Copy translation request\" (under 🌍 Other languages).",
-  "Elke telefoon en het scherm van de quizmaster laden een geüploade afbeelding één keer. Schatting = afbeeldingen van de quiz × (spelers + 1). Bij een spel dat nog loopt of zonder bekend aantal spelers reken ik met 10. Afbeeldingen via een link tellen niet mee, en de rest van een quiz is klein. Het echte getal zie je in de ": "Every phone and the quizmaster's screen load an uploaded image once. Estimate = the quiz's images × (players + 1). For a game still running or without a known number of players, 10 is used. Images via a link don't count, and the rest of a quiz is small. You see the real number in the ",
+  "Het scherm van de quizmaster laadt de grote afbeelding, elke telefoon de kleine kopie. Schatting = grote afbeeldingen + kleine kopieën × spelers. Staan de afbeeldingen nog op het apparaat van de quizmaster, dan is het echt minder. Bij een spel dat nog loopt of zonder bekend aantal spelers reken ik met 10. Afbeeldingen via een link tellen niet mee, en de rest van een quiz is klein. Het echte getal zie je in de ": "The quizmaster's screen loads the big image, every phone the small copy. Estimate = big images + small copies × players. If the images are still on the quizmaster's device, it is really less. For a game still running or without a known number of players, 10 is used. Images via a link don't count, and the rest of a quiz is small. You see the real number in the ",
   "🔑 Inlogs": "🔑 Logins",
   "Inlogs": "Logins",
   "📚 Oude inlogs en spellen": "📚 Old logins and games",
@@ -420,7 +420,8 @@ const EN = {
   "Hoge kwaliteit (scherper, kost meer ruimte)": "High quality (sharper, uses more space)",
   "Deze quiz heeft": "This quiz has",
   "geüploade afbeelding(en)": "uploaded image(s)",
-  "Elke telefoon laadt ze één keer. Met 10 spelers is dat ongeveer": "Every phone loads them once. With 10 players that is about",
+  "Telefoons laden een kleine kopie. Met 10 spelers is dat samen ongeveer": "Phones load a small copy. With 10 players that is about",
+  "Uploads van quizmasters": "Uploads by quizmasters", "Kopie op telefoonformaat": "Phone-size copy", "Quizzen en de rest": "Quizzes and the rest",
   "van de 360 MB die per dag gratis gedownload mag worden.": "of the 360 MB that can be downloaded for free per day.",
   "Dat is veel: speel deze quiz liever niet meerdere keren op één dag, of gebruik normale kwaliteit of links.": "That's a lot: better not play this quiz several times in one day, or use normal quality or links.",
   "📨 Aanvragen": "📨 Requests",

@@ -1,15 +1,15 @@
 import {
   configured, auth, r, get, set, update, remove, onAuthStateChanged, loginWithGoogle, signOut,
-} from './fb.js?v=20261223e';
-import { list, cleanQuiz, answerLabel, difficulty, roundName } from './logic.js?v=20261223e';
-import { h, mount, toast, notConfigured } from './ui.js?v=20261223e';
-import { tr, startAutoTranslate, langSwitch } from './i18n.js?v=20261223e';
-import { setupIdle } from './idle.js?v=20261223e';
-import { aaButton } from './a11y.js?v=20261223e';
-import { setupUpdate, quietFor } from './update.js?v=20261223e';
-import { TYPE_ICON, TYPE_NAME } from './device.js?v=20261223e';
-import { firebaseConfig } from './config.js?v=20261223e';
-import { usedBytes, DEFAULT_LIMIT, DAY_DOWNLOAD, MB, AVG, quizImages, refKey, quizzesUsage } from './images.js?v=20261223e';
+} from './fb.js?v=20261223f';
+import { list, cleanQuiz, answerLabel, difficulty, roundName } from './logic.js?v=20261223f';
+import { h, mount, toast, notConfigured } from './ui.js?v=20261223f';
+import { tr, startAutoTranslate, langSwitch } from './i18n.js?v=20261223f';
+import { setupIdle } from './idle.js?v=20261223f';
+import { aaButton } from './a11y.js?v=20261223f';
+import { setupUpdate, quietFor } from './update.js?v=20261223f';
+import { TYPE_ICON, TYPE_NAME } from './device.js?v=20261223f';
+import { firebaseConfig } from './config.js?v=20261223f';
+import { usedBytes, usedSmall, DEFAULT_LIMIT, DAY_DOWNLOAD, MB, AVG, quizImages, refKey, quizzesUsage } from './images.js?v=20261223f';
 
 startAutoTranslate();
 setupIdle({ text: () => tr('💤 Verbinding gepauzeerd na 10 minuten zonder activiteit. Klik hier om verder te gaan.') });
@@ -127,14 +127,20 @@ function timeline(uid) {
 
 // ---------- render ----------
 function render() {
-  const used = bytes(data) + imageBytesTotal();
+  const parts = [
+    ['up', 'Uploads van quizmasters', imageBytesTotal()],
+    ['copy', 'Kopie op telefoonformaat', Object.values(data.imagesMeta || {}).reduce((n, m) => n + usedSmall(m), 0)],
+    ['rest', 'Quizzen en de rest', bytes(data)],
+  ];
+  const used = parts.reduce((n, p) => n + p[2], 0);
   const pct = Math.min(100, used / LIMIT * 100);
   const meter = h('div', { class: 'card' },
     h('div', { class: 'row between' },
       h('h2', {}, '💾 Opslag'),
       h('button', { class: 'ghost small', onclick: load }, '🔄 Vernieuwen')),
-    h('div', { class: 'meter' }, h('div', { class: 'meter-fill' + (pct > 80 ? ' high' : ''), style: `width:${Math.max(pct, 0.5)}%` })),
-    h('p', {}, `${fmtBytes(used)} ${tr('gebruikt van')} 1 GB · ${fmtBytes(Math.max(0, LIMIT - used))} ${tr('vrij')} (${pct < 0.01 ? '< 0,01' : pct.toFixed(2)}%)`),
+    h('div', { class: 'meter store-meter' }, parts.map(([k, , n]) => (n ? h('div', { class: 'store-' + k, style: `width:${Math.max(n / LIMIT * 100, 0.3)}%` }) : null))),
+    h('p', { class: pct > 80 ? 'warn-inline' : '' }, `${fmtBytes(used)} ${tr('gebruikt van')} 1 GB · ${fmtBytes(Math.max(0, LIMIT - used))} ${tr('vrij')} (${pct < 0.01 ? '< 0,01' : pct.toFixed(2)}%)`),
+    h('div', { class: 'store-legend' }, parts.map(([k, label, n]) => h('span', {}, h('i', { class: 'store-' + k }), h('span', {}, label), ' ', h('strong', { 'data-notr': '' }, fmtBytes(n))))),
     h('p', { class: 'muted' }, 'Dit is een schatting. Het precieze getal zie je in de ',
       h('a', { href: CONSOLE + '/usage', target: '_blank', rel: 'noopener' }, 'Firebase-console onder Gebruik'), '.'),
     h('div', { class: 'row muted small-stats' },
@@ -413,7 +419,8 @@ const today = () => new Date().toDateString();
 function gameDownload(g) {
   const live = g.code && data.games?.[g.code]?.players ? Object.keys(data.games[g.code].players).length : 0;
   const players = g.players ?? live ?? 0;
-  return { players, bytes: (Number(g.imageBytes) || 0) * ((players || 10) + 1), guessed: !g.players && !live };
+  const big = Number(g.imageBytes) || 0;
+  return { players, bytes: big + (Number(g.imageSmall) || big) * (players || 10), guessed: !g.players && !live };
 }
 
 function renderImages() {
@@ -466,7 +473,7 @@ function renderImages() {
     h('h2', {}, '📶 Downloads door afbeeldingen'),
     h('p', {}, `Vandaag (schatting): ${mbText(todayBytes)} van 360 MB per dag`),
     h('div', { class: 'meter' }, h('div', { class: 'meter-fill' + (pct > 70 ? ' high' : ''), style: `width:${Math.max(pct, 0.5)}%` })),
-    h('p', { class: 'muted' }, 'Elke telefoon en het scherm van de quizmaster laden een geüploade afbeelding één keer. Schatting = afbeeldingen van de quiz × (spelers + 1). Bij een spel dat nog loopt of zonder bekend aantal spelers reken ik met 10. Afbeeldingen via een link tellen niet mee, en de rest van een quiz is klein. Het echte getal zie je in de ',
+    h('p', { class: 'muted' }, 'Het scherm van de quizmaster laadt de grote afbeelding, elke telefoon de kleine kopie. Schatting = grote afbeeldingen + kleine kopieën × spelers. Staan de afbeeldingen nog op het apparaat van de quizmaster, dan is het echt minder. Bij een spel dat nog loopt of zonder bekend aantal spelers reken ik met 10. Afbeeldingen via een link tellen niet mee, en de rest van een quiz is klein. Het echte getal zie je in de ',
       h('a', { href: CONSOLE + '/usage', target: '_blank', rel: 'noopener' }, 'Firebase-console onder Gebruik'), '.'),
     withImgs.length ? h('table', { class: 'dl-table', 'data-notr': '' },
       h('tr', {}, ['Datum', 'Quiz', 'Quizmaster', 'Afbeeldingen', 'Spelers', 'Download'].map(x => h('th', {}, tr(x)))),

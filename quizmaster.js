@@ -1,30 +1,30 @@
 import {
   configured, auth, r, get, set, update, remove, onValue, onAuthStateChanged, loginWithGoogle, signOut, signInAnonymously, serverTimestamp, serverNow,
-} from './fb.js?v=20261223e';
+} from './fb.js?v=20261223f';
 import {
   DIFFICULTIES, TYPES, SCORE_WHEN, SCORE_WHO, difficulty, newQuestion, changeType, list, cleanQuiz,
   validateQuiz, publicQuestion, answerLabel, answerKey, questionPoints, totals, ranking, parseImport, makePrompt, openAccepted, normAnswer,
   LANGUAGES, langName, translationStatus, TIMER_MODES, questionSeconds, isExact, roundName, AUTO_NEXT_SECONDS, revealData, buildReview, roundMax, roundSpread, validTr, makeTranslatePrompt, translationItems, applyTranslations, ui, formatNumber,
   quizMinutes, roundMinutes, fmtMinutes, makeCheckPrompt, applyCheck,
   tieGroups, applyTiebreak, localQuestion, questionProblems,
-} from './logic.js?v=20261223e';
-import { openPreview } from './preview.js?v=20261223e';
-import { h, mount, toast, notConfigured, podium, podiumAnnounce, confetti, lanternUid, revealOrder, scoreboard, diffBadge, countdown, startTicker, reviewList, shareButton } from './ui.js?v=20261223e';
-import { THEMES, CUSTOM, resolveTheme, applyTheme, themeLabel } from './themes.js?v=20261223e';
-import { play, preview, SOUND_NAMES, setSound, soundOn } from './sounds.js?v=20261223e';
-import { startMusic, stopMusic, musicBlocked } from './music.js?v=20261223e';
-import { setupIdle } from './idle.js?v=20261223e';
-import { deviceInfo, deviceKind } from './device.js?v=20261223e';
+} from './logic.js?v=20261223f';
+import { openPreview } from './preview.js?v=20261223f';
+import { h, mount, toast, notConfigured, podium, podiumAnnounce, confetti, lanternUid, revealOrder, scoreboard, diffBadge, countdown, startTicker, reviewList, shareButton } from './ui.js?v=20261223f';
+import { THEMES, CUSTOM, resolveTheme, applyTheme, themeLabel } from './themes.js?v=20261223f';
+import { play, preview, SOUND_NAMES, setSound, soundOn } from './sounds.js?v=20261223f';
+import { startMusic, stopMusic, musicBlocked } from './music.js?v=20261223f';
+import { setupIdle } from './idle.js?v=20261223f';
+import { deviceInfo, deviceKind } from './device.js?v=20261223f';
 import {
-  MB, imageBox, compress, readImage, saveUpload, deleteImages, orphanImages, quizzesUsage, addRefs, dropRefs, syncRefs, usedBytes, quizImages, quizImageBytes, fmtBytes, DEFAULT_LIMIT, AVG, DAY_DOWNLOAD,
-} from './images.js?v=20261223e';
-import qrcode from './qrcode.js?v=20261223e';
-import { tr, portalLang, startAutoTranslate, langSwitch } from './i18n.js?v=20261223e';
-import { aaButton } from './a11y.js?v=20261223e';
-import { installSlot } from './pwa.js?v=20261223e';
-import { resultImage, inviteImage, shareCanvas, saveCanvas, downloadBlob } from './share-img.js?v=20261223e';
-import { setupConn, redrawConn } from './conn.js?v=20261223e';
-import { setupUpdate, maybeUpdate, quietFor } from './update.js?v=20261223e';
+  MB, imageBox, compress, readImage, saveUpload, deleteImages, orphanImages, quizzesUsage, addRefs, dropRefs, syncRefs, usedBytes, usedSmall, keepImages, addSmallCopies, smallBytes, quizImages, quizImageBytes, fmtBytes, DEFAULT_LIMIT, AVG, DAY_DOWNLOAD,
+} from './images.js?v=20261223f';
+import qrcode from './qrcode.js?v=20261223f';
+import { tr, portalLang, startAutoTranslate, langSwitch } from './i18n.js?v=20261223f';
+import { aaButton } from './a11y.js?v=20261223f';
+import { installSlot } from './pwa.js?v=20261223f';
+import { resultImage, inviteImage, shareCanvas, saveCanvas, downloadBlob } from './share-img.js?v=20261223f';
+import { setupConn, redrawConn } from './conn.js?v=20261223f';
+import { setupUpdate, maybeUpdate, quietFor } from './update.js?v=20261223f';
 
 startAutoTranslate();
 // A running quiz always stays connected (timers and test players run here). Otherwise: disconnect after 10 idle minutes.
@@ -339,9 +339,11 @@ function watchUploads(uid) {
   watch(`users/${uid}/favorites`, v => { favorites = v || {}; });
   watch(`users/${uid}/playSettings`, v => { playSettings = v || {}; });
   // The owner has no limit, but sees how much of the 1 GB database all images together use.
-  if (isAdmin) watch('imagesMeta', v => { allImagesBytes = Object.values(v || {}).reduce((n, m) => n + usedBytes(m), 0); });
+  if (isAdmin) watch('imagesMeta', v => { allImagesBytes = Object.values(v || {}).reduce((n, m) => n + usedBytes(m) + usedSmall(m), 0); });
 }
 let allImagesBytes = 0;
+const smallCopies = quiz => { if (uploadAllowed()) addSmallCopies(user.uid, quizImages(quiz), myImages); };
+keepImages();
 let favorites = {}; // { quizId: true }
 let savedImgs = null; // the quiz as last saved, to see which images were added or removed
 let myRefs = {}; // which quizzes (of anyone) use my images
@@ -812,6 +814,7 @@ function showEditor(id) {
   edit = cleanQuiz(quizzes[id] || {});
   edit.autoTitle = quizzes[id]?.autoTitle || dateTitle(quizzes[id]?.created);
   savedImgs = JSON.parse(JSON.stringify(edit));
+  smallCopies(edit);
   if (quizzes[id] && quizzes[id].shareCode) edit.shareCode = quizzes[id].shareCode;
   if (!edit.rounds.length) edit.rounds.push({ title: '', questions: [] });
   // A round without its own name is simply "Ronde N" (N follows its place), so a default name is stored empty.
@@ -1584,6 +1587,7 @@ function showStart(id, tab = 'play') {
   currentView = 'start';
   const quiz = cleanQuiz(quizzes[id] || {});
   const problems = validateQuiz(quiz);
+  smallCopies(quiz);
   applyTheme(resolveTheme(quiz.theme));
   const saved = playSettings[id] || {};
   const settings = { ...DEFAULT_SETTINGS, ...saved, timer: { ...DEFAULT_SETTINGS.timer, ...(saved.timer || {}) } };
@@ -1701,15 +1705,15 @@ function showStart(id, tab = 'play') {
   draw();
 }
 
-// Uploaded images are downloaded once by every phone and by the quizmaster's screen.
+// Every phone downloads the small copy of an uploaded image, the quizmaster's screen the big one.
 function imageEstimate(quiz) {
   const imgs = quizImages(quiz);
   if (!imgs.length) return null;
   const bytes = quizImageBytes(quiz);
-  const per10 = bytes * 11;
+  const per10 = bytes + 10 * smallBytes(imgs, user.uid, myImages);
   const heavy = per10 > DAY_DOWNLOAD * 0.25;
   return h('p', { class: heavy ? 'warn-inline' : 'muted', 'data-notr': '' },
-    `🖼️ ${tr('Deze quiz heeft')} ${imgs.length} ${tr('geüploade afbeelding(en)')} (${fmtBytes(bytes)}). ${tr('Elke telefoon laadt ze één keer. Met 10 spelers is dat ongeveer')} ${fmtBytes(per10)} ${tr('van de 360 MB die per dag gratis gedownload mag worden.')}`,
+    `🖼️ ${tr('Deze quiz heeft')} ${imgs.length} ${tr('geüploade afbeelding(en)')} (${fmtBytes(bytes)}). ${tr('Telefoons laden een kleine kopie. Met 10 spelers is dat samen ongeveer')} ${fmtBytes(per10)} ${tr('van de 360 MB die per dag gratis gedownload mag worden.')}`,
     heavy ? ' ' + tr('Dat is veel: speel deze quiz liever niet meerdere keren op één dag, of gebruik normale kwaliteit of links.') : '');
 }
 
@@ -1734,7 +1738,7 @@ async function startGame(quiz, settings, quizId = '', test = 0) {
   await set(r(`hosts/${user.uid}/games/${code}`), playQuiz);
   const logId = test ? '' : Date.now().toString(36) + code;
   if (!test) try {
-    await set(r(`gamelog/${logId}`), { host: user.uid, hostName: user.displayName || '', quizId, title: quiz.title, code, started: Date.now(), questions: rounds.reduce((n, rd) => n + rd.questions.length, 0), imageBytes: quizImageBytes({ rounds }) });
+    await set(r(`gamelog/${logId}`), { host: user.uid, hostName: user.displayName || '', quizId, title: quiz.title, code, started: Date.now(), questions: rounds.reduce((n, rd) => n + rd.questions.length, 0), imageBytes: quizImageBytes({ rounds }), imageSmall: smallBytes(quizImages({ rounds }), user.uid, myImages) });
   } catch { /* logging is optional */ }
   await set(r(`games/${code}`), {
     host: user.uid, title: quiz.title, created: Date.now(), active: serverTimestamp(), settings, logId, theme: resolveTheme(quiz.theme), test: test ? true : null,
