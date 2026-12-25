@@ -3,11 +3,11 @@
 // feedbackShots/{uid}/{id}   the screenshot, apart, so the admin page only downloads it when it is shown
 // feedbackCount/{uid}        how many messages today; the database rules allow 5 a day
 // feedbackReplies/{uid}/{id} the answer of the owner to a quizmaster; gone 7 days after it was read
-import { r, get, update, remove, serverNow } from './fb.js?v=20261223g';
-import { h, toast } from './ui.js?v=20261223g';
-import { compressShot, fmtBytes } from './images.js?v=20261223g';
-import { deviceInfo } from './device.js?v=20261223g';
-import { APP_VERSION } from './update.js?v=20261223g';
+import { r, get, update, remove, serverNow } from './fb.js?v=20261225a';
+import { h, toast } from './ui.js?v=20261225a';
+import { compressShot, fmtBytes } from './images.js?v=20261225a';
+import { deviceInfo } from './device.js?v=20261225a';
+import { APP_VERSION } from './update.js?v=20261225a';
 
 const DAY = 24 * 60 * 60 * 1000;
 export const MAX_TEXT = 500;

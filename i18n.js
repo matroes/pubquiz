@@ -1,4 +1,4 @@
-import { flag } from './ui.js?v=20261223g';
+import { flag } from './ui.js?v=20261225a';
 // Language of the quizmaster and admin pages (NL or EN).
 // The pages are written in Dutch; in English mode every Dutch text on screen is swapped for its English
 // version as soon as it appears. User content (quiz texts, names) is marked with data-notr and left alone.
@@ -112,7 +112,9 @@ const EN = {
   'Je account is geblokkeerd door de beheerder.': 'Your account has been blocked by the administrator.',
   '📺 Op de tv': '📺 On the TV', ' Bij schattingsvragen op de tv laten zien wie het dichtst bij zat': ' For estimate questions, show on the TV who was closest',
   // v2: themes, sounds, podium
-  '🎨 Thema': '🎨 Theme', 'Het thema kleurt de tv en de telefoons van de spelers. Je ziet het hier meteen.': "The theme colours the TV and the players' phones. You can see it here right away.",
+  '🎨 Thema': '🎨 Theme', 'Het thema geeft de tv en de telefoons van de spelers kleur en een eigen bewegend decor. In een ronde kun je een ander decor kiezen.': "The theme gives the TV and the players' phones their colours and a moving scene of their own. You can choose another scene for a single round.",
+  '🎨 Decor: ': '🎨 Scene: ', 'Decor': 'Scene', 'zelfde als de quiz': 'same as the quiz', 'Zelfde als de quiz': 'Same as the quiz',
+  'Alleen deze ronde krijgt dit decor en deze kleuren. De wachtkamer en het podium houden altijd het thema van de quiz.': 'Only this round gets this scene and these colours. The waiting room and the podium always keep the theme of the quiz.',
   'Achtergrond ': 'Background ', 'Knoppen ': 'Buttons ', 'Emoji ': 'Emoji ', 'Tip: in Windows open je emoji met de Windows-toets + punt (.).': 'Tip: on Windows, open emoji with the Windows key + period (.).',
   ' 🔊 Geluiden (via de laptop of tv; tijdens de quiz zet je ze aan of uit met 🔊)': ' 🔊 Sounds (through the laptop or TV; during the quiz, turn them on or off with 🔊)',
   '🥁 Onthullen': '🥁 Reveal', 'Volgende ▶': 'Next ▶', '⏩ Alles tonen': '⏩ Show all', 'Geluid aan/uit': 'Sound on/off',
@@ -833,7 +835,7 @@ const PATTERNS = [
   [/^Vandaag \(schatting\): (.*) van 360 MB per dag$/, 'Today (estimate): $1 of 360 MB per day'],
   [/^Standaard limiet: (.*) per persoon, voor al zijn of haar quizzen samen\. Een afbeelding is gemiddeld ongeveer (\d+) KB \(normaal\) of (\d+) KB \(hoog\)\.$/, 'Default limit: $1 per person, for all their quizzes together. An image is on average about $2 KB (normal) or $3 KB (high).'],
   [/^Ronde (\d+) van (\d+)$/, 'Round $1 of $2'],
-  [/^(\d+) vragen · maximaal (\S+) punten$/, '$1 questions · up to $2 points'],
+  [/^❓ (\d+) vragen$/, '❓ $1 questions'], [/^⭐ max\. (\S+) punten$/, '⭐ max. $1 points'],
   [/^⚠️ Je rondes verschillen veel in punten \(van (\d+) tot (\d+)\)\. Speel je met een joker, dan is een grote ronde veel meer waard\.$/, '⚠️ Your rounds differ a lot in points (from $1 to $2). If you play with a joker, a big round is worth much more.'],
   [/^⚠️ Je rondes verschillen veel in punten \(van (\d+) tot (\d+)\)\. Met een joker is een grote ronde dan veel meer waard\. Spelers zien op het rondescherm hoeveel punten er te verdienen zijn\.$/, '⚠️ Your rounds differ a lot in points (from $1 to $2). With a joker, a big round is worth much more. Players see on the round screen how many points can be earned.'],
   [/^🎨 Thema: (.*)\. Kies een ander thema in de editor\.$/s, '🎨 Theme: $1. Choose another theme in the editor.'],

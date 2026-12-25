@@ -441,3 +441,11 @@ Op de telefoon kies je tussen **Alleen mijn telefoon** en **Met een groot scherm
 - **💾 Opslag**: alle afbeeldingen in quizzen, schermafbeeldingen, downloads en opruimen. Hebben afbeeldingen nog geen kleine kopie, dan maak je die met **📱 Kopieën nu maken**. Lukt dat niet, dan zie je de foutmelding.
 
 **Antwoorden.** Een quizmaster kun je één keer per bericht antwoorden. Die ziet dan een gele balk boven Mijn quizzen. Het antwoord is gelezen zodra het venster opengaat en verdwijnt 7 dagen later vanzelf. Spelers krijgen geen antwoord.
+
+## Decors bij elk thema (versie 11.5)
+
+**Bewegend decor.** Elk thema heeft nu een eigen getekend decor: vallende sneeuw bij Kerst, vliegende vleermuizen bij Halloween, een draaiende roulette bij Casino, enzovoort. Je ziet het over het hele scherm in de wachtkamer, op het rondescherm, aan het einde van een ronde, in de pauze en bij het podium, op de tv en op de telefoons. Tijdens de vragen staat hetzelfde decor stil en donker achter de witte vraagkaart. Bij **Eigen thema** maakt de app zelf een decor met jouw kleuren en jouw emoji.
+
+**Een ander decor voor één ronde.** Open in de editor een ronde en klik onder de naam op **🎨 Decor: zelfde als de quiz**. Kies een plaatje; het menu klapt vanzelf weer dicht. Alleen die ronde krijgt dat decor, die kleuren en het geluid van dat thema. De wachtkamer en het podium houden altijd het thema van de quiz. Is de ronde ingeklapt, dan zie je een klein plaatje voor de naam.
+
+**Rustig beeld.** Staat op een apparaat "minder beweging" aan, dan staat het decor stil. Bij **Aa > Hoog contrast** is de achtergrond effen. Het decor wordt op het apparaat zelf getekend en kost dus geen download van je database.

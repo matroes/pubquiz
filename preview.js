@@ -1,9 +1,11 @@
 // v6: preview mode. Walk through a quiz as the tv and a player's phone show it, without starting a game.
 // Nothing is saved or logged: answers on the phone only live in this window.
-import { h } from './ui.js?v=20261223g';
-import { list, difficulty, publicQuestion, localQuestion, revealData, answerLabel, ui, langName, roundName, roundMax, normAnswer, openAccepted, formatNumber } from './logic.js?v=20261223g';
-import { imageBox } from './images.js?v=20261223g';
-import { tr } from './i18n.js?v=20261223g';
+import { h } from './ui.js?v=20261225a';
+import { list, difficulty, publicQuestion, localQuestion, revealData, answerLabel, ui, langName, roundName, roundMax, normAnswer, openAccepted, formatNumber } from './logic.js?v=20261225a';
+import { imageBox } from './images.js?v=20261225a';
+import { tr } from './i18n.js?v=20261225a';
+import { resolveTheme } from './themes.js?v=20261225a';
+import { decorLayer, titleSize } from './decor.js?v=20261225a';
 
 function parseNum(raw) {
   let x = String(raw || '').trim().replace(/[^0-9.,-]/g, '');
@@ -59,10 +61,11 @@ export function openPreview(quiz, start = { r: 0, q: null }) {
   function tvPane(st) {
     const rd = rounds[st.r];
     if (st.kind === 'round') {
-      return h('div', { class: 'card center stage round-intro' },
-        h('div', { class: 'muted' }, `Ronde ${usedRounds.indexOf(st.r) + 1} van ${usedRounds.length}`),
-        h('h2', { class: 'round-title', 'data-notr': '' }, roundName(rd.title) || tr(`Ronde ${usedRounds.indexOf(st.r) + 1}`)),
-        h('p', { class: 'round-meta' }, `${list(rd.questions).length} vragen · maximaal ${roundMax(rd)} punten`));
+      const title = roundName(rd.title) || tr(`Ronde ${usedRounds.indexOf(st.r) + 1}`);
+      return h('div', { class: 'card center stage scene round-intro' },
+        h('div', { class: 'round-no' }, `Ronde ${usedRounds.indexOf(st.r) + 1} van ${usedRounds.length}`),
+        h('h2', { class: 'round-title' + titleSize(title), 'data-notr': '' }, title),
+        h('div', { class: 'round-pills' }, h('span', {}, `❓ ${list(rd.questions).length} vragen`), h('span', {}, `⭐ max. ${roundMax(rd)} punten`)));
     }
     const q = list(rd.questions)[st.q];
     const reveal = st.kind === 'a';
@@ -95,11 +98,12 @@ export function openPreview(quiz, start = { r: 0, q: null }) {
     const rd = rounds[st.r];
     const s = rd.tr && rd.tr[lang] && rd.tr[lang].src === rd.title ? rd.tr[lang].title : rd.title;
     if (st.kind === 'round') {
-      return h('div', { class: 'card center round-intro' },
-        h('div', { class: 'muted' }, `${t.round} ${usedRounds.indexOf(st.r) + 1}/${usedRounds.length}`),
-        h('h2', { class: 'round-title' }, roundName(s) || `${t.round} ${usedRounds.indexOf(st.r) + 1}`),
-        h('p', { class: 'round-meta' }, `${list(rd.questions).length} ${t.questions} · ${t.maxPts.replace('{n}', roundMax(rd))}`),
-        h('p', { class: 'muted' }, t.waitRound));
+      const title = roundName(s) || `${t.round} ${usedRounds.indexOf(st.r) + 1}`;
+      return h('div', { class: 'card center scene round-intro' },
+        h('div', { class: 'round-no' }, t.roundOf.replace('{a}', usedRounds.indexOf(st.r) + 1).replace('{b}', usedRounds.length)),
+        h('h2', { class: 'round-title' + titleSize(title) }, title),
+        h('div', { class: 'round-pills' }, h('span', {}, `❓ ${list(rd.questions).length} ${t.questions}`), h('span', {}, `⭐ ${t.maxPts.replace('{n}', roundMax(rd))}`)),
+        h('p', { class: 'scene-wait' }, t.waitRound));
     }
     const full = list(rd.questions)[st.q];
     const q = localQuestion(publicQuestion(full), lang);
@@ -157,6 +161,12 @@ export function openPreview(quiz, start = { r: 0, q: null }) {
   const dlg = h('div', { class: 'modal preview-modal' });
   function render() {
     const st = steps[idx];
+    // The decor of this round (or of the quiz), just like during a real quiz.
+    const own = rounds[st.r].theme;
+    const theme = resolveTheme(own && own.key ? own : quiz.theme);
+    const mode = st.kind === 'round' ? 'full' : 'dim';
+    const vars = `--bg: ${theme.bg}; --bg2: ${theme.bg2}; --accent: ${theme.accent}; --accent-ink: ${theme.accentInk}`;
+    const paneCls = `has-decor${mode === 'full' ? ' decor-full' : ''}`;
     const label = st.kind === 'round' ? 'Rondescherm' : st.kind === 'q' ? 'Vraag' : 'Antwoord';
     dlg.replaceChildren(h('div', { class: 'preview' },
       h('div', { class: 'pv-bar' },
@@ -167,12 +177,12 @@ export function openPreview(quiz, start = { r: 0, q: null }) {
         h('button', { class: 'ghost small pv-close', onclick: close }, '✕ Sluiten')),
       h('p', { class: 'muted pv-note' }, 'Alleen om te bekijken: er wordt niets opgeslagen en er start geen spel. Antwoord gerust op de telefoon om te zien wat spelers zien.'),
       h('div', { class: 'pv-panes' },
-        h('div', { class: 'pv-tv' }, h('div', { class: 'pv-label' }, '📺 Tv'),
+        h('div', {}, h('div', { class: 'pv-label' }, '📺 Tv'), h('div', { class: `pv-tv ${paneCls}`, style: vars }, decorLayer(theme, mode),
           // The same header as during a real quiz: logo and name small in the corner.
           h('div', { class: 'pv-head', 'data-notr': '' }, h('img', { src: 'icons/logo-128.png', width: 26, height: 26, alt: '' }), h('span', {}, 'Mr Pubquiz')),
-          tvPane(st)),
+          tvPane(st))),
         h('div', { class: 'pv-phone-wrap' }, h('div', { class: 'pv-label' }, `📱 Telefoon van een speler`),
-          h('div', { class: 'pv-phone', 'data-notr': '' },
+          h('div', { class: `pv-phone ${paneCls}`, style: vars, 'data-notr': '' }, decorLayer(theme, mode),
             h('div', { class: 'pv-head' }, h('img', { src: 'icons/logo-128.png', width: 22, height: 22, alt: '' }), h('span', {}, quiz.title || 'Mr Pubquiz')),
             phonePane(st)))),
       h('div', { class: 'pv-nav' },

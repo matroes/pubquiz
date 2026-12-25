@@ -1,31 +1,32 @@
 import {
   configured, auth, r, get, set, update, remove, onValue, onAuthStateChanged, loginWithGoogle, signOut, signInAnonymously, serverTimestamp, serverNow,
-} from './fb.js?v=20261223g';
+} from './fb.js?v=20261225a';
 import {
   DIFFICULTIES, TYPES, SCORE_WHEN, SCORE_WHO, difficulty, newQuestion, changeType, list, cleanQuiz,
   validateQuiz, publicQuestion, answerLabel, answerKey, questionPoints, totals, ranking, parseImport, makePrompt, openAccepted, normAnswer,
   LANGUAGES, langName, translationStatus, TIMER_MODES, questionSeconds, isExact, roundName, AUTO_NEXT_SECONDS, revealData, buildReview, roundMax, roundSpread, validTr, makeTranslatePrompt, translationItems, applyTranslations, ui, formatNumber,
   quizMinutes, roundMinutes, fmtMinutes, makeCheckPrompt, applyCheck,
   tieGroups, applyTiebreak, localQuestion, questionProblems,
-} from './logic.js?v=20261223g';
-import { openPreview } from './preview.js?v=20261223g';
-import { h, mount, toast, notConfigured, podium, podiumAnnounce, confetti, lanternUid, revealOrder, scoreboard, diffBadge, countdown, startTicker, reviewList, shareButton } from './ui.js?v=20261223g';
-import { THEMES, CUSTOM, resolveTheme, applyTheme, themeLabel } from './themes.js?v=20261223g';
-import { play, preview, SOUND_NAMES, setSound, soundOn } from './sounds.js?v=20261223g';
-import { startMusic, stopMusic, musicBlocked } from './music.js?v=20261223g';
-import { setupIdle } from './idle.js?v=20261223g';
-import { deviceInfo, deviceKind } from './device.js?v=20261223g';
+} from './logic.js?v=20261225a';
+import { openPreview } from './preview.js?v=20261225a';
+import { h, mount, toast, notConfigured, podium, podiumAnnounce, confetti, lanternUid, revealOrder, scoreboard, diffBadge, countdown, startTicker, reviewList, shareButton } from './ui.js?v=20261225a';
+import { THEMES, CUSTOM, resolveTheme, applyTheme, syncDecor, themeLabel } from './themes.js?v=20261225a';
+import { decorThumb, gameDecor, enterStyle, titleSize } from './decor.js?v=20261225a';
+import { play, preview, SOUND_NAMES, setSound, soundOn } from './sounds.js?v=20261225a';
+import { startMusic, stopMusic, musicBlocked } from './music.js?v=20261225a';
+import { setupIdle } from './idle.js?v=20261225a';
+import { deviceInfo, deviceKind } from './device.js?v=20261225a';
 import {
   MB, imageBox, compress, readImage, saveUpload, deleteImages, orphanImages, quizzesUsage, addRefs, dropRefs, syncRefs, usedBytes, usedSmall, keepImages, addSmallCopies, smallBytes, quizImages, quizImageBytes, fmtBytes, DEFAULT_LIMIT, AVG, DAY_DOWNLOAD,
-} from './images.js?v=20261223g';
-import qrcode from './qrcode.js?v=20261223g';
-import { tr, portalLang, startAutoTranslate, langSwitch } from './i18n.js?v=20261223g';
-import { aaButton } from './a11y.js?v=20261223g';
-import { installSlot } from './pwa.js?v=20261223g';
-import { resultImage, inviteImage, shareCanvas, saveCanvas, downloadBlob } from './share-img.js?v=20261223g';
-import { setupConn, redrawConn } from './conn.js?v=20261223g';
-import { openFeedback, replyBanner, unreadReplies, tidyReplies } from './feedback.js?v=20261223g';
-import { setupUpdate, maybeUpdate, quietFor } from './update.js?v=20261223g';
+} from './images.js?v=20261225a';
+import qrcode from './qrcode.js?v=20261225a';
+import { tr, portalLang, startAutoTranslate, langSwitch } from './i18n.js?v=20261225a';
+import { aaButton } from './a11y.js?v=20261225a';
+import { installSlot } from './pwa.js?v=20261225a';
+import { resultImage, inviteImage, shareCanvas, saveCanvas, downloadBlob } from './share-img.js?v=20261225a';
+import { setupConn, redrawConn } from './conn.js?v=20261225a';
+import { openFeedback, replyBanner, unreadReplies, tidyReplies } from './feedback.js?v=20261225a';
+import { setupUpdate, maybeUpdate, quietFor } from './update.js?v=20261225a';
 
 startAutoTranslate();
 // A running quiz always stays connected (timers and test players run here). Otherwise: disconnect after 10 idle minutes.
@@ -1064,13 +1065,13 @@ function themeCard() {
   const pick = spec => { edit.theme = spec; applyTheme(resolveTheme(spec)); renderEditor(); scheduleSave(); };
   const custom = cur.key === CUSTOM ? cur : { key: CUSTOM, bg: '#14213d', accent: '#fca311', emoji: '🎉' };
   const setCustom = (k, v) => { const next = { ...custom, [k]: v }; edit.theme = next; applyTheme(resolveTheme(next)); scheduleSave(); };
-  return h('details', { class: 'card ed-opt', open: themeOpen ? true : null, ontoggle: e => { themeOpen = e.target.open; } },
+  return h('details', { class: 'card ed-opt', open: themeOpen ? true : null, ontoggle: e => { if (themeOpen === e.target.open) return; themeOpen = e.target.open; if (themeOpen) renderEditor(); } },
     h('summary', {}, h('strong', {}, '🎨 Thema'), h('span', { class: 'muted', 'data-notr': '' }, ` · ${themeLabel(cur, portalLang)}`)),
-    h('p', { class: 'muted' }, 'Het thema kleurt de tv en de telefoons van de spelers. Je ziet het hier meteen.'),
+    h('p', { class: 'muted' }, 'Het thema geeft de tv en de telefoons van de spelers kleur en een eigen bewegend decor. In een ronde kun je een ander decor kiezen.'),
     h('div', { class: 'theme-grid', 'data-notr': '' }, THEMES.map(t => {
       const r = resolveTheme({ key: t.key });
-      return h('button', { class: 'theme-swatch' + (cur.key === t.key ? ' active' : ''), style: `background: linear-gradient(135deg, ${r.bg}, ${r.bg2}); --sw-accent: ${r.accent}`,
-        onclick: () => pick({ key: t.key }) }, h('span', { class: 'sw-emoji' }, t.emoji), h('span', { class: 'sw-name' }, portalLang === 'nl' ? t.nl : t.en));
+      return h('button', { class: 'theme-swatch pic' + (cur.key === t.key ? ' active' : ''), style: `--sw-accent: ${r.accent}`,
+        onclick: () => pick({ key: t.key }) }, themeOpen ? decorThumb(r) : null, h('span', { class: 'sw-name' }, portalLang === 'nl' ? t.nl : t.en));
     }),
     h('button', { class: 'theme-swatch custom' + (cur.key === CUSTOM ? ' active' : ''), onclick: () => pick(custom) },
       h('span', { class: 'sw-emoji' }, '🎨'), h('span', { class: 'sw-name' }, portalLang === 'nl' ? 'Eigen thema' : 'Custom theme'))),
@@ -1188,6 +1189,24 @@ function moveTools(kind, ri, qi, len) {
     h('button', { class: 'mini', title: tr('Omlaag'), disabled: i < len - 1 ? null : true, onclick: structural(() => { swap(arr(), i, i + 1); flash = { kind, ri: kind === 'r' ? i + 1 : ri, qi: i + 1 }; }) }, '↓'));
 }
 
+// v11.5: a round can have its own decor. One folded line; choosing a picture folds it shut again.
+let decorOpen = null;
+function decorPicker(round) {
+  const open = decorOpen === round;
+  const cur = round.theme?.key || '';
+  const choose = key => { if (key) round.theme = { key }; else delete round.theme; decorOpen = null; renderEditor(); scheduleSave(); };
+  const option = (key, thumb, name) => h('button', { type: 'button', class: 'decor-opt' + (cur === key ? ' active' : ''), 'aria-pressed': cur === key ? 'true' : 'false', onclick: () => choose(key) },
+    thumb, h('span', { class: 'decor-name' }, cur === key ? '✓ ' : '', name));
+  return h('div', { class: 'decor-pick' },
+    h('button', { type: 'button', class: 'decor-line', 'aria-expanded': open ? 'true' : 'false', onclick: () => { decorOpen = open ? null : round; renderEditor(); } },
+      h('span', { class: 'caret' }, open ? '▾' : '▸'),
+      cur ? decorThumb(resolveTheme(round.theme)) : null,
+      h('span', {}, '🎨 Decor: '), h('span', { class: 'decor-cur' }, cur ? h('span', { 'data-notr': '' }, themeLabel(round.theme, portalLang)) : 'zelfde als de quiz')),
+    open ? [h('div', { class: 'decor-grid' }, option('', decorThumb(resolveTheme(edit.theme)), 'Zelfde als de quiz'),
+      THEMES.map(t => option(t.key, decorThumb(resolveTheme({ key: t.key })), h('span', { 'data-notr': '' }, portalLang === 'nl' ? t.nl : t.en)))),
+    h('p', { class: 'muted small' }, 'Alleen deze ronde krijgt dit decor en deze kleuren. De wachtkamer en het podium houden altijd het thema van de quiz.')] : null);
+}
+
 function roundCard(round, ri) {
   const open = openRds.has(round);
   const toggle = () => { if (open) openRds.delete(round); else openRds.add(round); renderEditor(); };
@@ -1195,6 +1214,7 @@ function roundCard(round, ri) {
     h('div', { class: 'fold-head' }, moveTools('r', ri, null, edit.rounds.length),
       h('button', { type: 'button', class: 'fold-line', 'aria-expanded': open ? 'true' : 'false', onclick: toggle },
         h('span', { class: 'caret' }, open ? '▾' : '▸'),
+        !open && round.theme?.key ? h('span', { class: 'r-decor', title: tr('Decor') + ': ' + themeLabel(round.theme, portalLang) }, decorThumb(resolveTheme(round.theme))) : null,
         h('span', { class: 'r-title' }, h('strong', {}, h('span', {}, `Ronde ${ri + 1}`), h('span', { class: 'r-name', 'data-notr': '' })), ' ', h('span', { class: 'r-meta muted', 'data-notr': '' })),
         h('span', { class: 'r-warn warn-pill', hidden: true, 'data-notr': '' })),
       open ? h('button', { class: 'ghost small', title: tr('Ronde verwijderen'), 'aria-label': tr('Ronde verwijderen'), onclick: () => {
@@ -1203,6 +1223,7 @@ function roundCard(round, ri) {
       } }, '🗑') : null),
     !open ? null : [
       h('input', { class: 'round-title-input', value: round.title, placeholder: tr('Onderwerp van deze ronde (mag leeg)'), 'aria-label': tr('Onderwerp van deze ronde (mag leeg)'), 'data-notr': '', oninput: e => { round.title = e.target.value; scheduleSave(); } }),
+      decorPicker(round),
       round.questions.length ? null : h('p', { class: 'empty-hint' }, 'Deze ronde heeft nog geen vragen. Voeg hieronder zelf een vraag toe, of laat Claude vragen voorstellen.'),
       round.questions.map((q, qi) => questionCard(round, q, qi)),
       h('div', { class: 'row wrap add-row' },
@@ -1763,7 +1784,7 @@ async function startGame(quiz, settings, quizId = '', test = 0) {
     structure: rounds.map(rd => {
       const tr = {};
       Object.entries(rd.tr || {}).forEach(([l, t]) => { if (t && t.title && t.src === rd.title) tr[l] = t.title; });
-      return { title: rd.title || '', count: rd.questions.length, max: roundMax(rd), tr };
+      return { title: rd.title || '', count: rd.questions.length, max: roundMax(rd), tr, theme: rd.theme && rd.theme.key ? resolveTheme(rd.theme) : null };
     }),
     state: { phase: 'lobby', r: 0, q: 0, key: '' },
   });
@@ -2500,7 +2521,7 @@ function gameSounds() {
     else if (st.phase === 'locked') play('timeUp');
     else if (st.phase === 'reveal') play('reveal');
     else if (st.phase === 'roundEnd') play('roundEnd');
-    else if (st.phase === 'roundIntro') play('roundStart', false, game.theme?.key);
+    else if (st.phase === 'roundIntro') play('roundStart', false, gameDecor(game)[0]?.key);
     else if (st.phase === 'final') play('drum');
   } else if (st.phase === 'final' && step !== lastStep && step > 0) {
     const rows = list(game.final);
@@ -3051,7 +3072,9 @@ function renderGame() {
   const st = game.state;
   syncDrift();
   keepScreenOn();
-  applyTheme(game.theme);
+  // The remote control keeps the decor calm in the background; the screens the players see show it in full.
+  const [decorTheme, decorMode] = gameDecor(game);
+  applyTheme(decorTheme, isRemote() || wantsStage() ? 'dim' : decorMode);
   if (!isRemote()) gameSounds();
   if (!screenMode && !isHelper()) { runBots(); processReclaim(); }
   if (!isHelper()) syncTimers();
@@ -3059,9 +3082,10 @@ function renderGame() {
   buzzAllIn();
   startTicker(serverNow);
   if (screenMode) handleFitCommand();
-  if (isRemote()) { document.body.classList.remove('tv'); return renderRemote(); }
+  if (isRemote()) { document.body.classList.remove('tv'); syncDecor(); return renderRemote(); }
   if (wantsStage()) return showStage();
   if (screenMode) document.body.classList.add('tv');
+  syncDecor();
   const s = game.structure || [];
   const endBtn = h('button', { class: 'ghost small stop', onclick: endQuiz }, 'Quiz afsluiten');
   const showPublicBoard = game.scores && game.settings.scoreWho === 'all' && (st.phase === 'roundEnd' || (st.phase === 'reveal' && game.settings.scoreWhen === 'question'));
@@ -3084,7 +3108,7 @@ function renderGame() {
   if (game.pause) {
     const until = game.pause.until;
     const running = until && serverNow() < until;
-    body = h('div', { class: 'card center stage pause-card' },
+    body = h('div', { class: 'card center stage pause-card scene' },
       h('div', { class: 'brand-row', 'data-notr': '' }, h('img', { src: 'icons/logo-128.png', width: 48, height: 48, alt: '' }), h('span', {}, 'Mr Pubquiz')),
       h('div', { class: 'pause-icon' }, '⏸️'),
       h('h2', {}, 'Even pauze'),
@@ -3092,11 +3116,11 @@ function renderGame() {
         h('div', { class: 'pause-clock', 'data-deadline': String(until), 'data-fmt': 'mmss' }, h('span', { class: 'num' }, ''))]
         : h('p', { class: 'muted' }, 'We gaan zo verder.'),
       musicStartBtn(),
-      !isTvLike() ? h('div', { class: 'host-only' }, pauseControls()) : null,
+      !isTvLike() ? h('div', { class: 'host-only scene-box' }, pauseControls()) : null,
       h('button', { class: 'big host-only', 'data-primary': '', onclick: resumeGame }, '▶ Verder'));
   } else if (st.phase === 'lobby') {
     const ps = Object.values(players());
-    body = h('div', { class: 'card center stage' },
+    body = h('div', { class: 'card center stage scene' },
       h('div', { class: 'brand-row', 'data-notr': '' }, h('img', { src: 'icons/logo-128.png', width: 56, height: 56, alt: '' }), h('span', {}, 'Mr Pubquiz')),
       h('h2', {}, game.title),
       h('div', { class: 'join-box' },
@@ -3108,20 +3132,22 @@ function renderGame() {
           h('p', { class: 'url' }, joinUrl().replace(/^https?:\/\//, '').replace(/\?code=.*$/, '').replace(/\/$/, '')),
           h('p', {}, 'en vul deze code in:'),
           h('div', { class: 'code' }, gameCode))),
-      h('h3', {}, `${ps.length} speler(s)`),
-      h('div', { class: 'chips', 'data-notr': '' }, Object.entries(players()).map(([u, p]) => playerChip(u, p))),
-      ps.length ? h('p', { class: 'muted host-only manage-hint' }, '✏️ naam aanpassen · 🔁 verder op een andere telefoon · ✕ verwijderen') : null,
+      h('div', { class: 'scene-players' },
+        h('h3', {}, `${ps.length} speler(s)`),
+        h('div', { class: 'chips', 'data-notr': '' }, Object.entries(players()).map(([u, p]) => playerChip(u, p))),
+        ps.length ? h('p', { class: 'muted host-only manage-hint' }, '✏️ naam aanpassen · 🔁 verder op een andere telefoon · ✕ verwijderen') : null),
       musicStartBtn(),
       game.settings.joker ? h('p', { class: 'joker-note' }, '🃏 Deze quiz heeft een joker. Voor elke ronde kiezen spelers of ze hem inzetten: dan tellen hun punten in die ronde dubbel. Eén keer per quiz.') : null,
       h('button', { class: 'big', 'data-primary': '', disabled: ps.length ? null : true, onclick: () => goRoundIntro(0) }, 'Start de quiz'));
   } else if (st.phase === 'roundIntro') {
     const rs = s[st.r] || {};
     const jk = Object.entries(game.jokers || {}).filter(([u, ri]) => ri === st.r && players()[u]);
-    body = h('div', { class: 'card center stage round-intro' },
+    const title = roundName(rs.title) || tr(`Ronde ${st.r + 1}`);
+    body = h('div', { class: 'card center stage scene round-intro', style: enterStyle(`${gameCode}_${st.r}`) },
       st.r > 0 && skipRoundEnd(st.r - 1) ? h('p', { class: 'round-done' }, `✅ Ronde ${st.r} is klaar`) : null,
-      h('div', { class: 'muted' }, `Ronde ${st.r + 1} van ${s.length}`),
-      h('h2', { class: 'round-title', 'data-notr': '' }, roundName(rs.title) || `Ronde ${st.r + 1}`),
-      h('p', { class: 'round-meta' }, `${rs.count} vragen · maximaal ${rs.max ?? '?'} punten`),
+      h('div', { class: 'round-no' }, `Ronde ${st.r + 1} van ${s.length}`),
+      h('h2', { class: 'round-title' + titleSize(title), 'data-notr': '' }, title),
+      h('div', { class: 'round-pills' }, h('span', {}, `❓ ${rs.count} vragen`), h('span', {}, `⭐ max. ${rs.max ?? '?'} punten`)),
       game.settings.joker ? h('div', { class: 'joker-box' },
         h('p', {}, '🃏 Spelers kunnen nu op hun telefoon hun joker inzetten. Hun punten in deze ronde tellen dan dubbel.'),
         jk.length ? h('div', { class: 'chips', 'data-notr': '' }, jk.map(([u]) => h('span', { class: 'chip joker' }, '🃏 ', players()[u].name)))
@@ -3130,11 +3156,11 @@ function renderGame() {
   } else if (st.tb) {
     body = tiebreakStage();
   } else if (st.phase === 'roundJudge') {
-    body = h('div', { class: 'card center stage' },
+    body = h('div', { class: 'card center stage scene' },
       h('div', { class: 'pause-icon' }, '🧐'),
       h('h2', {}, 'De quizmaster kijkt de antwoorden na…'),
       h('p', { class: 'muted' }, `Ronde ${st.r + 1}`),
-      !isTvLike() ? h('div', { class: 'host-only' }, roundJudgeList()) : null,
+      !isTvLike() ? h('div', { class: 'host-only scene-box wide' }, roundJudgeList()) : null,
       h('button', { class: 'big', 'data-primary': '', onclick: nextRound }, 'Klaar met nakijken →'));
   } else if (st.phase === 'question' || st.phase === 'locked' || st.phase === 'judge' || st.phase === 'reveal') {
     const q = cur();
@@ -3189,17 +3215,17 @@ function renderGame() {
             st.q + 1 < s[st.r].count ? 'Volgende vraag →' : skipRoundEnd() ? afterRoundLabel(st.r) : 'Einde van de ronde')));
   } else if (st.phase === 'roundEnd') {
     const last = st.r + 1 >= s.length;
-    body = h('div', { class: 'card center stage' },
+    body = h('div', { class: 'card center stage scene' },
       h('h2', {}, `Einde van ronde ${st.r + 1}`),
       h('p', { class: 'muted' }, roundName(s[st.r]?.title)),
-      showPublicBoard ? h('div', {}, h('h3', {}, 'Tussenstand'), publicBoard()) :
+      showPublicBoard ? h('div', { class: 'scene-box' }, h('h3', {}, 'Tussenstand'), publicBoard()) :
         h('p', {}, game.settings.scoreWhen === 'end' ? 'De stand blijft geheim tot het einde 🤫' : 'Spelers zien nu hun eigen score op hun telefoon.'),
       h('button', { class: 'big', 'data-primary': '', onclick: nextRound }, last ? '🏆 Naar de uitslag' : roundName(s[st.r + 1]?.title) ? `Start ronde ${st.r + 2}: ${s[st.r + 1].title}` : `Start ronde ${st.r + 2}`));
   } else if (st.phase === 'final') {
     const rows = list(game.final);
     const shown = game.podiumStep ?? rows.length;
     const done = shown >= rows.length;
-    body = h('div', { class: 'card center stage' },
+    body = h('div', { class: 'card center stage scene final-card' },
       h('h2', {}, '🏁 Eindstand'),
       done && rows.length ? null : podiumAnnounce(rows, shown, PT()),
       done && rows[0] ? h('div', { class: 'announce winner', 'data-notr': '' }, PT().winner.replace('{name}', rows.filter(x => x.rank === 1).map(x => x.name).join(' & '))) : null,
@@ -3208,8 +3234,8 @@ function renderGame() {
       !done ? h('div', { class: 'row center-row' },
         h('button', { class: 'big', 'data-primary': '', onclick: () => setPodiumStep(nextPodiumStep(shown, rows.length)) }, shown === 0 ? '🥁 Onthullen' : 'Volgende ▶'),
         h('button', { class: 'ghost small host-only', onclick: () => setPodiumStep(rows.length) }, '⏩ Alles tonen')) : null,
-      done && !screenMode ? h('div', { class: 'host-only end-tools' }, endTools()) : null,
-      done && game.review ? reviewList(game.review, { lang: playQuiz.baseLang, t: PT(), players: players(), showNames: true, structure: s, openRounds: hostOpenRounds, stars: voteTally().tally }) : null);
+      done && !screenMode ? h('div', { class: 'host-only end-tools scene-box wide' }, endTools()) : null,
+      done && game.review ? h('div', { class: 'scene-box wide' }, reviewList(game.review, { lang: playQuiz.baseLang, t: PT(), players: players(), showNames: true, structure: s, openRounds: hostOpenRounds, stars: voteTally().tally })) : null);
   }
   // In the waiting room: the one place to turn on the big screen. Playing without a tv? Then you just skip it.
   const bigScreenBar = st.phase === 'lobby' && !isTvLike() && DEVICE !== 'phone' && !narrowHost() ? h('div', { class: 'card host-only big-screen-bar' }, h('span', { class: 'screen-bar-ic' }, '📺'),

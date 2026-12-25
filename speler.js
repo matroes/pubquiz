@@ -1,16 +1,17 @@
-import { configured, auth, r, get, set, update, onValue, onAuthStateChanged, signInAnonymously, serverNow } from './fb.js?v=20261223g';
-import { difficulty, list, ranking, formatNumber, localQuestion, langName, ui, roundName, normAnswer } from './logic.js?v=20261223g';
-import { h, mount, toast, notConfigured, podium, podiumAnnounce, confetti, scoreboard, countdown, startTicker, reviewList, shareButton, flag } from './ui.js?v=20261223g';
-import { setupIdle } from './idle.js?v=20261223g';
-import { applyTheme } from './themes.js?v=20261223g';
-import { imageBox } from './images.js?v=20261223g';
-import { aaButton } from './a11y.js?v=20261223g';
-import { installSlot, installBanner } from './pwa.js?v=20261223g';
-import { resultImage, shareCanvas } from './share-img.js?v=20261223g';
-import { deviceKind } from './device.js?v=20261223g';
-import { setupConn, isOffline } from './conn.js?v=20261223g';
-import { openFeedback, feedbackNotice } from './feedback.js?v=20261223g';
-import { setupUpdate, maybeUpdate } from './update.js?v=20261223g';
+import { configured, auth, r, get, set, update, onValue, onAuthStateChanged, signInAnonymously, serverNow } from './fb.js?v=20261225a';
+import { difficulty, list, ranking, formatNumber, localQuestion, langName, ui, roundName, normAnswer } from './logic.js?v=20261225a';
+import { h, mount, toast, notConfigured, podium, podiumAnnounce, confetti, scoreboard, countdown, startTicker, reviewList, shareButton, flag } from './ui.js?v=20261225a';
+import { setupIdle } from './idle.js?v=20261225a';
+import { applyTheme } from './themes.js?v=20261225a';
+import { gameDecor, enterStyle, titleSize } from './decor.js?v=20261225a';
+import { imageBox } from './images.js?v=20261225a';
+import { aaButton } from './a11y.js?v=20261225a';
+import { installSlot, installBanner } from './pwa.js?v=20261225a';
+import { resultImage, shareCanvas } from './share-img.js?v=20261225a';
+import { deviceKind } from './device.js?v=20261225a';
+import { setupConn, isOffline } from './conn.js?v=20261225a';
+import { openFeedback, feedbackNotice } from './feedback.js?v=20261225a';
+import { setupUpdate, maybeUpdate } from './update.js?v=20261225a';
 
 const app = document.getElementById('app');
 let uid = null;
@@ -290,7 +291,7 @@ function finalPage(rows) {
     h('summary', {}, h('strong', {}, t.fullResult), h('span', { class: 'muted' }, t.playersN.replace('{n}', n))),
     h('ol', { class: 'rest', 'data-notr': '' }, rows.map(row => h('li', { class: (row === lantern ? 'lantern' : '') + (row.uid === uid ? ' me' : '') },
       h('span', { class: 'rank' }, `${row.rank}.`), h('span', { class: 'nm' }, row.name), h('span', { class: 'sc' }, `${row.score} ${t.pts}`)))));
-  const result = h('div', { class: 'card center final-card' }, h('h2', {}, t.resultTitle),
+  const result = h('div', { class: 'card center scene final-card' }, h('h2', {}, t.resultTitle),
     podium(rows, uid, t, Infinity, { top3Only: true }),
     mineBox,
     lantern && lantern !== mine ? h('p', { class: 'muted' }, `🏮 ${t.lantern}: `, h('span', { 'data-notr': '' }, lantern.name)) : null,
@@ -405,7 +406,7 @@ function langPills() {
 function render() {
   const t = T();
   const st = game.state;
-  applyTheme(game.theme);
+  applyTheme(...gameDecor(game));
   const s = game.structure || [];
   const head = h('header', { class: 'top' }, h('h1', {}, logo(26), ' ', game.title, game.test ? h('span', { class: 'test-badge' }, t.test) : null),
     h('div', { class: 'top-actions player-actions' }, langSelect(), aaButton(h, uiLang()), meMenu()));
@@ -414,7 +415,7 @@ function render() {
     const until = game.pause.until;
     const running = until && serverNow() < until;
     const at = until ? new Date(until + (Date.now() - serverNow())).toLocaleTimeString(lang === 'nl' ? 'nl-NL' : 'en-GB', { hour: '2-digit', minute: '2-digit' }) : '';
-    body = h('div', { class: 'card center pause-card' }, h('div', { class: 'pause-icon' }, '⏸️'), h('h2', {}, running ? t.pauseUntil.replace('{time}', at) : t.paused),
+    body = h('div', { class: 'card center pause-card scene' }, h('div', { class: 'pause-icon' }, '⏸️'), h('h2', {}, running ? t.pauseUntil.replace('{time}', at) : t.paused),
       running ? h('div', { class: 'pause-clock', 'data-deadline': String(until), 'data-fmt': 'mmss' }, h('span', { class: 'num' }, '')) : null,
       h('p', { class: 'muted' }, t.pausedSub));
   } else if (st.tb && !game.tiebreak?.[uid] && game.current) {
@@ -426,9 +427,9 @@ function render() {
       h('h2', { class: 'qtext' }, game.current.text),
       st.phase === 'reveal' && game.reveal ? h('div', { class: 'reveal' }, h('div', { class: 'muted' }, t.correct), h('div', { class: 'big-answer' }, game.reveal.answerText)) : null);
   } else if (st.phase === 'roundJudge') {
-    body = h('div', { class: 'card center' }, h('div', { class: 'pause-icon' }, '🧐'), h('p', { class: 'judging' }, t.judging));
+    body = h('div', { class: 'card center scene' }, h('div', { class: 'pause-icon' }, '🧐'), h('p', { class: 'judging' }, t.judging));
   } else if (st.phase === 'lobby') {
-    body = h('div', { class: 'card center' },
+    body = h('div', { class: 'card center scene' },
       h('h2', {}, `${t.hi} ${me()}! 👋`),
       h('p', {}, t.waitStart),
       langPills(),
@@ -438,17 +439,18 @@ function render() {
     const rs = (game.structure || [])[st.r] || {};
     const used = (game.jokers || {})[uid];
     const jk = Object.entries(game.jokers || {}).filter(([u, ri]) => ri === st.r && game.players?.[u]).map(([u]) => game.players[u].name);
-    body = h('div', { class: 'card center round-intro' },
-      h('div', { class: 'muted' }, `${t.round} ${st.r + 1}/${(game.structure || []).length}`),
-      h('h2', { class: 'round-title' }, roundTitle(st.r) || `${t.round} ${st.r + 1}`),
-      h('p', { class: 'round-meta' }, `${rs.count} ${t.questions} · ${t.maxPts.replace('{n}', rs.max ?? '?')}`),
+    const title = roundTitle(st.r) || `${t.round} ${st.r + 1}`;
+    body = h('div', { class: 'card center scene round-intro', style: enterStyle(`${code}_${st.r}`) },
+      h('div', { class: 'round-no' }, t.roundOf.replace('{a}', st.r + 1).replace('{b}', (game.structure || []).length)),
+      h('h2', { class: 'round-title' + titleSize(title) }, title),
+      h('div', { class: 'round-pills' }, h('span', {}, `❓ ${rs.count} ${t.questions}`), h('span', {}, `⭐ ${t.maxPts.replace('{n}', rs.max ?? '?')}`)),
       game.settings.joker ? h('div', { class: 'joker-box' },
         h('h3', {}, t.jokerTitle),
         used === st.r ? h('p', { class: 'joker-active' }, t.jokerActive)
           : used !== undefined ? h('p', { class: 'muted' }, t.jokerUsed.replace('{n}', used + 1))
             : st.closed ? null : [h('p', {}, t.jokerExplain), h('button', { class: 'big joker-btn', onclick: playJoker }, t.jokerPlay)],
         h('p', { class: 'muted small' }, jk.length ? `${t.jokersPlayed} ${jk.map(n => '🃏 ' + n).join(', ')}` : t.jokerNone)) : null,
-      h('p', { class: 'muted' }, t.waitRound));
+      h('p', { class: 'scene-wait' }, t.waitRound));
   } else if ((st.phase === 'question' || st.phase === 'locked' || st.phase === 'judge' || st.phase === 'reveal') && game.current) {
     const q = localQuestion(game.current, lang);
     const mine = game.answers?.[st.key]?.[uid];
@@ -528,15 +530,15 @@ function render() {
       locked && st.phase !== 'reveal' && st.phase !== 'judge' && !st.closed ? h('p', { class: 'timeup center' }, t.timeUp) : null,
       revealBox);
   } else if (st.phase === 'roundEnd') {
-    body = h('div', { class: 'card center' },
+    body = h('div', { class: 'card center scene' },
       h('h2', {}, `${t.roundEnd} ${st.r + 1}`),
-      game.settings.scoreWhen === 'end' ? h('p', {}, t.secret) : myScoreBox(true),
+      game.settings.scoreWhen === 'end' ? h('p', {}, t.secret) : h('div', { class: 'scene-box' }, myScoreBox(true)),
       h('p', { class: 'muted' }, t.waitNext));
   } else if (st.phase === 'final') {
     const rows = list(game.final);
     const shown = game.podiumStep ?? rows.length;
     const done = shown >= rows.length;
-    body = done ? finalPage(rows) : h('div', { class: 'card center' }, h('h2', {}, t.final),
+    body = done ? finalPage(rows) : h('div', { class: 'card center scene' }, h('h2', {}, t.final),
       h('p', { class: 'muted' }, t.watchScreen),
       podiumAnnounce(rows, shown, t),
       podium(rows, uid, t, shown));

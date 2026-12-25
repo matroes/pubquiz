@@ -72,6 +72,7 @@ export function cleanQuiz(quiz) {
   const rounds = list(quiz.rounds).map(r => ({
     title: r.title || '',
     tr: r.tr || {},
+    ...(r.theme && r.theme.key ? { theme: { key: r.theme.key } } : {}), // v11.5: a decor for this round only
     questions: list(r.questions).map(q => ({ ...q, tr: q.tr || {}, options: q.type === 'mc' ? list(q.options) : undefined })),
   }));
   rounds.forEach(r => r.questions.forEach(q => { if (q.options === undefined) delete q.options; }));
@@ -499,14 +500,14 @@ export function localQuestion(p, lang) {
 const UI = {
   nl: {
     join: 'Doe mee!', code: 'Code van de quiz', name: 'Jouw naam', namePh: 'Jouw naam', go: 'Meedoen', lang: 'Taal',
-    leave: 'Verlaten', hi: 'Hoi', waitStart: 'Je doet mee. Wacht tot de quizmaster begint…', round: 'Ronde', pts: 'pnt',
+    leave: 'Verlaten', hi: 'Hoi', waitStart: 'Je doet mee. Wacht tot de quizmaster begint…', round: 'Ronde', roundOf: 'Ronde {a} van {b}', pts: 'pnt',
     received: '✓ Je antwoord is binnen. Je hoeft niets meer te doen. Zolang de vraag loopt, mag je nog wisselen.', choose: '👆 Tik op je antwoord. Dat is genoeg: je hoeft niets te bevestigen. Zolang de vraag loopt, mag je nog wisselen.', chooseType: '✍️ Typ je antwoord en tik op Verstuur. Zolang de vraag loopt, mag je het nog wijzigen.',
     true: '✔ Waar', false: '✘ Niet waar', estimatePh: 'Jouw schatting', estimateIn: 'Jouw schatting in', unitHint: '✏️ Vul alleen het getal in. Het antwoord is in:', idle: '💤 Verbinding gepauzeerd na 10 minuten zonder activiteit. Tik hier om verder te gaan.', openPh: 'Typ je antwoord', judging: '🧐 De quizmaster kijkt de antwoorden na…', zoom: 'Tik op de afbeelding om te vergroten', youAnswer: 'Jouw antwoord:', send: 'Verstuur', change: 'Wijzig',
     good: 'Goed!', bad: 'Helaas…', correct: 'Het juiste antwoord', yousaid: 'Jij zei', noAnswer: '(geen antwoord)',
     roundEnd: 'Einde van ronde', secret: 'De stand blijft geheim tot het einde 🤫', waitNext: 'Wacht op de volgende ronde…',
     timeUp: '⏰ De tijd is om!', secondsLeft: 'sec', review: 'Vragen, antwoorden en uitleg', rightBy: 'Goed', nobody: 'niemand', exact: 'Exact goed', closest: 'Dichtstbij', estimateRule: 'Exact goed? Dan krijg je de punten. Heeft niemand het exact, dan krijgt wie het dichtstbij zit de punten (bij gelijke afstand iedereen).', chooseLang: '🌍 Kies je taal',
     final: '🏁 Eindstand', yourScore: 'Jouw score', points: 'punten', standings: 'Stand', waiting: 'Even wachten…', lantern: 'Rode lantaarn',
-    questions: 'vragen', maxPts: 'maximaal {n} punten', jokerTitle: '🃏 Joker',
+    questions: 'vragen', maxPts: 'max. {n} punten', jokerTitle: '🃏 Joker',
     jokerExplain: 'Zet je joker in en je punten in deze ronde tellen dubbel. Je hebt er maar één per quiz, dus kies slim!',
     jokerPlay: '🃏 Zet mijn joker in voor deze ronde', jokerConfirm: 'Weet je het zeker? Je kunt je joker maar één keer gebruiken.',
     jokerActive: '🃏 Je joker is ingezet voor deze ronde: dubbele punten!', jokerUsed: 'Je joker is al gebruikt in ronde {n}.',
@@ -524,14 +525,14 @@ const UI = {
   },
   en: {
     join: 'Join in!', code: 'Quiz code', name: 'Your name', namePh: 'Your name', go: 'Join', lang: 'Language',
-    leave: 'Leave', hi: 'Hi', waitStart: "You're in. Wait for the quizmaster to start…", round: 'Round', pts: 'pts',
+    leave: 'Leave', hi: 'Hi', waitStart: "You're in. Wait for the quizmaster to start…", round: 'Round', roundOf: 'Round {a} of {b}', pts: 'pts',
     received: '✓ Your answer is in. Nothing else to do. While the question is running, you can still change it.', choose: '👆 Tap your answer. That is all: no need to confirm. While the question is running, you can still change it.', chooseType: '✍️ Type your answer and tap Send. While the question is running, you can still change it.',
     true: '✔ True', false: '✘ False', estimatePh: 'Your estimate', estimateIn: 'Your estimate in', unitHint: '✏️ Only type the number. The answer is in:', idle: '💤 Connection paused after 10 minutes without activity. Tap here to continue.', openPh: 'Type your answer', judging: '🧐 The quizmaster is checking the answers…', zoom: 'Tap the image to enlarge', youAnswer: 'Your answer:', send: 'Send', change: 'Change',
     good: 'Correct!', bad: 'Too bad…', correct: 'The correct answer', yousaid: 'You said', noAnswer: '(no answer)',
     roundEnd: 'End of round', secret: 'The scores stay secret until the end 🤫', waitNext: 'Waiting for the next round…',
     timeUp: "⏰ Time's up!", secondsLeft: 'sec', review: 'Questions, answers and explanations', rightBy: 'Correct', nobody: 'nobody', exact: 'Spot on', closest: 'Closest', estimateRule: 'Exactly right? You get the points. If nobody is exact, whoever is closest gets the points (ties all score).', chooseLang: '🌍 Choose your language',
     final: '🏁 Final standings', yourScore: 'Your score', points: 'points', standings: 'Standings', waiting: 'Please wait…', lantern: 'Red lantern',
-    questions: 'questions', maxPts: 'up to {n} points', jokerTitle: '🃏 Joker',
+    questions: 'questions', maxPts: 'max. {n} points', jokerTitle: '🃏 Joker',
     jokerExplain: 'Play your joker and your points in this round count double. You only have one per quiz, so choose wisely!',
     jokerPlay: '🃏 Play my joker for this round', jokerConfirm: 'Are you sure? You can only use your joker once.',
     jokerActive: '🃏 Your joker is played for this round: double points!', jokerUsed: 'You already used your joker in round {n}.',

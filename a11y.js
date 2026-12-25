@@ -23,6 +23,7 @@ export function applyA11y() {
   b.classList.remove('fs-large', 'fs-xl', 'view-dark', 'view-contrast');
   if (s.size !== 'normal') b.classList.add('fs-' + s.size);
   if (s.view !== 'normal') b.classList.add('view-' + s.view);
+  window.dispatchEvent(new Event('a11y')); // themes.js: the decor hides with high contrast
 }
 
 function save(patch) {

@@ -1,3 +1,5 @@
+import { decorLayer, setDecorMode } from './decor.js?v=20261225a';
+
 // Themes: colours plus a few floating emoji in the background. Used on the TV, the players' phones and in the editor preview.
 export const THEMES = [
   { key: 'standaard', nl: 'Standaard', en: 'Default', emoji: '🍻', bg: '#14213d', bg2: '#1d2d50', accent: '#fca311', deco: [] },
@@ -57,23 +59,52 @@ export const themeLabel = (spec, lang = 'nl') => {
 };
 
 let current = '';
-// Applies a resolved theme to the page: colours via CSS variables, emoji in a background layer.
-export function applyTheme(theme) {
+let decor = null;
+let decorMode = null;
+// Applies a resolved theme to the page: colours via CSS variables.
+// During a quiz (mode 'full' or 'dim') the drawn decor of the theme fills the background; elsewhere a few emoji float there.
+export function applyTheme(theme, mode = null) {
   const t = theme && theme.bg ? theme : resolveTheme(null);
-  const sig = JSON.stringify(t);
-  if (sig === current) return;
-  current = sig;
-  const root = document.documentElement.style;
-  root.setProperty('--bg', t.bg);
-  root.setProperty('--bg2', t.bg2);
-  root.setProperty('--accent', t.accent);
-  root.setProperty('--accent-ink', t.accentInk || '#14213d');
-  document.body.dataset.theme = t.key || 'standaard';
-  let layer = document.getElementById('deco');
-  if (layer) layer.remove();
+  decorMode = mode;
+  const sig = JSON.stringify([t, !!mode]);
+  if (sig !== current) {
+    current = sig;
+    const root = document.documentElement.style;
+    root.setProperty('--bg', t.bg);
+    root.setProperty('--bg2', t.bg2);
+    root.setProperty('--accent', t.accent);
+    root.setProperty('--accent-ink', t.accentInk || '#14213d');
+    document.body.dataset.theme = t.key || 'standaard';
+    document.getElementById('deco')?.remove();
+    const old = decor;
+    decor = null;
+    if (mode) {
+      decor = decorLayer(t, mode);
+      if (old) decor.classList.add('decor-in-soft');
+      document.body.prepend(decor);
+      // The next decor fades in over the previous one.
+      if (old) { document.body.prepend(old); setTimeout(() => old.remove(), 900); }
+    } else {
+      old?.remove();
+      emojiLayer(t);
+    }
+  }
+  if (decor) setDecorMode(decor, mode);
+  syncDecor();
+}
+// With high contrast the background stays plain and the cards stay white. The big screen never uses that setting.
+export function syncDecor() {
+  const c = document.body.classList;
+  const plain = c.contains('view-contrast') && !c.contains('tv');
+  c.toggle('has-decor', !!decorMode && !plain);
+  c.toggle('decor-full', decorMode === 'full' && !plain);
+}
+window.addEventListener('a11y', syncDecor);
+
+function emojiLayer(t) {
   const deco = (t.deco || []).filter(Boolean);
   if (!deco.length) return;
-  layer = document.createElement('div');
+  const layer = document.createElement('div');
   layer.id = 'deco';
   layer.setAttribute('aria-hidden', 'true');
   // Fixed pseudo-random spots, so the layout looks the same on every redraw.
