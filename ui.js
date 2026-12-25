@@ -1,4 +1,4 @@
-import { list, localQuestion, ui, roundName } from './logic.js?v=20261225a';
+import { list, localQuestion, ui, roundName } from './logic.js?v=20261225b';
 // Small DOM helpers. All user text goes in via text nodes, never as HTML.
 export function h(tag, attrs = {}, ...children) {
   const el = document.createElement(tag);
@@ -62,7 +62,7 @@ export function podium(rows, myUid, t = { pts: 'pnt', lantern: 'Rode lantaarn' }
       h('div', { class: 'step-score' }, `${row.score} ${t.pts}`),
       h('div', { class: 'step-block' }, h('span', {}, String(row.rank))));
   };
-  const rest = opts.top3Only ? [] : rows.slice(3).map((row, k) => ({ row, i: k + 3 })).filter(x => visible(x.i));
+  const rest = opts.top3Only || opts.noRest ? [] : rows.slice(3).map((row, k) => ({ row, i: k + 3 })).filter(x => visible(x.i));
   return h('div', { class: 'podium-wrap', 'data-notr': '' },
     h('div', { class: 'podium' }, place(rows[1], 2), place(rows[0], 1), place(rows[2], 3)),
     rest.length ? h('ol', { class: 'rest' }, rest.map(({ row }) =>
@@ -78,6 +78,7 @@ export function podium(rows, myUid, t = { pts: 'pnt', lantern: 'Rode lantaarn' }
 export function podiumAnnounce(rows, shown, t) {
   const n = rows.length;
   if (shown <= 0) return h('div', { class: 'announce intro' }, t.revealIntro);
+  if (n > 3 && shown <= n - 3) return h('div', { class: 'announce intro' }, t.top3Intro);
   const i = rows.findIndex((_, k) => revealOrder(k, n) === Math.min(shown, n) - 1);
   const row = rows[i];
   if (!row) return null;
@@ -89,6 +90,12 @@ export function podiumAnnounce(rows, shown, t) {
   else if (i < 3) text = `${i === 1 ? '🥈' : '🥉'} ${t.place} ${row.rank}: ${row.name}`;
   else text = `${t.place} ${row.rank}: ${row.name}`;
   return h('div', { class: 'announce' + (row.rank === 1 && i === 0 ? ' winner' : row.uid === lanternUid(rows) ? ' lantern' : ''), 'data-notr': '' }, text);
+}
+
+// While the drums roll: which place is coming.
+export function drumLine(rows, view, t) {
+  const i = rows.findIndex((_, k) => revealOrder(k, rows.length) === view.step - 1);
+  return h('div', { class: 'announce intro', 'data-notr': '' }, i === 0 ? t.drumWinner : t.drumPlace.replace('{n}', rows[i]?.rank ?? ''));
 }
 
 // Confetti rain for the winner.

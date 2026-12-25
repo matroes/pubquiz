@@ -1,32 +1,33 @@
 import {
   configured, auth, r, get, set, update, remove, onValue, onAuthStateChanged, loginWithGoogle, signOut, signInAnonymously, serverTimestamp, serverNow,
-} from './fb.js?v=20261225a';
+} from './fb.js?v=20261225b';
 import {
   DIFFICULTIES, TYPES, SCORE_WHEN, SCORE_WHO, difficulty, newQuestion, changeType, list, cleanQuiz,
   validateQuiz, publicQuestion, answerLabel, answerKey, questionPoints, totals, ranking, parseImport, makePrompt, openAccepted, normAnswer,
   LANGUAGES, langName, translationStatus, TIMER_MODES, questionSeconds, isExact, roundName, AUTO_NEXT_SECONDS, revealData, buildReview, roundMax, roundSpread, validTr, makeTranslatePrompt, translationItems, applyTranslations, ui, formatNumber,
   quizMinutes, roundMinutes, fmtMinutes, makeCheckPrompt, applyCheck,
   tieGroups, applyTiebreak, localQuestion, questionProblems,
-} from './logic.js?v=20261225a';
-import { openPreview } from './preview.js?v=20261225a';
-import { h, mount, toast, notConfigured, podium, podiumAnnounce, confetti, lanternUid, revealOrder, scoreboard, diffBadge, countdown, startTicker, reviewList, shareButton } from './ui.js?v=20261225a';
-import { THEMES, CUSTOM, resolveTheme, applyTheme, syncDecor, themeLabel } from './themes.js?v=20261225a';
-import { decorThumb, gameDecor, enterStyle, titleSize } from './decor.js?v=20261225a';
-import { play, preview, SOUND_NAMES, setSound, soundOn } from './sounds.js?v=20261225a';
-import { startMusic, stopMusic, musicBlocked } from './music.js?v=20261225a';
-import { setupIdle } from './idle.js?v=20261225a';
-import { deviceInfo, deviceKind } from './device.js?v=20261225a';
+} from './logic.js?v=20261225b';
+import { openPreview } from './preview.js?v=20261225b';
+import { h, mount, toast, notConfigured, podium, podiumAnnounce, drumLine, confetti, scoreboard, diffBadge, countdown, startTicker, reviewList, shareButton } from './ui.js?v=20261225b';
+import { THEMES, CUSTOM, resolveTheme, applyTheme, syncDecor, themeLabel } from './themes.js?v=20261225b';
+import { decorThumb, gameDecor, enterStyle, titleSize } from './decor.js?v=20261225b';
+import { podiumNow, syncFilm, stopFilm, hasFilm, climbTime, CLIMB_AT, ROLL_WINNER } from './podium.js?v=20261225b';
+import { play, playFile, stopFiles, loadSounds, preview, SOUND_NAMES, setSound, soundOn } from './sounds.js?v=20261225b';
+import { startMusic, stopMusic, musicBlocked } from './music.js?v=20261225b';
+import { setupIdle } from './idle.js?v=20261225b';
+import { deviceInfo, deviceKind } from './device.js?v=20261225b';
 import {
   MB, imageBox, compress, readImage, saveUpload, deleteImages, orphanImages, quizzesUsage, addRefs, dropRefs, syncRefs, usedBytes, usedSmall, keepImages, addSmallCopies, smallBytes, quizImages, quizImageBytes, fmtBytes, DEFAULT_LIMIT, AVG, DAY_DOWNLOAD,
-} from './images.js?v=20261225a';
-import qrcode from './qrcode.js?v=20261225a';
-import { tr, portalLang, startAutoTranslate, langSwitch } from './i18n.js?v=20261225a';
-import { aaButton } from './a11y.js?v=20261225a';
-import { installSlot } from './pwa.js?v=20261225a';
-import { resultImage, inviteImage, shareCanvas, saveCanvas, downloadBlob } from './share-img.js?v=20261225a';
-import { setupConn, redrawConn } from './conn.js?v=20261225a';
-import { openFeedback, replyBanner, unreadReplies, tidyReplies } from './feedback.js?v=20261225a';
-import { setupUpdate, maybeUpdate, quietFor } from './update.js?v=20261225a';
+} from './images.js?v=20261225b';
+import qrcode from './qrcode.js?v=20261225b';
+import { tr, portalLang, startAutoTranslate, langSwitch } from './i18n.js?v=20261225b';
+import { aaButton } from './a11y.js?v=20261225b';
+import { installSlot } from './pwa.js?v=20261225b';
+import { resultImage, inviteImage, shareCanvas, saveCanvas, downloadBlob } from './share-img.js?v=20261225b';
+import { setupConn, redrawConn } from './conn.js?v=20261225b';
+import { openFeedback, replyBanner, unreadReplies, tidyReplies } from './feedback.js?v=20261225b';
+import { setupUpdate, maybeUpdate, quietFor } from './update.js?v=20261225b';
 
 startAutoTranslate();
 // A running quiz always stays connected (timers and test players run here). Otherwise: disconnect after 10 idle minutes.
@@ -43,7 +44,7 @@ setupUpdate({
     if (currentView === 'edit') return !saveTimer && !saving && quietFor() > 20000;
     if (currentView === 'game' && game && !tvMode && !wantsStage()) {
       const st = game.state || {};
-      return st.phase === 'lobby' || (st.phase === 'final' && (game.podiumStep ?? 0) >= list(game.final).length);
+      return st.phase === 'lobby' || (st.phase === 'final' && podiumView().done);
     }
     return false;
   },
@@ -64,7 +65,7 @@ window.addEventListener('beforeunload', e => {
   if (leaving || currentView !== 'game' || !game || game.test) return;
   const st = game.state || {};
   if (st.phase === 'lobby' && !playerCount()) return;
-  if (st.phase === 'final' && (game.podiumStep ?? 0) >= list(game.final).length) return;
+  if (st.phase === 'final' && podiumView().done) return;
   e.preventDefault(); e.returnValue = '';
 });
 let user = null;
@@ -2148,7 +2149,7 @@ function revealUpdate(ri, qi) {
   const judged = (game.judge || {})[key];
   const reveal = revealData(q, (game.answers || {})[key]);
   const upd = {};
-  if (q.type === 'open') reveal.right = Object.fromEntries(Object.keys(questionPoints(q, (game.answers || {})[key], judged)).map(u => [u, true]));
+  if (q.type === 'open' || q.type === 'estimate') reveal.right = Object.fromEntries(Object.keys(questionPoints(q, (game.answers || {})[key], judged)).map(u => [u, true]));
   if (game.settings.scoreWhen === 'question') {
     reveal.pts = questionPoints(q, (game.answers || {})[key], judged);
     Object.keys(reveal.pts).forEach(u => { if ((game.jokers || {})[u] === ri) reveal.pts[u] *= 2; });
@@ -2181,11 +2182,11 @@ function showLockedOf(ri, qi) {
 }
 const showAgain = (ri, qi) => (secret() ? showLockedOf(ri, qi) : showRevealOf(ri, qi));
 function showRoundEndOf(ri) {
-  const upd = { state: { phase: 'roundEnd', r: ri, q: lastQ(ri), key: '', closed: true }, current: null, reveal: null, final: null, review: null, podiumStep: null };
+  const upd = { state: { phase: 'roundEnd', r: ri, q: lastQ(ri), key: '', closed: true }, current: null, reveal: null, final: null, review: null, podiumStep: null, podiumAt: null };
   if (game.settings.scoreWhen !== 'end') Object.assign(upd, publishScores(ri, lastQ(ri), `Na ronde ${ri + 1}`));
   return gameUpdate(upd);
 }
-const prevPodiumStep = (shown, n) => (shown <= 0 ? 0 : shown === n - 3 && n - 3 > 1 ? 1 : shown - 1);
+const prevPodiumStep = (shown, n) => (shown <= n - 3 ? 0 : shown - 1);
 function canGoBack() {
   if (!game || game.pause) return false;
   const st = game.state;
@@ -2208,7 +2209,7 @@ async function goBack() {
   if (st.phase === 'final') {
     const n = list(game.final).length;
     const shown = game.podiumStep ?? n;
-    if (shown > 0) return setPodiumStep(prevPodiumStep(shown, n));
+    if (shown > 0) return setPodiumStep(prevPodiumStep(shown, n), false);
     const lr = playQuiz.rounds.length - 1;
     return skipRoundEnd(lr) ? showAgain(lr, lastQ(lr)) : showRoundEndOf(lr);
   }
@@ -2285,8 +2286,11 @@ function baseAction() {
   if (st.phase === 'final') {
     const rows = list(game.final);
     const shown = game.podiumStep ?? rows.length;
+    const view = podiumView();
+    if (view.film) return { label: '⏩ Naar het podium', fn: () => setPodiumStep(shown, false) };
     if (shown >= rows.length) return null;
-    return { label: shown === 0 ? '🥁 Onthullen' : 'Volgende ▶', fn: () => setPodiumStep(nextPodiumStep(shown, rows.length)) };
+    // The button waits while the drums roll, so a double click never skips a place.
+    return { label: podiumLabel(shown, rows), disabled: view.rolling, fn: () => setPodiumStep(nextPodiumStep(shown, rows.length)) };
   }
   return null;
 }
@@ -2394,7 +2398,7 @@ async function goFinal() {
   await gameUpdate({
     state: { phase: 'final', r: lastR, q: 0, key: '' }, current: null, reveal: null,
     scores, scoresLabel: 'Eindstand', final: rows,
-    review: buildReview(playQuiz, game.answers, game.judge || {}), podiumStep: 0,
+    review: buildReview(playQuiz, game.answers, game.judge || {}), podiumStep: 0, podiumAt: null,
   });
   if (game.logId) update(r(`gamelog/${game.logId}`), { finished: Date.now(), players: playerCount() }).catch(() => {});
 }
@@ -2507,6 +2511,7 @@ let lastPlayers = 0;
 let lastJokers = 0;
 let lastTick = null;
 let lastStep = null;
+let lastAt = null;
 let soundInit = false;
 function gameSounds() {
   const st = game.state;
@@ -2515,29 +2520,24 @@ function gameSounds() {
   const sig = st.phase + '|' + st.key;
   const step = game.podiumStep ?? null;
   const n = playerCount();
-  if (lastSoundSig === null) { lastSoundSig = sig; lastPlayers = n; lastStep = step; return; }
+  // The recordings for the podium: fetched during the last round, so they are ready in time.
+  if (st.phase !== 'lobby' && (st.r ?? 0) >= (game.structure || []).length - 1) loadSounds();
+  if (lastSoundSig === null) { lastSoundSig = sig; lastPlayers = n; lastStep = step; lastAt = game.podiumAt ?? null; return; }
   if (sig !== lastSoundSig) {
     if (st.phase === 'question') play('question');
     else if (st.phase === 'locked') play('timeUp');
     else if (st.phase === 'reveal') play('reveal');
     else if (st.phase === 'roundEnd') play('roundEnd');
     else if (st.phase === 'roundIntro') play('roundStart', false, gameDecor(game)[0]?.key);
-    else if (st.phase === 'final') play('drum');
-  } else if (st.phase === 'final' && step !== lastStep && step > 0) {
-    const rows = list(game.final);
-    const i = rows.findIndex((_, k) => revealOrder(k, rows.length) === Math.min(step, rows.length) - 1);
-    const row = rows[i];
-    if (row && i === 0) play('fanfare');
-    else if (row && row.uid === lanternUid(rows)) play('lantern');
-    else if (i < 3) play('place');
-    else play('tick');
+    else if (st.phase === 'final') playFile('klim', { from: 7.4 }) || play('drum');
+  } else if (st.phase === 'final' && (step !== lastStep || (game.podiumAt ?? null) !== lastAt)) {
+    if (step > (lastStep ?? 0)) podiumSound(step); else stopFiles();
   }
   if (st.phase === 'lobby' && n > lastPlayers) play('join');
   const nj = Object.keys(game.jokers || {}).length;
   if (st.phase === 'roundIntro' && nj > lastJokers) play('join');
   lastJokers = nj;
-  if (st.phase === 'final' && step >= list(game.final).length && lastStep !== null && lastStep < step) confetti();
-  lastSoundSig = sig; lastPlayers = n; lastStep = step;
+  lastSoundSig = sig; lastPlayers = n; lastStep = step; lastAt = game.podiumAt ?? null;
 }
 // Ticking clock in the last 5 seconds of a timed question.
 setInterval(() => {
@@ -2736,7 +2736,7 @@ function renderRemote() {
   else if (st.phase === 'roundIntro') line = `Rondescherm ${st.r + 1} van ${s.length}`;
   else if (inQuestion) line = `Ronde ${st.r + 1} · Vraag ${st.q + 1} van ${s[st.r]?.count}`;
   else if (st.phase === 'roundEnd') line = `Einde van ronde ${st.r + 1}`;
-  else line = '🏁 Eindstand';
+  else line = podiumView().film ? '🎬 Het filmpje speelt nu op de schermen' : '🏁 Eindstand';
   const shown = game.podiumStep ?? list(game.final).length;
   const status = h('div', { class: 'remote-status' },
     h('span', {}, line),
@@ -2759,7 +2759,7 @@ function renderRemote() {
       game.pause || !['lobby', 'final'].includes(st.phase) ? h('button', { class: 'ghost', onclick: togglePause }, game.pause ? '▶ Verder' : '⏸️ Pauze') : null),
     act ? h('button', { class: 'big remote-next' + (act.cls ? ' ' + act.cls : ''), 'data-primary': '', disabled: act.disabled ? true : null, onclick: act.fn }, act.label)
       : h('button', { class: 'big remote-next danger', onclick: endQuiz }, '⏹️ Quiz afsluiten'),
-    st.phase === 'final' && shown < list(game.final).length ? h('button', { class: 'ghost small', onclick: () => setPodiumStep(list(game.final).length) }, '⏩ Alles tonen') : null);
+    st.phase === 'final' && shown < list(game.final).length ? h('button', { class: 'ghost small', onclick: () => setPodiumStep(list(game.final).length, false) }, '⏩ Alles tonen') : null);
   const stand = st.phase !== 'lobby' ? h('details', { class: 'card remote-stand', open: standOpen ? true : null, ontoggle: e => { standOpen = e.target.open; } },
     h('summary', {}, h('strong', {}, '📊 Stand'), h('span', { class: 'muted' }, ' (alleen voor jou)')),
     standOpen ? scoreboard(st.phase === 'final' ? list(game.final) : hostStandings(), null, PT()) : null) : null;
@@ -2832,11 +2832,51 @@ function screenPanel() {
     h('button', { class: 'screen-gear', title: tr('Bediening'), onclick: () => { if (panelShown || panelPinned) { panelShown = false; panelPinned = false; localStorage.setItem('panelPin', '0'); renderGame(); } else showPanel(); } }, '⚙️'));
 }
 
-// First the red lantern, then everyone except the top 3 in one go, then places 3, 2 and 1.
-const nextPodiumStep = (shown, n) => (shown >= 1 && shown < n - 3 ? n - 3 : shown + 1);
+function showFilm() {
+  const on = game.state.phase === 'final' && podiumView().film;
+  syncFilm(on, on ? {
+    rows: list(game.final), startAt: game.podiumAt, now: serverNow, theme: game.theme, t: PT(),
+    // The big screen that hangs on a phone has no button: the phone has it.
+    skip: screenMode ? null : { label: tr('⏩ Naar het podium'), fn: () => setPodiumStep(game.podiumStep, false) },
+  } : null);
+}
+// First the film (the red lantern and everyone except the top 3), then places 3, 2 and 1.
+const nextPodiumStep = (shown, n) => (shown < n - 3 ? n - 3 : shown + 1);
+const podiumLabel = (shown, rows) => (shown === 0 ? '🥁 Onthullen' : shown === rows.length - 1 ? '🏆 De winnaar' : shown === rows.length - 2 ? '🥈 Nummer 2' : '🥉 Nummer 3');
+const podiumView = () => podiumNow(game, list(game.final), serverNow());
 
-async function setPodiumStep(step) {
-  await gameUpdate({ podiumStep: step });
+// live = with the film or the drum roll. Without: back, skip and "Alles tonen" show it right away.
+async function setPodiumStep(step, live = true) {
+  await gameUpdate({ podiumStep: step, podiumAt: live ? Math.round(serverNow()) : null });
+}
+// While the film or the drums run, this screen redraws by itself at the right moment.
+let podiumTimer = null;
+let lastShown = null;
+function podiumTurn() {
+  clearTimeout(podiumTimer);
+  if (game.state?.phase !== 'final') { lastShown = null; return; }
+  const v = podiumView();
+  if (v.done && lastShown !== null && lastShown < v.shown && !isRemote()) confetti();
+  lastShown = v.shown;
+  if (v.left > 0) podiumTimer = setTimeout(() => { if (currentView === 'game' && game?.state?.phase === 'final') renderGame(); }, v.left * 1000 + 30);
+}
+// The sound of a step, in time with what the screen shows. Loaded recordings if possible, otherwise the made-up sounds.
+function podiumSound(step) {
+  stopFiles();
+  const rows = list(game.final);
+  const n = rows.length;
+  const gone = game.podiumAt ? (serverNow() - game.podiumAt) / 1000 : null;
+  if (hasFilm(n) && step === n - 3) {
+    if (gone === null) return; // the film was skipped
+    playFile('applaus', { at: 0.9 - gone }) || play('lantern');
+    const climb = climbTime(n);
+    playFile('klim', { at: CLIMB_AT - gone, from: Math.max(0, 9.6 - climb) });
+    return;
+  }
+  if (step >= n) playFile('winnaar', gone === null ? { from: ROLL_WINNER } : { at: -gone }) || play('fanfare');
+  else if (step > 0 && gone !== null) {
+    playFile('plek', { at: -gone }) || play('place');
+  }
 }
 
 // Test players ("bots") in test mode: they answer by themselves, some better than others,
@@ -3076,6 +3116,8 @@ function renderGame() {
   const [decorTheme, decorMode] = gameDecor(game);
   applyTheme(decorTheme, isRemote() || wantsStage() ? 'dim' : decorMode);
   if (!isRemote()) gameSounds();
+  podiumTurn();
+  if (st.phase !== 'final' || isRemote()) stopFilm();
   if (!screenMode && !isHelper()) { runBots(); processReclaim(); }
   if (!isHelper()) syncTimers();
   syncPauseMusic();
@@ -3223,17 +3265,18 @@ function renderGame() {
       h('button', { class: 'big', 'data-primary': '', onclick: nextRound }, last ? '🏆 Naar de uitslag' : roundName(s[st.r + 1]?.title) ? `Start ronde ${st.r + 2}: ${s[st.r + 1].title}` : `Start ronde ${st.r + 2}`));
   } else if (st.phase === 'final') {
     const rows = list(game.final);
-    const shown = game.podiumStep ?? rows.length;
-    const done = shown >= rows.length;
-    body = h('div', { class: 'card center stage scene final-card' },
+    const view = podiumView();
+    const { shown, done } = view;
+    const act = primaryAction();
+    body = h('div', { class: 'card center stage scene final-card' + (done ? '' : ' final-live') + (done && view.gone < ROLL_WINNER + 1.5 ? ' fresh' : '') },
       h('h2', {}, '🏁 Eindstand'),
-      done && rows.length ? null : podiumAnnounce(rows, shown, PT()),
+      done && rows.length ? null : view.rolling ? drumLine(rows, view, PT()) : podiumAnnounce(rows, shown, PT()),
       done && rows[0] ? h('div', { class: 'announce winner', 'data-notr': '' }, PT().winner.replace('{name}', rows.filter(x => x.rank === 1).map(x => x.name).join(' & '))) : null,
       done ? awardBox() : null,
-      podium(rows, null, PT(), shown),
+      podium(rows, null, PT(), shown, { noRest: !done }),
       !done ? h('div', { class: 'row center-row' },
-        h('button', { class: 'big', 'data-primary': '', onclick: () => setPodiumStep(nextPodiumStep(shown, rows.length)) }, shown === 0 ? '🥁 Onthullen' : 'Volgende ▶'),
-        h('button', { class: 'ghost small host-only', onclick: () => setPodiumStep(rows.length) }, '⏩ Alles tonen')) : null,
+        act ? h('button', { class: 'big', 'data-primary': view.film ? null : '', disabled: act.disabled ? true : null, onclick: act.fn }, act.label) : null,
+        h('button', { class: 'ghost small host-only', onclick: () => setPodiumStep(rows.length, false) }, '⏩ Alles tonen')) : null,
       done && !screenMode ? h('div', { class: 'host-only end-tools scene-box wide' }, endTools()) : null,
       done && game.review ? h('div', { class: 'scene-box wide' }, reviewList(game.review, { lang: playQuiz.baseLang, t: PT(), players: players(), showNames: true, structure: s, openRounds: hostOpenRounds, stars: voteTally().tally })) : null);
   }
@@ -3251,10 +3294,12 @@ function renderGame() {
   if (screenMode) {
     // The big screen: only the quiz itself, never the standings or who answered.
     mount(app, header(), body, screenPanel());
+    showFilm();
   } else {
     mount(app, narrowHost() && !tvMode ? phoneHeader(endBtn) : header(tvBtn, endBtn), bigScreenBar, body, ctrlRow, game.pause ? null : whoBox, st.phase !== 'lobby' && st.phase !== 'final' && !game.pause ? peekBox : null,
       !tvMode && !isPhone && st.phase !== 'final' ? h('p', { class: 'muted center kbd-tip' }, 'Tip: druk op de spatiebalk om door te gaan.') : null,
       tvMode ? screenPanel() : null);
+    showFilm();
   }
   fitSoon();
   if (judgeModalOpen) drawJudgeModal();

@@ -1,4 +1,4 @@
-// Little sound effects, made in the browser itself (no sound files, nothing to download).
+// Little sound effects, made in the browser itself. Only the podium uses recordings (geluid-*.mp3).
 let ctx = null;
 let master = null;
 let room = null;
@@ -206,6 +206,47 @@ const SOUNDS = {
   },
 };
 
+// v11.6: real drums and a real audience for the podium (recordings, free to use: see HANDLEIDING.md).
+// Loaded once, when the quiz gets near the end. Not loaded (yet)? Then the made-up sounds above take over.
+const FILES = { applaus: 'geluid-applaus.mp3', klim: 'geluid-klim.mp3', plek: 'geluid-plek.mp3', winnaar: 'geluid-winnaar.mp3' };
+const buffers = {};
+const loading = {};
+const loadFile = name => (loading[name] ??= (async () => {
+  const c = ac(); if (!c) return;
+  const res = await fetch(FILES[name]);
+  if (!res.ok) throw new Error(res.status);
+  const raw = await res.arrayBuffer();
+  buffers[name] = await new Promise((yes, no) => { c.decodeAudioData(raw, yes, no); }); // the old form also works in tv browsers
+})().catch(() => { setTimeout(() => { delete loading[name]; }, 10000); }));
+export const loadSounds = () => { if (enabled) Object.keys(FILES).forEach(loadFile); };
+
+let playing = [];
+export function stopFiles() {
+  const c = ctx;
+  playing.forEach(({ src, g }) => { try { g.gain.setTargetAtTime(0, c.currentTime, 0.08); src.stop(c.currentTime + 0.4); } catch { /* already done */ } });
+  playing = [];
+}
+// Plays a recording. at = seconds from now (negative: already that far on its way), from = where in the recording to begin.
+// Returns false when it isn't loaded, so the caller can use another sound.
+export function playFile(name, { at = 0, from = 0, vol = 1, force = false } = {}) {
+  if (!enabled && !force) return true;
+  const c = ac(); const buf = buffers[name];
+  if (!c || !buf) return false;
+  const skip = from + Math.max(0, -at);
+  if (skip >= buf.duration) return true;
+  const t0 = c.currentTime + Math.max(0, at);
+  const src = c.createBufferSource(); const g = c.createGain();
+  src.buffer = buf;
+  g.gain.setValueAtTime(skip > 0 ? 0.0001 : vol, t0);
+  if (skip > 0) g.gain.exponentialRampToValueAtTime(vol, t0 + 0.15);
+  src.connect(g).connect(master);
+  src.start(t0, skip);
+  const p = { src, g };
+  playing.push(p);
+  src.onended = () => { playing = playing.filter(x => x !== p); };
+  return true;
+}
+
 export const SOUND_NAMES = ['question', 'tick', 'timeUp', 'reveal', 'roundEnd', 'lantern', 'place', 'fanfare'];
 export const THEME_SOUNDS = Object.keys(ROUND_START);
 
@@ -219,5 +260,7 @@ export function preview(name, arg) {
   ac();
   if (arg !== undefined) return play(name, true, arg);
   if (name === 'tick') { for (let i = 0; i < 5; i++) setTimeout(() => play('tick', true, 5 - i), i * 1000); return; }
-  play(name, true);
+  const file = { lantern: 'applaus', place: 'plek', fanfare: 'winnaar' }[name];
+  if (!file) return play(name, true);
+  loadFile(file).then(() => { stopFiles(); if (!playFile(file, { force: true })) play(name, true); });
 }

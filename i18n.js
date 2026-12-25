@@ -1,4 +1,4 @@
-import { flag } from './ui.js?v=20261225a';
+import { flag } from './ui.js?v=20261225b';
 // Language of the quizmaster and admin pages (NL or EN).
 // The pages are written in Dutch; in English mode every Dutch text on screen is swapped for its English
 // version as soon as it appears. User content (quiz texts, names) is marked with data-notr and left alone.
@@ -117,7 +117,7 @@ const EN = {
   'Alleen deze ronde krijgt dit decor en deze kleuren. De wachtkamer en het podium houden altijd het thema van de quiz.': 'Only this round gets this scene and these colours. The waiting room and the podium always keep the theme of the quiz.',
   'Achtergrond ': 'Background ', 'Knoppen ': 'Buttons ', 'Emoji ': 'Emoji ', 'Tip: in Windows open je emoji met de Windows-toets + punt (.).': 'Tip: on Windows, open emoji with the Windows key + period (.).',
   ' 🔊 Geluiden (via de laptop of tv; tijdens de quiz zet je ze aan of uit met 🔊)': ' 🔊 Sounds (through the laptop or TV; during the quiz, turn them on or off with 🔊)',
-  '🥁 Onthullen': '🥁 Reveal', 'Volgende ▶': 'Next ▶', '⏩ Alles tonen': '⏩ Show all', 'Geluid aan/uit': 'Sound on/off',
+  '🥁 Onthullen': '🥁 Reveal', '⏩ Naar het podium': '⏩ To the podium', '🥉 Nummer 3': '🥉 Number 3', '🥈 Nummer 2': '🥈 Number 2', '🏆 De winnaar': '🏆 The winner', '🎬 Het filmpje speelt nu op de schermen': '🎬 The film is playing on the screens', 'Volgende ▶': 'Next ▶', '⏩ Alles tonen': '⏩ Show all', 'Geluid aan/uit': 'Sound on/off',
   '🎧 Geluiden testen': '🎧 Test sounds', '🔔 Nieuwe vraag': '🔔 New question', '⏱ Laatste 5 seconden': '⏱ Last 5 seconds', '⏰ Tijd om': "⏰ Time's up",
   '🥁 Antwoord': '🥁 Answer', '🎵 Einde ronde': '🎵 End of round', '🏮 Rode lantaarn': '🏮 Red lantern', '🥉 Podiumplek': '🥉 Podium place', '🏆 Winnaar': '🏆 Winner',
   // v10

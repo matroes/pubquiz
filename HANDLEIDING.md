@@ -449,3 +449,15 @@ Op de telefoon kies je tussen **Alleen mijn telefoon** en **Met een groot scherm
 **Een ander decor voor één ronde.** Open in de editor een ronde en klik onder de naam op **🎨 Decor: zelfde als de quiz**. Kies een plaatje; het menu klapt vanzelf weer dicht. Alleen die ronde krijgt dat decor, die kleuren en het geluid van dat thema. De wachtkamer en het podium houden altijd het thema van de quiz. Is de ronde ingeklapt, dan zie je een klein plaatje voor de naam.
 
 **Rustig beeld.** Staat op een apparaat "minder beweging" aan, dan staat het decor stil. Bij **Aa > Hoog contrast** is de achtergrond effen. Het decor wordt op het apparaat zelf getekend en kost dus geen download van je database.
+
+## Podium met animatie en echte geluiden (versie 11.6)
+
+**Eerst de rode lantaarn, dan omhoog.** Klik bij de eindstand op **🥁 Onthullen**. In het donker verschijnt de rode lantaarn met applaus. Daarna gaat het beeld in één keer langs alle andere spelers omhoog, tot bij het lege podium. De klim duurt hooguit een seconde of tien, ook met 40 spelers. Dit speelt tegelijk op het grote scherm en op de telefoons van de spelers. Op je eigen telefoon is je eigen naam geel.
+
+**Daarna bepaal jij het tempo.** Klik voor nummer 3, nummer 2 en de winnaar. De naam verschijnt precies op de klap van de trommel, dus even na je klik. Na de winnaar volgt de volledige ranglijst. Met **⏩ Naar het podium** sla je het filmpje over, met **⏩ Alles tonen** zie je meteen de hele uitslag. Met 3 spelers of minder begint het direct bij het podium. Staat op een apparaat "minder beweging" aan, dan slaat dat apparaat het filmpje over.
+
+**Echte geluiden.** De tromroffel en het applaus bij het podium zijn echte opnames. Ze staan in vier bestanden die met `geluid-` beginnen, samen ongeveer een halve MB. Zet die net als de andere bestanden in de hoofdmap op GitHub. Ontbreken ze, dan hoor je de oude geluiden. De opnames zijn vrij te gebruiken (CC0): trommels en bekkens uit de Versilian Community Sample Library, applaus via OpenGameArt en freesound.org (138114, 221567 en 221568).
+
+**Nieuwe plaatjes.** De uitslag die je deelt en de uitnodiging hebben nu het decor van het thema.
+
+**Schatvraag: het dichtstbij.** Had niemand het precies goed, dan ziet wie het dichtstbij zat meteen: "🎯 Bijna goed! Jij zat het dichtstbij, dus de punten zijn voor jou".

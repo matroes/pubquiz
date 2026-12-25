@@ -1,26 +1,38 @@
 // v10: images to share (result and invitation), drawn on a canvas in the colours and emoji of the theme.
 // Nothing is stored: the image is made on the device and shared or downloaded from there.
 
+import { decorSvg } from './decor.js?v=20261225b';
+
 const W = 1080;
 const FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
 const loadImg = src => new Promise(res => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = src; });
 
-function background(ctx, w, hgt, theme) {
-  const g = ctx.createLinearGradient(0, 0, w * 0.6, hgt);
+// The background is the decor of the theme, with a soft dark glow so white letters always stand out.
+async function background(ctx, w, hgt, theme) {
+  const g = ctx.createLinearGradient(0, 0, 0, hgt);
   g.addColorStop(0, theme.bg || '#14213d');
   g.addColorStop(1, theme.bg2 || '#1d2d50');
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, w, hgt);
-  const deco = (theme.deco || []).slice(0, 5);
-  if (!deco.length) return;
-  const spots = [[60, 80], [w - 70, 90], [70, hgt - 150], [w - 80, hgt - 160], [w / 2, 50]];
-  ctx.save();
-  ctx.globalAlpha = 0.3;
-  ctx.font = `64px ${FONT}`;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  spots.forEach(([x, y], i) => ctx.fillText(deco[i % deco.length], x, y));
-  ctx.restore();
+  const img = await loadImg('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(decorSvg(theme, w, hgt)));
+  if (img) ctx.drawImage(img, 0, 0, w, hgt);
+  const top = ctx.createLinearGradient(0, 0, 0, 420);
+  top.addColorStop(0, '#000000a0'); top.addColorStop(1, '#00000000');
+  ctx.fillStyle = top;
+  ctx.fillRect(0, 0, w, 420);
+}
+const glow = (ctx, on = true) => { ctx.shadowColor = on ? '#000000b0' : 'transparent'; ctx.shadowBlur = on ? 22 : 0; ctx.shadowOffsetY = on ? 4 : 0; };
+// A rounded box around one line of text; returns its width.
+function chip(ctx, s, cx, cy, font, bg, color, padX = 26, hgt = 60) {
+  ctx.font = font;
+  const w = ctx.measureText(s).width + padX * 2;
+  glow(ctx, false);
+  ctx.fillStyle = bg;
+  roundRect(ctx, cx - w / 2, cy - hgt / 2, w, hgt, hgt / 2);
+  ctx.fill();
+  ctx.fillStyle = color; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(s, cx, cy + 2);
+  return w;
 }
 
 function lines(ctx, text, maxW) {
@@ -44,11 +56,15 @@ function fit(ctx, text, maxW) {
 
 async function brand(ctx, y, extra = '') {
   const logo = await loadImg('icons/logo-128.png');
+  glow(ctx, false);
   ctx.font = `bold 32px Georgia, serif`;
   const text = 'Mr Pubquiz' + (extra ? ' · ' + extra : '');
   const tw = ctx.measureText(text).width;
   const size = 52;
   const x = (W - (size + 14 + tw)) / 2;
+  ctx.fillStyle = '#000000a0';
+  roundRect(ctx, x - 18, y - 38, size + 14 + tw + 44, 76, 38);
+  ctx.fill();
   if (logo) {
     ctx.save();
     roundRect(ctx, x, y - size / 2, size, size, 12);
@@ -89,61 +105,68 @@ export async function resultImage({ title, date, theme = {}, rows, myUid = null,
   const lantern = n > 3 ? rows[n - 1] : null;
   const rest = mode === 'full' ? rows.slice(3) : [];
   const me = myUid ? rows.find(x => x.uid === myUid) : null;
-  const meIdx = me ? rows.indexOf(me) : -1;
-  const ownLine = mode === 'player' && me && meIdx >= 3 && me !== lantern;
-  const rowH = 64;
-  const listH = mode === 'full' ? rest.length * rowH + 30 : 0;
-  const hgt = Math.max(W, 700 + listH + (mode === 'full' ? 170 : 0));
+  const ownLine = mode === 'player' && me && rows.indexOf(me) >= 3 && me !== lantern;
+  const two = rest.length > 9;
+  const perCol = two ? Math.ceil(rest.length / 2) : rest.length;
+  const rowH = 62;
+  const listH = rest.length ? perCol * rowH + 40 : 0;
+  const hgt = Math.max(1350, 990 + listH + 130);
   const c = document.createElement('canvas');
   c.width = W; c.height = hgt;
   const ctx = c.getContext('2d');
-  background(ctx, W, hgt, theme);
-  text(ctx, [String(title || '').toUpperCase(), date].filter(Boolean).join(' · '), W / 2, 110, `500 30px ${FONT}`, '#ffffffd0');
-  text(ctx, t.result, W / 2, 180, `bold 56px ${FONT}`);
+  await background(ctx, W, hgt, theme);
+  const accent = theme.accent || '#fca311', ink = theme.accentInk || '#1b1b1f';
+  chip(ctx, [t.result, date].filter(Boolean).join(' · '), W / 2, 120, `800 34px ${FONT}`, accent, ink, 34, 68);
+  glow(ctx);
+  ctx.font = `900 74px ${FONT}`;
+  const head = lines(ctx, title, W - 150).slice(0, 2);
+  head.forEach((l, i) => { ctx.font = `900 74px ${FONT}`; text(ctx, fit(ctx, l, W - 120), W / 2, 248 + i * 82, `900 74px ${FONT}`); });
   // Podium: 2 left, 1 middle, 3 right.
-  const cols = [[1, '#c0c7d1', 240, '🥈'], [0, '#f5c542', 320, '🥇'], [2, '#cd7f32', 190, '🥉']];
-  const bw = 270, gap = 24, base = 600;
+  const cols = [[1, '#d3d9e2', '#8f99a7', 250], [0, '#ffd75e', '#d9a400', 350], [2, '#dd9048', '#9c5a24', 180]];
+  const bw = 286, gap = 14, base = 920;
   const x0 = (W - (bw * 3 + gap * 2)) / 2;
-  cols.forEach(([i, col, bh, medal], k) => {
+  cols.forEach(([i, c1, c2, bh], k) => {
     const row = rows[i];
     if (!row) return;
-    const x = x0 + k * (bw + gap);
-    ctx.fillStyle = col;
-    roundRect(ctx, x, base - bh, bw, bh + 20, 18);
-    ctx.fill();
-    text(ctx, medal, x + bw / 2, base - bh + 58, `44px ${FONT}`, '#3e2723');
-    ctx.font = `bold 36px ${FONT}`;
-    text(ctx, fit(ctx, row.name, bw - 24), x + bw / 2, base - bh + 108, `bold 36px ${FONT}`, '#2b1d16');
-    text(ctx, String(row.score), x + bw / 2, base - bh + 150, `bold 30px ${FONT}`, '#2b1d16b0');
+    const x = x0 + k * (bw + gap), topY = base - bh, mid = x + bw / 2;
+    const g = ctx.createLinearGradient(0, topY, 0, base);
+    g.addColorStop(0, c1); g.addColorStop(1, c2);
+    ctx.shadowColor = '#00000070'; ctx.shadowBlur = 30; ctx.shadowOffsetY = 8;
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.moveTo(x, base); ctx.lineTo(x, topY + 24); ctx.arcTo(x, topY, x + 24, topY, 24); ctx.lineTo(x + bw - 24, topY); ctx.arcTo(x + bw, topY, x + bw, topY + 24, 24); ctx.lineTo(x + bw, base);
+    ctx.closePath(); ctx.fill();
+    glow(ctx, false);
+    ctx.fillStyle = '#ffffff55'; ctx.fillRect(x + 24, topY, bw - 48, 4);
+    glow(ctx); ctx.shadowBlur = 8;
+    text(ctx, String(row.rank ?? i + 1), mid, topY + 122, `900 112px ${FONT}`);
+    glow(ctx);
+    text(ctx, `${row.score} ${t.ptsLong}`, mid, topY - 26, `700 32px ${FONT}`);
+    ctx.font = `800 40px ${FONT}`;
+    chip(ctx, (i === 0 ? '🏆 ' : '') + fit(ctx, row.name, bw - (i === 0 ? 110 : 50)), mid, topY - 102, `800 40px ${FONT}`, '#000000b8', '#ffffff', 24, 66);
   });
-  ctx.fillStyle = '#00000033';
-  ctx.fillRect(x0 - 10, base + 20, bw * 3 + gap * 2 + 20, 4);
-  let y = base + 60;
-  const pill = (s, bg, color) => {
-    ctx.fillStyle = bg;
-    roundRect(ctx, 150, y, W - 300, 84, 20);
-    ctx.fill();
-    ctx.font = `500 36px ${FONT}`;
-    text(ctx, fit(ctx, s, W - 360), W / 2, y + 55, `500 36px ${FONT}`, color);
-    y += 104;
-  };
-  if (mode === 'full') {
-    ctx.textBaseline = 'alphabetic';
+  let y = base;
+  if (rest.length) {
+    glow(ctx); ctx.fillStyle = '#fffffff5';
+    roundRect(ctx, 80, y, W - 160, listH, 28); ctx.fill(); glow(ctx, false);
+    const cw = two ? (W - 160 - 90) / 2 : W - 160 - 60;
     rest.forEach((row, k) => {
-      const yy = y + k * rowH;
+      const x = 110 + Math.floor(k / perCol) * (cw + 30), yy = y + 20 + (k % perCol) * rowH;
       const isL = row === lantern;
-      if (isL) { ctx.fillStyle = '#e6394650'; roundRect(ctx, 170, yy, W - 340, rowH - 6, 14); ctx.fill(); }
-      else { ctx.fillStyle = '#ffffff22'; ctx.fillRect(170, yy + rowH - 4, W - 340, 2); }
-      ctx.font = `36px ${FONT}`;
-      text(ctx, fit(ctx, `${isL ? '🏮 ' : ''}${row.rank}. ${row.name}`, W - 560), 195, yy + 44, `36px ${FONT}`, isL ? '#ffc2c6' : '#ffffff', 'left');
-      text(ctx, String(row.score), W - 195, yy + 44, `bold 36px ${FONT}`, isL ? '#ffc2c6' : '#ffffff', 'right');
+      if (isL) { ctx.fillStyle = '#ffe3e3'; roundRect(ctx, x - 10, yy + 3, cw + 20, rowH - 6, 14); ctx.fill(); }
+      else if ((k + 1) % perCol) { ctx.fillStyle = '#e5e7eb'; ctx.fillRect(x, yy + rowH - 2, cw, 2); }
+      ctx.font = `600 34px ${FONT}`;
+      text(ctx, fit(ctx, `${row.rank}. ${row.name}${isL ? ' 🏮' : ''}`, cw - 90), x + 4, yy + 43, `600 34px ${FONT}`, '#1b1b1f', 'left');
+      text(ctx, String(row.score), x + cw - 4, yy + 43, `800 34px ${FONT}`, '#1b1b1f', 'right');
     });
-    y += rest.length * rowH + 30;
   } else {
-    if (lantern) pill(`🏮 ${t.lantern}: ${lantern.name}, ${lantern.score} ${t.ptsLong}`, '#e6394640', '#ffc2c6');
-    if (ownLine) pill(t.youLine.replace('{rank}', me.rank).replace('{n}', n).replace('{score}', me.score), '#ffffff2e', '#ffffff');
+    // Under the podium: your own place and the red lantern.
+    y += 76;
+    if (ownLine) { ctx.font = `800 38px ${FONT}`; chip(ctx, fit(ctx, t.youLine.replace('{rank}', me.rank).replace('{n}', n).replace('{score}', me.score), W - 240), W / 2, y, `800 38px ${FONT}`, accent, ink, 40, 84); y += 108; }
+    if (lantern) { ctx.font = `700 34px ${FONT}`; chip(ctx, fit(ctx, `🏮 ${t.lantern}: ${lantern.name}, ${lantern.score} ${t.ptsLong}`, W - 240), W / 2, y, `700 34px ${FONT}`, '#ffffff', '#b3202f', 36, 76); }
   }
-  await brand(ctx, mode === 'full' ? y + 70 : hgt - 70);
+  glow(ctx);
+  await brand(ctx, hgt - 66);
   return c;
 }
 
@@ -152,7 +175,11 @@ export async function inviteImage({ theme = {}, emoji = '🍻', heading, title, 
   const c = document.createElement('canvas');
   c.width = W; c.height = W;
   const ctx = c.getContext('2d');
-  background(ctx, W, W, theme);
+  await background(ctx, W, W, theme);
+  const soft = ctx.createRadialGradient(W / 2, W / 2, 80, W / 2, W / 2, W * 0.62);
+  soft.addColorStop(0, '#00000085'); soft.addColorStop(0.6, '#00000050'); soft.addColorStop(1, '#00000000');
+  ctx.fillStyle = soft; ctx.fillRect(0, 0, W, W);
+  glow(ctx);
   const accent = theme.accent || '#fca311';
   const parts = [];
   parts.push({ h: 170, draw: y => text(ctx, emoji, W / 2, y + 140, `130px ${FONT}`) });

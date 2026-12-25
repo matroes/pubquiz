@@ -1,4 +1,4 @@
-import { decorLayer, setDecorMode } from './decor.js?v=20261225a';
+import { decorLayer, setDecorMode } from './decor.js?v=20261225b';
 
 // Themes: colours plus a few floating emoji in the background. Used on the TV, the players' phones and in the editor preview.
 export const THEMES = [

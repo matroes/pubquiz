@@ -1,17 +1,18 @@
-import { configured, auth, r, get, set, update, onValue, onAuthStateChanged, signInAnonymously, serverNow } from './fb.js?v=20261225a';
-import { difficulty, list, ranking, formatNumber, localQuestion, langName, ui, roundName, normAnswer } from './logic.js?v=20261225a';
-import { h, mount, toast, notConfigured, podium, podiumAnnounce, confetti, scoreboard, countdown, startTicker, reviewList, shareButton, flag } from './ui.js?v=20261225a';
-import { setupIdle } from './idle.js?v=20261225a';
-import { applyTheme } from './themes.js?v=20261225a';
-import { gameDecor, enterStyle, titleSize } from './decor.js?v=20261225a';
-import { imageBox } from './images.js?v=20261225a';
-import { aaButton } from './a11y.js?v=20261225a';
-import { installSlot, installBanner } from './pwa.js?v=20261225a';
-import { resultImage, shareCanvas } from './share-img.js?v=20261225a';
-import { deviceKind } from './device.js?v=20261225a';
-import { setupConn, isOffline } from './conn.js?v=20261225a';
-import { openFeedback, feedbackNotice } from './feedback.js?v=20261225a';
-import { setupUpdate, maybeUpdate } from './update.js?v=20261225a';
+import { configured, auth, r, get, set, update, onValue, onAuthStateChanged, signInAnonymously, serverNow } from './fb.js?v=20261225b';
+import { difficulty, list, ranking, formatNumber, localQuestion, langName, ui, roundName, normAnswer } from './logic.js?v=20261225b';
+import { h, mount, toast, notConfigured, podium, podiumAnnounce, drumLine, confetti, scoreboard, countdown, startTicker, reviewList, shareButton, flag } from './ui.js?v=20261225b';
+import { setupIdle } from './idle.js?v=20261225b';
+import { applyTheme } from './themes.js?v=20261225b';
+import { podiumNow, syncFilm } from './podium.js?v=20261225b';
+import { gameDecor, enterStyle, titleSize } from './decor.js?v=20261225b';
+import { imageBox } from './images.js?v=20261225b';
+import { aaButton } from './a11y.js?v=20261225b';
+import { installSlot, installBanner } from './pwa.js?v=20261225b';
+import { resultImage, shareCanvas } from './share-img.js?v=20261225b';
+import { deviceKind } from './device.js?v=20261225b';
+import { setupConn, isOffline } from './conn.js?v=20261225b';
+import { openFeedback, feedbackNotice } from './feedback.js?v=20261225b';
+import { setupUpdate, maybeUpdate } from './update.js?v=20261225b';
 
 const app = document.getElementById('app');
 let uid = null;
@@ -33,7 +34,7 @@ setupIdle({
     if (hidden || !game) return false;
     const st = game.state || {};
     if (st.phase !== 'final') return true;
-    return (game.podiumStep ?? 0) < list(game.final).length;
+    return !podiumView().done;
   },
   text: () => T().idle,
 });
@@ -43,7 +44,7 @@ setupUpdate({
     if (!game) return true;
     const st = game.state || {};
     if (st.phase === 'lobby') return true;
-    return st.phase === 'final' && (game.podiumStep ?? list(game.final).length) >= list(game.final).length;
+    return st.phase === 'final' && podiumView().done;
   },
 });
 // The connection dropped: an orange bar at the top, and an answer that is still waiting says so.
@@ -171,17 +172,27 @@ async function join(c, name, rejoin) {
     }
     // Only redraw when something this player sees changed (keeps the keyboard open while others answer).
     const st = game.state || {};
-    const sig = JSON.stringify([lang, game.title, st, game.current, game.reveal, game.scores, game.final, game.review, game.podiumStep, game.theme, game.jokers, game.test, !!game.pause, game.pause?.until, game.tiebreak, game.settings?.secret, game.votes?.[uid], game.award,
+    const sig = JSON.stringify([lang, game.title, st, game.current, game.reveal, game.scores, game.final, game.review, game.podiumStep, game.podiumAt, game.theme, game.jokers, game.test, !!game.pause, game.pause?.until, game.tiebreak, game.settings?.secret, game.votes?.[uid], game.award,
       st.phase === 'lobby' ? game.players : game.players?.[uid], game.answers?.[st.key]?.[uid]]);
     if (sig === lastSig) return;
     lastSig = sig;
     keepAwake();
     if (st.phase === 'question') onNewQuestion(st.key);
-    const step = game.podiumStep ?? null;
-    if (st.phase === 'final' && lastStep !== null && step !== null && lastStep < step && step >= list(game.final).length) confetti();
-    lastStep = step;
+    podiumTurn();
     render();
   });
+}
+
+// Where the podium is right now. While the film or the drums run, this phone redraws by itself at the right moment.
+const podiumView = () => podiumNow(game, list(game.final), serverNow());
+let podiumTimer = null;
+function podiumTurn() {
+  clearTimeout(podiumTimer);
+  if (game.state?.phase !== 'final') { lastStep = null; return; }
+  const v = podiumView();
+  if (v.done && lastStep !== null && lastStep < v.shown) { confetti(); fullOpen = true; }
+  lastStep = v.shown;
+  if (v.left > 0) podiumTimer = setTimeout(() => { if (game?.state?.phase === 'final') { podiumTurn(); render(); } }, v.left * 1000 + 30);
 }
 
 // Take over a player whose phone dropped out. The quizmaster's phone moves the name, score and joker to this phone.
@@ -505,9 +516,13 @@ function render() {
       const pts = game.reveal.pts;
       const rt = (game.reveal.tr && game.reveal.tr[lang]) || game.reveal;
       const right = game.reveal.right;
+      const won = pts || right || {};
+      // Nobody had the estimate exactly right: the closest player(s) win, and that deserves its own words.
+      const nearly = q.type === 'estimate' && !game.reveal.exact;
       revealBox = h('div', { class: 'reveal' },
-        !pts && right ? h('div', { class: 'verdict ' + (right[uid] ? 'good' : 'bad') }, right[uid] ? t.good : t.bad) : null,
-        pts ? h('div', { class: 'verdict ' + (pts[uid] ? 'good' : 'bad') }, pts[uid] ? `${q.type === 'estimate' ? (game.reveal.exact ? t.exact : t.closest) : t.good}! +${pts[uid]}`.replace('!!', '!') : t.bad) : null,
+        pts || right ? h('div', { class: 'verdict ' + (won[uid] ? 'good' : 'bad') + (won[uid] && nearly ? ' nearly' : '') }, !won[uid] ? t.bad
+          : nearly ? (Object.keys(won).length > 1 ? t.nearlyMore : t.nearly) + (pts ? `: +${pts[uid]}` : '!')
+          : `${q.type === 'estimate' ? t.exact : t.good}!${pts ? ` +${pts[uid]}` : ''}`.replace('!!', '!')) : null,
         h('div', { class: 'muted' }, t.correct),
         h('div', { class: 'big-answer' }, rt.answerText),
         h('div', { class: 'muted' }, `${t.yousaid}: ${answerText(q, mine)}`),
@@ -536,17 +551,17 @@ function render() {
       h('p', { class: 'muted' }, t.waitNext));
   } else if (st.phase === 'final') {
     const rows = list(game.final);
-    const shown = game.podiumStep ?? rows.length;
-    const done = shown >= rows.length;
-    body = done ? finalPage(rows) : h('div', { class: 'card center scene' }, h('h2', {}, t.final),
-      h('p', { class: 'muted' }, t.watchScreen),
-      podiumAnnounce(rows, shown, t),
-      podium(rows, uid, t, shown));
+    const view = podiumView();
+    body = view.done ? finalPage(rows) : h('div', { class: 'card center scene final-live' }, h('h2', {}, t.final),
+      view.rolling ? drumLine(rows, view, t) : podiumAnnounce(rows, view.shown, t),
+      podium(rows, uid, t, view.shown, { noRest: true }));
   } else {
     body = h('div', { class: 'card center' }, h('p', {}, t.waiting));
   }
   if (st.phase !== 'question') { estimateDraft = ''; openDraft = ''; }
   mount(app, head, body);
+  const film = st.phase === 'final' && podiumView().film;
+  syncFilm(film, film ? { rows: list(game.final), startAt: game.podiumAt, now: serverNow, theme: game.theme, t, myUid: uid } : null);
   if (st.phase === 'lobby' || st.phase === 'final') setTimeout(maybeUpdate, 500);
   startTicker(serverNow, () => { lastSig = ''; if (game) render(); });
 }

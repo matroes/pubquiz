@@ -225,6 +225,13 @@ export function decorThumb(theme) {
   return box;
 }
 
+// The decor as the text of one svg file, for the images to share. It shows the same part as an upright phone.
+export function decorSvg(theme, w, hgt) {
+  const u = Math.max(w / 1200, hgt / 600);
+  const inner = layersOf(theme).filter(l => typeof l === 'string' || !['drive', 'smoke', 'bubble'].includes(l.anim)).map(l => (typeof l === 'string' ? l : l.svg)).join('');
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${hgt}" viewBox="${hgt > w ? 45 : (1200 - w / u) / 2} ${600 - hgt / u} ${w / u} ${hgt / u}">${inner.replace(/~/g, 'd-')}</svg>`;
+}
+
 // The decor itself: fills the element it is put in. mode 'full' moves, 'dim' is darkened and stands still.
 export function decorLayer(theme, mode = 'full') {
   const id = `d${++uid}-`;

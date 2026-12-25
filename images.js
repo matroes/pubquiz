@@ -1,9 +1,9 @@
 // Images in questions: via a link (free for everyone) or uploaded (only with permission from the owner).
 // Uploaded images live in images/{owner}/{id}, separate from the quiz, and are only fetched when the
 // question appears. A device loads an image once per tab; the quizmaster and the big screen keep it longer (keepImages).
-import { r, get, update } from './fb.js?v=20261225a';
-import { h } from './ui.js?v=20261225a';
-import { list } from './logic.js?v=20261225a';
+import { r, get, update } from './fb.js?v=20261225b';
+import { h } from './ui.js?v=20261225b';
+import { list } from './logic.js?v=20261225b';
 
 export const MB = 1024 * 1024;
 export const DEFAULT_LIMIT = 10 * MB;
